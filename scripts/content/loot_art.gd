@@ -7,17 +7,18 @@ extends RefCounted
 ## loot-containers.json, keyed by the container's tier, names each bag's
 ## sprite and whether it fills its tile or sits in the middle at half a
 ## tile -- a chest (tier -1) and a grave fill it, a bag does not. A tier the
-## table lacks falls back as the web falls back: a chest to the third cell
-## of the projectiles sheet, a bag to row 9 of the misc sheet, one column a
-## tier. Only the tier and the chest flag travel on the wire.
+## table lacks falls back: a chest to the vault chest the table gives tier -1,
+## a bag to row 0 of gravebound-misc.png, one column a tier. Only the tier and
+## the chest flag travel on the wire.
 
 const CHEST_TIER := -1
 ## The untiered bag (server LootTier.BLACK, value 4): rendered black, and the
 ## client gives it a soft white glow so an untiered drop stands out.
 const BLACK_TIER := 4
-const CHEST_FALLBACK := {"spriteKey": "realm-projectiles.png", "col": 2, "row": 0, "fullSize": true}
-const BAG_SHEET := "realm-misc.png"
-const BAG_ROW := 9
+const CHEST_FALLBACK := {"spriteKey": "interior10x.png", "col": 2, "row": 1, "spriteSize": 10,
+	"fullSize": true}
+const BAG_SHEET := "gravebound-misc.png"
+const BAG_ROW := 0
 const BAG_COLUMNS := 5
 
 
