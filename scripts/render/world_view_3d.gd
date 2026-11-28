@@ -5,9 +5,12 @@ extends Node3D
 ## quads (MultiMesh), the walls extruded boxes (MultiMesh), and every prop,
 ## player, enemy, loot, portal and projectile a sprite in 3D -- the same art the
 ## 2D renderer draws. Standing things (props, characters) are upright Y-billboards
-## with a ground shadow; projectiles lie flat on the ground
-## rotated to their heading; the ability effects are the real 2D EffectRenderer
-## projected onto the floor. The pinned overlay (names, bars, damage numbers,
+## with a ground shadow. Projectiles lie flat on the floor exactly where and as the
+## flat view draws them, so the camera's orbit only changes how they are seen. The
+## ability effects, hit chips and particles are the real 2D drawers projected onto
+## the floor; an effect with no target is turned with the orbit about its anchor, so
+## what it draws above its owner stays above them on screen, as beside the upright
+## bodies. The pinned overlay (names, bars, damage numbers,
 ## bubbles, loot) is the real EntityOverlay, driven through this view's 3D camera
 ## rather than re-drawn -- see _update_overlay. The 2D WorldRenderer is hidden.
 ##
@@ -23,7 +26,13 @@ const COLLISION_LAYER := GameConstants.COLLISION_LAYER
 # Walls are perfect cubes, one tile on every edge.
 const WALL_HEIGHT := float(TILE)
 const ENTITY_RANGE := 900.0
-const BULLET_HEIGHT := 12.0
+## Shots lie just over the effect plane (1.5), so they draw over the effects as the
+## flat view's bullet layer does, and sit right over their F2 hitboxes.
+const BULLET_LIFT := 2.0
+## A glowing shot's light hangs this high so it pools on the floor round it.
+const BULLET_LIGHT_HEIGHT := 12.0
+## A cast bar's gap over the head, as the flat view's is over the sprite's top.
+const CAST_BAR_GAP := 5.0
 const SHADOW_SIZE := 32
 ## A ground shadow is offset this fraction of the sprite's height along the sun's
 ## ground direction, so it reads as a cast shadow (and shows when the camera is
@@ -176,6 +185,11 @@ var _sprite_root: Node3D
 var _entities: Array[Sprite3D] = []
 var _projectiles: Array[Sprite3D] = []
 var _projectile_shadows: Array[Sprite3D] = []
+## The flat view's afterimage copies, blended rather than alpha-cut.
+var _trails: Array[Sprite3D] = []
+## Back and fill billboards, a pair per casting player.
+var _cast_bars: Array[Sprite3D] = []
+var _bar_texture: ImageTexture
 var _entity_queue := EntityQueue.new()
 var _grey_wall := StandardMaterial3D.new()
 var _wall_materials := {}
@@ -210,6 +224,11 @@ var _dark := false
 
 var _fx_viewport: SubViewport
 var _fx_renderer: EffectRenderer
+## One canvas item per effect, so each can turn about its own anchor.
+var _fx_slot_root: Node2D
+var _fx_slots: Array[EffectSlot] = []
+var _fx_particles: ParticleRenderer
+var _fx_chips: HitBurstRenderer
 var _fx_camera: Camera2D
 var _fx_ground: MeshInstance3D
 var _collision: CollisionOverlay
@@ -677,14 +696,25 @@ func _configure(sprite: Sprite3D, texture: Texture2D, xz: Vector2, height: float
 	shadow.transform = Transform3D(basis.inverse(), Vector3.ZERO) * flat_shadow
 
 
-# ── Projectiles: flat on the ground, turned to their heading ──────────────────
+# ── Projectiles: the flat view's shots, laid on the floor ─────────────────────
 
+## Every shot the flat BulletRenderer draws, placed and turned exactly as it draws
+## it: the same skips (melee swings, hidden shots), the same rotation (no-rotate,
+## spin, angleOffset), the same wall layout and the same afterimages. Each lies on
+## the floor, so it turns with the world when the camera orbits and never on its own.
 func _place_projectiles(centre: Vector2) -> void:
 	var now := Time.get_ticks_msec()
 	var used := 0
+	var trails := 0
+	var trail_budget := 0 if OS.has_feature("web") else BulletRenderer.AFTERIMAGE_BUDGET
 	var visibility := BulletVisibility.of(state)
+	var art := content.projectiles_art
 	for bullet: Projectile in state.projectiles.bullets.values():
-		if visibility.hides(bullet):
+		var traits := bullet.traits
+		if traits < 0:
+			traits = ProjectileKind.traits(bullet)
+		# The wielder's swing animation stands in for a melee arc.
+		if traits & ProjectileKind.TRAIT_MELEE_SWING or visibility.hides(bullet):
 			continue
 		var group_id := bullet.group_id
 		var texture := content.projectile_texture(group_id)
@@ -693,32 +723,45 @@ func _place_projectiles(centre: Vector2) -> void:
 		var size := maxf(float(bullet.size), 4.0)
 		var mid := bullet.pos + Vector2(size, size) * 0.5
 		var angle := bullet.angle
-		var offset := content.projectiles_art.angle_offset(group_id)
-		var spin := content.projectiles_art.spin(group_id)
-		var turn := ProjectileArt.spun(spin, now)
-		var additive: bool = spin.is_empty() or spin["additive"]
-		var heading := BulletRenderer.rotation_for(angle, offset, turn, additive)
+		var offset := art.angle_offset(group_id)
 		var length := bullet.length
-		if length > 0.0 and ProjectileKind.has_flag(bullet, ProjectileKind.LINE_SEGMENT):
-			# A wall tile points ALONG the line -- no PI/2 (that term aligns a
-			# TRAVELLING bullet to its heading), exactly as the 2D _draw_wall does.
-			# Reusing `heading` here turned every tile 90 degrees into a row of dashes.
-			var tile_heading := -angle + offset + turn
+		if length > 0.0 and traits & ProjectileKind.TRAIT_LINE_SEGMENT:
+			# The flat view's wall: `tiles` cells spanning exactly its length, each
+			# sprite turned by the group's angleOffset inside its cell. No spin: on a
+			# wall it would whirl the whole line.
+			var tiles := maxi(1, int(round(length / size)))
+			var cell := length / float(tiles)
 			var axis := Vector2(cos(angle), -sin(angle))
-			var half := length * 0.5
-			var steps := maxi(1, int(round(length / size)))
-			for s in steps + 1:
-				var point := mid + axis * (-half + float(s) / float(steps) * length)
-				used = _emit_projectile(used, texture, point, size, tile_heading, angle)
-		elif mid.distance_to(centre) <= ENTITY_RANGE:
-			used = _emit_projectile(used, texture, mid, size, heading, angle)
+			var shape := Transform2D(-angle, Vector2.ZERO) \
+				* Transform2D(0.0, Vector2(cell, size), 0.0, Vector2.ZERO) * Transform2D(offset, Vector2.ZERO)
+			for i in tiles:
+				var point := mid + axis * ((float(i) + 0.5) * cell - length * 0.5)
+				used = _emit_projectile(used, texture, point, shape)
+			continue
+		if mid.distance_to(centre) > ENTITY_RANGE:
+			continue
+		var spin := art.spin(group_id)
+		var additive: bool = spin.is_empty() or spin["additive"]
+		var rotation := offset if art.no_rotate(group_id) \
+			else BulletRenderer.rotation_for(angle, offset, ProjectileArt.spun(spin, now), additive)
+		var afterimage: Color = art.fx(group_id)["afterimage"]
+		if afterimage.a > 0.0 and trails < trail_budget:
+			for copy: Dictionary in BulletAfterimage.plan(mid, size, angle, afterimage):
+				var copy_size: float = copy["size"]
+				trails = _emit_trail(trails, texture, copy["at"],
+					Transform2D(rotation, Vector2(copy_size, copy_size), 0.0, Vector2.ZERO), copy["colour"])
+		used = _emit_projectile(used, texture, mid, Transform2D(rotation, Vector2(size, size), 0.0, Vector2.ZERO))
 	for i in range(used, _projectiles.size()):
 		_projectiles[i].visible = false
 		_projectile_shadows[i].visible = false
+	for i in range(trails, _trails.size()):
+		_trails[i].visible = false
 
 
-func _emit_projectile(index: int, texture: Texture2D, xz: Vector2, size: float, heading: float,
-		travel: float) -> int:
+## `shape` takes the sprite's unit square (x right, y down, centred) to world pixels,
+## exactly as the flat view draws it. A shadow shows only under an upright shot: a
+## flat one lies on its own.
+func _emit_projectile(index: int, texture: Texture2D, xz: Vector2, shape: Transform2D) -> int:
 	while _projectiles.size() <= index:
 		var made := _sprite_node(BaseMaterial3D.BILLBOARD_DISABLED)
 		_sprite_root.add_child(made)
@@ -726,33 +769,123 @@ func _emit_projectile(index: int, texture: Texture2D, xz: Vector2, size: float, 
 		var shade := _new_shadow()
 		_sprite_root.add_child(shade)
 		_projectile_shadows.append(shade)
-	var tex_h := float(texture.get_height())
 	var sprite := _projectiles[index]
 	sprite.texture = texture
-	sprite.pixel_size = size / tex_h if tex_h > 0.0 else 1.0
-	sprite.modulate = Color.WHITE
-	var basis: Basis
-	if _bullets_upright:
-		# Face the camera, turned so the art keeps the angle it has to its travel
-		# in the flat view (where the travel's screen angle is -travel).
-		var view := _camera.global_transform.basis
-		var along := view.transposed() * Vector3(cos(travel), 0.0, -sin(travel))
-		var screen_travel := atan2(-along.y, along.x)
-		basis = view * Basis(Vector3.BACK, -(heading + travel + screen_travel))
-	else:
-		# Lay flat, then turn about the vertical to the heading. The 2D rotation is a
-		# screen angle, so its sign flips for the 3D Z axis.
-		basis = Basis(Vector3.UP, -heading) * Basis(Vector3.RIGHT, -PI * 0.5)
-	sprite.transform = Transform3D(basis, Vector3(xz.x, BULLET_HEIGHT, xz.y))
+	sprite.pixel_size = 1.0 / float(texture.get_height())
+	sprite.transform = Transform3D(_projectile_basis(texture, shape), _projectile_origin(xz, shape, BULLET_LIFT))
 	sprite.visible = true
 	var shadow := _projectile_shadows[index]
-	shadow.pixel_size = size / float(SHADOW_SIZE)
-	shadow.position = Vector3(xz.x, 0.2, xz.y)
-	shadow.visible = true
+	shadow.visible = _bullets_upright
+	if _bullets_upright:
+		shadow.pixel_size = shape.x.length() / float(SHADOW_SIZE)
+		shadow.position = Vector3(xz.x, 0.2, xz.y)
 	return index + 1
 
 
-# ── Ability effects: the 2D renderer, projected on the ground ─────────────────
+## One afterimage copy, tinted and faded as the flat view stamps it.
+func _emit_trail(index: int, texture: Texture2D, xz: Vector2, shape: Transform2D, colour: Color) -> int:
+	while _trails.size() <= index:
+		var made := _sprite_node(BaseMaterial3D.BILLBOARD_DISABLED)
+		made.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+		_sprite_root.add_child(made)
+		_trails.append(made)
+	var sprite := _trails[index]
+	sprite.texture = texture
+	sprite.pixel_size = 1.0 / float(texture.get_height())
+	sprite.modulate = colour
+	sprite.transform = Transform3D(_projectile_basis(texture, shape), _projectile_origin(xz, shape, BULLET_LIFT - 0.2))
+	sprite.visible = true
+	return index + 1
+
+
+## The sprite's 3D basis for a flat-view `shape`. Flat, the shape maps straight onto
+## the floor (2D x is 3D x, 2D y is 3D z). Upright (a low camera), the sprite faces
+## the camera with the shape turned in the screen plane so its x axis points where
+## that axis points on screen -- the same orientation, without lying edge-on.
+func _projectile_basis(texture: Texture2D, shape: Transform2D) -> Basis:
+	var across := shape.x
+	var down := shape.y
+	var basis: Basis
+	if _bullets_upright:
+		var view := _camera.global_transform.basis
+		var seen := view.transposed() * Vector3(across.x, 0.0, across.y)
+		var turn := atan2(-seen.y, seen.x) - across.angle()
+		across = across.rotated(turn)
+		down = down.rotated(turn)
+		basis = view * Basis(Vector3(across.x, -across.y, 0.0), Vector3(-down.x, down.y, 0.0), Vector3.BACK)
+	else:
+		basis = Basis(Vector3(across.x, 0.0, across.y), Vector3(-down.x, 0.0, -down.y), Vector3.UP)
+	# The flat view stretches every sprite into its square; pixel_size made it one
+	# unit tall, so this makes it one unit wide too.
+	return basis * Basis.from_scale(Vector3(float(texture.get_height()) / float(texture.get_width()), 1.0, 1.0))
+
+
+## On the floor flat; upright, its base on that spot.
+func _projectile_origin(xz: Vector2, shape: Transform2D, lift: float) -> Vector3:
+	return Vector3(xz.x, shape.y.length() * 0.5 if _bullets_upright else lift, xz.y)
+
+
+# ── Cast bars: over the casting player's head, as in the flat view ────────────
+
+## The flat view draws a cast bar just over the sprite's top; on the floor that
+## would sit under the standing body, so here it is a billboard pair over the head.
+func _place_cast_bars() -> void:
+	var abilities := state.abilities
+	var used := 0
+	for id in abilities.casts:
+		var player: Dictionary = state.entities.players.get(id, {})
+		if player.is_empty():
+			continue
+		var size := float(player.get("size", 0))
+		var at := state.entities.render_position(player) + Vector2(size, size) * 0.5
+		var render := float(GameConstants.PLAYER_RENDER_SIZE) * size / float(GameConstants.PLAYER_SIZE)
+		var height := render + CAST_BAR_GAP + EffectRenderer.CAST_BAR.y * 0.5
+		while _cast_bars.size() < used + 2:
+			_cast_bars.append(_new_cast_bar(_cast_bars.size() % 2 == 1))
+		var back := _cast_bars[used]
+		back.position = Vector3(at.x, height, at.y)
+		back.visible = true
+		var fill := _cast_bars[used + 1]
+		var width := EffectRenderer.CAST_BAR.x * clampf(abilities.cast_progress(id), 0.0, 1.0)
+		fill.visible = width >= 1.0
+		fill.region_rect = Rect2(0.0, 0.0, width, EffectRenderer.CAST_BAR.y)
+		fill.offset = Vector2(-(EffectRenderer.CAST_BAR.x - width) * 0.5, 0.0)
+		fill.position = back.position
+		used += 2
+	for i in range(used, _cast_bars.size()):
+		_cast_bars[i].visible = false
+
+
+func _new_cast_bar(fill: bool) -> Sprite3D:
+	if _bar_texture == null:
+		var image := Image.create(int(EffectRenderer.CAST_BAR.x), int(EffectRenderer.CAST_BAR.y), false,
+			Image.FORMAT_RGBA8)
+		image.fill(Color.WHITE)
+		_bar_texture = ImageTexture.create_from_image(image)
+	var sprite := Sprite3D.new()
+	sprite.texture = _bar_texture
+	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sprite.shaded = false
+	sprite.no_depth_test = true
+	sprite.pixel_size = 1.0
+	sprite.modulate = EffectRenderer.CAST_FILL if fill else EffectRenderer.CAST_BACK
+	sprite.region_enabled = fill
+	sprite.render_priority = 1 if fill else 0
+	_sprite_root.add_child(sprite)
+	return sprite
+
+
+# ── Ability effects: the 2D drawers, projected on the ground ──────────────────
+
+## One effect, drawn by its type's drawer on a canvas item of its own.
+class EffectSlot extends Node2D:
+	var fx: Dictionary = {}
+	var now := 0
+
+	func _draw() -> void:
+		if not fx.is_empty():
+			EffectRenderer.draw_effect(self, fx, now)
+
 
 func _build_effect_ground() -> void:
 	_fx_viewport = SubViewport.new()
@@ -767,8 +900,21 @@ func _build_effect_ground() -> void:
 	_fx_camera = Camera2D.new()
 	_fx_camera.zoom = Vector2(float(_fx_px) / FX_REGION, float(_fx_px) / FX_REGION)
 	_fx_viewport.add_child(_fx_camera)
+	# The flat view's order: effects, hit chips, particles, then rings and the debug view.
+	_fx_slot_root = Node2D.new()
+	_fx_viewport.add_child(_fx_slot_root)
+	_fx_chips = HitBurstRenderer.new()
+	_fx_chips.field = state.hit_burst.chips
+	_fx_chips.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_fx_viewport.add_child(_fx_chips)
+	_fx_particles = ParticleRenderer.new()
+	_fx_particles.state = state
+	_fx_particles.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_fx_viewport.add_child(_fx_particles)
 	_fx_renderer = EffectRenderer.new()
 	_fx_renderer.state = state
+	_fx_renderer.include_effects = false
+	_fx_renderer.cast_bars = false
 	_fx_viewport.add_child(_fx_renderer)
 	_collision = CollisionOverlay.new()
 	_collision.state = state
@@ -795,22 +941,56 @@ func _build_effect_ground() -> void:
 
 
 func _update_effects(centre: Vector2) -> void:
+	_place_cast_bars()
 	# The 16 MB ground viewport is re-rendered only while there is something to show;
 	# most frames have no ground effect, so this skips the whole pass then.
 	var abilities := state.abilities
 	var has_fx := _collision.show_collision or not (abilities.effects.is_empty()
-		and abilities.rings.is_empty() and abilities.casts.is_empty())
+		and abilities.rings.is_empty()) or state.particles.count > 0 or state.hit_burst.chips.count > 0
 	if has_fx:
 		_fx_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		_fx_camera.position = centre
 		_fx_ground.position = Vector3(centre.x, 1.5, centre.y)
-		_fx_renderer.queue_redraw()
-		_collision.queue_redraw()
 	elif _fx_viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS:
 		# Effects just ended: one last (empty) render clears the ground, then stop.
-		_fx_renderer.queue_redraw()
-		_collision.queue_redraw()
 		_fx_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	else:
+		return
+	_place_effect_slots(centre)
+	for layer: CanvasItem in [_fx_chips, _fx_particles, _fx_renderer, _collision]:
+		layer.queue_redraw()
+
+
+## The effects the flat view would draw, one per slot. An effect aimed at a target
+## (a beam, dash or throw) is fixed to the world like the shots. One without is drawn
+## round its owner, and what it raises above them (banners, flames, spikes, marks over
+## the head) points up the flat screen -- so it is turned about its anchor with the
+## orbit, keeping that up on screen beside the standing bodies.
+func _place_effect_slots(centre: Vector2) -> void:
+	var view := Rect2(centre - Vector2.ONE * FX_REGION * 0.5, Vector2.ONE * FX_REGION)
+	var now := state.abilities.now()
+	var used := 0
+	for fx: Dictionary in state.abilities.effects:
+		if fx["type"] in EffectRenderer.FOLLOWS_OWNER:
+			EffectRenderer.follow_owner(state, fx)
+		if not view.intersects(EffectRenderer.bounds(fx)) or not EffectRenderer.shown(state, fx):
+			continue
+		while _fx_slots.size() <= used:
+			var made := EffectSlot.new()
+			_fx_slot_root.add_child(made)
+			_fx_slots.append(made)
+		var slot := _fx_slots[used]
+		slot.fx = fx
+		slot.now = now
+		var anchor: Vector2 = fx["pos"]
+		slot.transform = Transform2D.IDENTITY if fx["target"] != Vector2.ZERO \
+			else Transform2D(-_yaw, anchor) * Transform2D(0.0, -anchor)
+		slot.visible = true
+		slot.queue_redraw()
+		used += 1
+	for i in range(used, _fx_slots.size()):
+		_fx_slots[i].visible = false
+		_fx_slots[i].fx = {}
 
 
 # ── Ground: the 2D TileRenderer (feather-blended) projected onto the floor ─────
@@ -1028,7 +1208,7 @@ func _place_bullet_lights(centre: Vector2) -> void:
 		light.visible = i < found.size()
 		if light.visible:
 			var mid: Vector2 = found[i][1]
-			light.position = Vector3(mid.x, BULLET_HEIGHT, mid.y)
+			light.position = Vector3(mid.x, BULLET_LIGHT_HEIGHT, mid.y)
 			light.light_color = found[i][2]
 			light.omni_range = float(found[i][3]) * float(TILE) * LIGHT_REACH_MUL
 
