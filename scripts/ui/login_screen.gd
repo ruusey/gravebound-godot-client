@@ -249,7 +249,8 @@ func _apply_server(server: Dictionary) -> void:
 		client_config.socket_path = ""
 
 
-## The wiki and Discord links, at the foot of the panel under a divider.
+## The wiki and Discord links, at the foot of the panel under a divider. The
+## browser build also points at the desktop download.
 func _add_links(column: Container) -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, LINK_GAP)
@@ -260,6 +261,8 @@ func _add_links(column: Container) -> void:
 	column.add_child(links)
 	links.add_child(_link("Game Wiki", "Open the game wiki (guide, items, classes and more)", WIKI_URL))
 	links.add_child(_link("Join our Discord", "Open the GraveBound community Discord", DISCORD_URL))
+	if OS.has_feature("web"):
+		links.add_child(_link("Download for desktop", "Download the desktop client", UpdateChecker.RELEASES_PAGE))
 
 
 func _link(text: String, tooltip: String, url: String) -> Button:
