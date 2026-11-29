@@ -3,7 +3,7 @@ extends PanelContainer
 
 ## What you can do to a player you clicked: the web client's context
 ## menu, in Godot's own controls -- the name as a header in its role
-## colour, then Trade, Teleport, Invite to Party, Challenge to PvP, when
+## colour, then Trade, Teleport, Invite to Party (not for a teammate), Challenge to PvP, when
 ## your guild rank allows it Invite to Guild, and Add Friend for a non-friend. Opens where it was asked to and
 ## closes on any choice or on a press anywhere else.
 
@@ -20,6 +20,8 @@ var _actions: Dictionary   # "trade" / "teleport" / "invite" / "guild" -> Callab
 ## server re-checks, so this is UX, not the authority.
 var _guild_button: Button
 var _can_guild_invite: Callable
+## Hidden for someone already in your party.
+var _invite_button: Button
 ## Hidden for someone who is already a friend.
 var _friend_button: Button
 var _is_friend: Callable
@@ -39,14 +41,15 @@ func _init(on_trade: Callable, on_teleport: Callable, on_invite: Callable,
 	_header = InventoryLayout.heading(column, "")
 	_option(column, "trade", "Trade", Color.WHITE)
 	_option(column, "teleport", "Teleport", Color.WHITE)
-	_option(column, "invite", "Invite to Party", INVITE_COLOUR)
+	_invite_button = _option(column, "invite", "Invite to Party", INVITE_COLOUR)
 	_option(column, "pvp", "Challenge to PvP", PVP_COLOUR)
 	_guild_button = _option(column, "guild", "Invite to Guild", GUILD_COLOUR)
 	_friend_button = _option(column, "friend", "Add Friend", FRIEND_COLOUR)
 
 
-func open_for(name: String, colour: Color, at: Vector2) -> void:
+func open_for(name: String, colour: Color, at: Vector2, teammate := false) -> void:
 	player_name = name
+	_invite_button.visible = not teammate
 	_header.text = name
 	_header.add_theme_color_override("font_color", colour)
 	_guild_button.visible = _can_guild_invite.is_valid() and _can_guild_invite.call()

@@ -55,6 +55,8 @@ func setup(realm_state: RealmState, game_data: GameData, trade_actions: TradeAct
 	guild = guild_actions
 	above = party_panel
 	social = social_actions
+	if above != null:
+		above.member_clicked.connect(open_party_menu)
 
 
 func _ready() -> void:
@@ -110,7 +112,8 @@ func _process(_delta: float) -> void:
 	if listed != _listed:
 		_listed = listed
 		_rebuild(players)
-	if menu.visible and not players.any(func(p: Dictionary) -> bool: return p.get("name", "") == menu.player_name):
+	if menu.visible and not _in_party(menu.player_name) \
+			and not players.any(func(p: Dictionary) -> bool: return p.get("name", "") == menu.player_name):
 		menu.close()
 
 
@@ -181,6 +184,15 @@ func open_menu(player: Dictionary) -> void:
 	var name := String(player.get("name", ""))
 	menu.open_for(name, state.social.name_colour(name, NearbyPlayers.role_colour(String(player.get("chat_role", "")))),
 		Vector2(_root.offset_right + GAP, _root.offset_top))
+
+
+## The same menu for a teammate, opened beside their row on the party panel.
+func open_party_menu(name: String, at: Vector2) -> void:
+	menu.open_for(name, state.social.name_colour(name, NearbyPlayers.role_colour("")), at, true)
+
+
+func _in_party(name: String) -> bool:
+	return state.party.others(state.local.id).any(func(m: Dictionary) -> bool: return m.get("name", "") == name)
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -226,3 +226,24 @@ func test_a_press_outside_the_menu_closes_it_and_the_menu_is_the_panels_to_own()
 	assert_false(panel.menu.visible)
 	panel.menu.close()
 	assert_false(panel.owns(on_menu), "closed, the menu owns nothing")
+
+
+func test_a_click_on_a_party_row_opens_the_menu_for_that_teammate():
+	_in_game()
+	_others(["Mingau"])
+	state.apply_packet("PartyUpdatePacket", {"partyId": 7, "leaderId": 9, "members": [
+		{"playerId": 9, "name": "Ruu", "classId": 0}, {"playerId": 20, "name": "Mingau", "classId": 0}]})
+	party_panel._process(0.0)
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	party_panel._rows[0].gui_input.emit(press)
+	assert_true(panel.menu.visible)
+	assert_eq(panel.menu._header.text, "Mingau")
+	assert_false(panel.menu._invite_button.visible, "already in the party")
+	panel._process(0.0)
+	assert_true(panel.menu.visible, "kept open though the nearby list leaves teammates out")
+	assert_true(panel.menu.choose("trade"))
+	assert_eq(WireHelper.interaction_actions(transport), ["TRADE REQUEST Mingau"])
+	panel.open_menu(state.entities.players[20])
+	assert_true(panel.menu._invite_button.visible, "a nearby row still offers the invite")

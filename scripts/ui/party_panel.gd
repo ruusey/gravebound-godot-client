@@ -19,6 +19,9 @@ const TOP := 8
 const WIDTH := 236
 const HEADING_COLOUR := Color("fff0a0")
 
+## A click on a teammate's row: the player menu (trade, guild invite...) opens for them.
+signal member_clicked(name: String, at: Vector2)
+
 var state: RealmState
 var content: GameData
 var actions: PartyActions
@@ -158,8 +161,15 @@ func _rebuild(others: Array) -> void:
 		# packet, so a captured dict would freeze the inspected gear/HP at rebuild.
 		row.mouse_entered.connect(_show_inspect.bind(player_id, row))
 		row.mouse_exited.connect(_inspect.hide_card)
+		if not companion_party:
+			row.gui_input.connect(_on_row_input.bind(row))
 		_rows_box.add_child(row)
 		_rows.append(row)
+
+
+func _on_row_input(event: InputEvent, row: PartyRow) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		member_clicked.emit(row.member_name, Vector2(_root.offset_right + 8, row.global_position.y))
 
 
 ## Recall the deployed companion whose class matches this row. Each deployed
