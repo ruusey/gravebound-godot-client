@@ -152,7 +152,7 @@ static func _scaling_text(scaling: Dictionary, invested: int, stats: Dictionary)
 	var target := _prettify(str(scaling.get("target", "")))
 	var contribution := _scaling_contribution(scaling, invested, stats)
 	var current := " (+%d)" % int(contribution) if contribution > 0 else ""
-	return "%s x%s -> %s%s" % [_stat_label(scaling, invested), _number(scaling.get("coeff", 0)), target, current]
+	return "%s x%s -> %s%s" % [_stat_label(scaling, invested), _number(_coeff(scaling, invested)), target, current]
 
 
 ## What a kill by the ability's own hit gives back, for effects other than a Duel.
@@ -196,7 +196,12 @@ static func _status_duration_bonus(effect: Dictionary, definition: Dictionary, i
 ## How much a scaling adds right now: the stat (or invested points) times the
 ## coefficient. Linear only -- the server's other curves aren't previewed.
 static func _scaling_contribution(scaling: Dictionary, invested: int, stats: Dictionary) -> float:
-	return _stat_value(str(scaling.get("stat", "")), invested, stats) * float(scaling.get("coeff", 0))
+	return _stat_value(str(scaling.get("stat", "")), invested, stats) * _coeff(scaling, invested)
+
+
+## The coefficient at the invested points: coeff + coeffPerSkillPoint per point, as the server reads it.
+static func _coeff(scaling: Dictionary, invested: int) -> float:
+	return float(scaling.get("coeff", 0)) + float(scaling.get("coeffPerSkillPoint", 0)) * invested
 
 
 static func _stat_value(stat: String, invested: int, stats: Dictionary) -> float:
