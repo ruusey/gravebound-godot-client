@@ -58,7 +58,8 @@ func cast(slot: int, target: Vector2) -> bool:
 	if definition.is_empty():
 		return false
 	var cost := int(definition.get("mpCost", 0))
-	if cost > 0 and state.local.mana < cost:
+	# Switching a toggle off is free.
+	if cost > 0 and state.local.mana < cost and not abilities.toggled[slot]:
 		return false
 
 	var centre := state.local.centre()
@@ -71,7 +72,8 @@ func cast(slot: int, target: Vector2) -> bool:
 	state.local.attack.begin(target - centre)
 	abilities.global_until = now + GLOBAL_COOLDOWN_MS
 	abilities.start_cooldown(slot, content.abilities.cooldown_ms(id, abilities.invested[slot]))
-	state.local.mana = maxi(0, state.local.mana - cost)
+	if not abilities.toggled[slot]:
+		state.local.mana = maxi(0, state.local.mana - cost)
 	var reach := int(definition.get("maxCastRange", 0))
 	if reach > 0:
 		abilities.show_ring(centre, float(reach))

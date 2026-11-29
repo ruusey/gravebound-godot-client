@@ -21,6 +21,10 @@ const SHADE := Color(0.0, 0.0, 0.0, 0.6)
 const BACKGROUND := Color(0.12, 0.10, 0.16, 0.95)
 const BORDER := Color(0.45, 0.35, 0.55)
 const TEXT := Color(0.91, 0.85, 0.72)
+## A switched-on toggle ability: the border turns gold and the icon pulses.
+const TOGGLED_BORDER := Color(1.0, 0.8, 0.3)
+const FLASH_PEAK := Color(1.8, 1.5, 0.9)
+const FLASH_PERIOD_MS := 600.0
 
 ## 0 is the passive cell; 1..3 are the hotbar slots 0..2.
 var index := 0
@@ -31,17 +35,18 @@ var _key: Label
 var _cost: Label
 var _pips: PipColumn
 var _shade: ColorRect
+var _style: StyleBoxFlat
 
 
 func _init(cell_index: int, key_text: String) -> void:
 	index = cell_index
 	custom_minimum_size = Vector2(SIZE_PX, SIZE_PX)
-	var style := StyleBoxFlat.new()
-	style.set_corner_radius_all(4)
-	style.set_border_width_all(1)
-	style.border_color = BORDER
-	style.bg_color = BACKGROUND
-	add_theme_stylebox_override("panel", style)
+	_style = StyleBoxFlat.new()
+	_style.set_corner_radius_all(4)
+	_style.set_border_width_all(1)
+	_style.border_color = BORDER
+	_style.bg_color = BACKGROUND
+	add_theme_stylebox_override("panel", _style)
 
 	# A plain Control between the panel and its parts, so the parts can be
 	# anchored: a container would lay them all out to fill.
@@ -101,6 +106,18 @@ func pips() -> Array:
 func set_cooldown(fraction: float) -> void:
 	_shade.anchor_top = 1.0 - clampf(fraction, 0.0, 1.0)
 	_shade.offset_top = 0.0
+
+
+## Pulses the icon while a toggle ability is on; `now_ms` drives the pulse.
+func set_toggled(on: bool, now_ms: int) -> void:
+	_icon.modulate = flash_colour(now_ms) if on else Color.WHITE
+	_style.border_color = TOGGLED_BORDER if on else BORDER
+
+
+## The pulse a switched-on toggle's icon is tinted with at `now_ms`.
+static func flash_colour(now_ms: int) -> Color:
+	var t := 0.5 + 0.5 * sin(float(now_ms) * TAU / FLASH_PERIOD_MS)
+	return Color.WHITE.lerp(FLASH_PEAK, t)
 
 
 func _gui_input(event: InputEvent) -> void:

@@ -174,3 +174,10 @@ func test_nothing_casts_without_a_binding_content_or_a_realm():
 	assert_false(caster.cast(0, _centre()))
 	assert_eq(_casts().size(), 0)
 	assert_eq(state.local.mana, 500, "and nothing was paid")
+
+
+func test_switching_a_toggle_off_needs_no_mana_and_takes_none():
+	state.local.mana = 10
+	state.abilities.toggled[1] = true
+	assert_true(caster.cast(1, _centre() + Vector2(50, 0)), "Frost Spike costs 70, but switching off is free")
+	assert_eq(state.local.mana, 10)

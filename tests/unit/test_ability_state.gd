@@ -150,3 +150,20 @@ func test_the_cast_ring_lingers_for_the_web_clients_duration():
 	state.advance(0.0, Vector2.ZERO, 0.0)
 	assert_eq(state.abilities.rings.size(), 0)
 	assert_eq(AbilityState.RING_MS, 700)
+
+
+# --- toggles -----------------------------------------------------------------
+
+func test_a_toggle_packet_switches_its_slot_on_and_off():
+	state.apply_packet("AbilityTogglePacket", {"slot": 1, "active": true})
+	assert_eq(state.abilities.toggled, [false, true, false, false])
+	state.apply_packet("AbilityTogglePacket", {"slot": 1, "active": false})
+	assert_eq(state.abilities.toggled, [false, false, false, false])
+	state.apply_packet("AbilityTogglePacket", {"slot": 7, "active": true})
+	assert_eq(state.abilities.toggled, [false, false, false, false], "an unknown slot is ignored")
+
+
+func test_leaving_the_realm_switches_every_toggle_off():
+	state.apply_packet("AbilityTogglePacket", {"slot": 0, "active": true})
+	state.reset_world()
+	assert_false(state.abilities.toggled[0], "the server ends toggles in the realm they were cast in")

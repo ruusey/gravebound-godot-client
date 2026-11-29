@@ -70,6 +70,8 @@ func _process(_delta: float) -> void:
 		refresh()
 	for slot in AbilityCatalog.SLOTS:
 		_cells[slot + 1].set_cooldown(state.abilities.cooldown_fraction(slot))
+		var on: bool = state.abilities.toggled[slot]
+		_cells[slot + 1].set_toggled(on, state.abilities.now() if on else 0)
 	_companion_cell.update_from(state.companions)
 	if _tooltip.visible:
 		_tooltip.follow(_root.get_global_mouse_position())

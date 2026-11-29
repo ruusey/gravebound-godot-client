@@ -28,6 +28,8 @@ var invested: Array = [0, 0, 0, 0]
 var version := 0
 var cooldown_until: Array = [0, 0, 0, 0]
 var cooldown_total: Array = [0, 0, 0, 0]
+## Which slots hold a toggle ability that is switched on, from AbilityTogglePacket.
+var toggled: Array = [false, false, false, false]
 var global_until := 0
 ## playerId -> the cast in progress.
 var casts := {}
@@ -50,6 +52,7 @@ func clear() -> void:
 	invested = [0, 0, 0, 0]
 	cooldown_until = [0, 0, 0, 0]
 	cooldown_total = [0, 0, 0, 0]
+	toggled = [false, false, false, false]
 	global_until = 0
 	casts.clear()
 	effects.clear()
@@ -169,6 +172,14 @@ func apply_cooldown(data: Dictionary) -> void:
 		return
 	cooldown_until[slot] = now() + int(data.get("remainingMs", 0))
 	global_until = mini(global_until, cooldown_until[slot])
+
+
+## A toggle ability switched on or off, by our cast or by running out of MP.
+func apply_toggle(data: Dictionary) -> void:
+	var slot := int(data.get("slot", -1))
+	if slot < 0 or slot >= toggled.size():
+		return
+	toggled[slot] = bool(data.get("active", false))
 
 
 func on_cooldown(slot: int) -> bool:

@@ -145,6 +145,8 @@ func apply_packet(name: String, data: Dictionary) -> void:
 			abilities.apply_cast_start(data, entities, local.id)
 		"AbilityCooldownPacket":
 			abilities.apply_cooldown(data)
+		"AbilityTogglePacket":
+			abilities.apply_toggle(data)
 		"CreateEffectPacket":
 			abilities.apply_effect(data, entities, local)
 		"OpenItemStorePacket":

@@ -314,3 +314,14 @@ func test_a_cell_shows_and_empties():
 	assert_eq(cell._fallback.text, "")
 	cell.set_cooldown(1.5)
 	assert_almost_eq(cell._shade.anchor_top, 0.0, 0.001, "clamped")
+
+
+func test_a_toggled_cell_pulses_and_gets_a_gold_border():
+	var cell := AbilityCell.new(1, "1")
+	add_child_autofree(cell)
+	cell.set_toggled(true, int(AbilityCell.FLASH_PERIOD_MS / 4.0))
+	assert_eq(cell._icon.modulate, AbilityCell.FLASH_PEAK, "a quarter period in is the peak")
+	assert_eq(cell._style.border_color, AbilityCell.TOGGLED_BORDER)
+	cell.set_toggled(false, 0)
+	assert_eq(cell._icon.modulate, Color.WHITE)
+	assert_eq(cell._style.border_color, AbilityCell.BORDER)
