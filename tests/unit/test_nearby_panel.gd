@@ -246,4 +246,17 @@ func test_a_click_on_a_party_row_opens_the_menu_for_that_teammate():
 	assert_true(panel.menu.choose("trade"))
 	assert_eq(WireHelper.interaction_actions(transport), ["TRADE REQUEST Mingau"])
 	panel.open_menu(state.entities.players[20])
-	assert_true(panel.menu._invite_button.visible, "a nearby row still offers the invite")
+	assert_false(panel.menu._invite_button.visible, "however the menu is opened")
+
+
+func test_a_right_click_on_a_player_in_the_world_finds_them_and_opens_the_menu():
+	_in_game()
+	_others(["Mingau"])
+	var body: Vector2 = state.entities.render_position(state.entities.players[20])
+	assert_eq(state.entities.player_at(body + Vector2(4, 4), 9), 20)
+	assert_ne(state.entities.player_at(body + Vector2(4, 4), 20), 20, "never the skipped id (you)")
+	assert_eq(state.entities.player_at(body + Vector2(500, 500), 9), -1)
+	panel.open_menu(state.entities.players[20], true)
+	assert_true(panel.menu.visible)
+	assert_eq(panel.menu._header.text, "Mingau")
+	assert_true(panel.menu._invite_button.visible)

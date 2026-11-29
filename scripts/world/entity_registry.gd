@@ -72,6 +72,18 @@ func render_position(entity: Dictionary) -> Vector2:
 	return at
 
 
+## The id of the player drawn under `point`, other than `skip_id`, or -1.
+func player_at(point: Vector2, skip_id: int) -> int:
+	for id in players:
+		if id == skip_id:
+			continue
+		var player: Dictionary = players[id]
+		var size := float(player.get("size", GameConstants.PLAYER_SIZE))
+		if Rect2(render_position(player), Vector2.ONE * size).has_point(point):
+			return id
+	return -1
+
+
 ## Where the server's rewind lands for this entity: the interpolated/extrapolated
 ## position WITHOUT the anti-jitter render offset. The hit predictor tests against this
 ## (not the drawn sprite position) so a consumed bullet lines up with a server-credited

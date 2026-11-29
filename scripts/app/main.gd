@@ -151,6 +151,14 @@ func _ready() -> void:
 	var captures_mouse := func() -> bool: return screens.captures_mouse.call() or text_popup.captures_mouse()
 	input.mouse_captured = captures_mouse
 	ability_input.mouse_captured = captures_mouse
+	ability_input.player_menu = func() -> bool:
+		var aimed: Variant = input.world_mouse.call()
+		var id := state.entities.player_at(aimed if aimed is Vector2 else _world.get_global_mouse_position(),
+			state.local.id)
+		if id == -1:
+			return false
+		screens.nearby.open_menu(state.entities.players[id], true)
+		return true
 	# The melee-reach reticle aims where a shot would: the 3D ground raycast when
 	# that's live (set on input by WorldView3D), else the 2D world mouse.
 	screens.overlay.world_aim = func() -> Variant:

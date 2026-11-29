@@ -2,7 +2,8 @@ class_name AbilityInput
 extends RefCounted
 
 ## The keys that cast: 1, 2 and 3 for the three hotbar slots, and the right
-## mouse button as the web client's shortcut for the first.
+## mouse button as the web client's shortcut for the first -- unless it is
+## on another player, where it opens their menu instead.
 ##
 ## Shift with a digit is the bag's (InventoryInput), so a digit only casts
 ## with Shift up -- the web client gates the same way, after pressing 1 to
@@ -19,6 +20,8 @@ var skills: SkillsPanel
 var mouse_captured: Callable = func() -> bool: return false
 ## Whether the chat line has the keyboard; a digit then is a digit.
 var keyboard_captured: Callable = func() -> bool: return false
+## Opens the player menu for whoever is under the mouse; false with no one there.
+var player_menu: Callable = func() -> bool: return false
 
 var _held := {}
 
@@ -43,7 +46,7 @@ func tick(_delta: float) -> void:
 	var right := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	var edge: bool = right and not _held.get("right", false)
 	_held["right"] = right
-	if edge and not mouse_captured.call():
+	if edge and not mouse_captured.call() and not player_menu.call():
 		caster.cast_at_cursor(0)
 
 

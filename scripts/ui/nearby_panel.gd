@@ -180,10 +180,17 @@ func _on_row_input(event: InputEvent, player: Dictionary) -> void:
 		open_menu(player)
 
 
-func open_menu(player: Dictionary) -> void:
+## Beside the list, or at the mouse for a right-click on them in the world,
+## kept on screen.
+func open_menu(player: Dictionary, at_mouse := false) -> void:
 	var name := String(player.get("name", ""))
+	var at := Vector2(_root.offset_right + GAP, _root.offset_top)
+	if at_mouse:
+		var frame := menu.get_parent() as Control
+		at = frame.get_local_mouse_position().clamp(Vector2.ZERO,
+			(frame.get_viewport_rect().size / frame.get_global_transform().get_scale() - menu.get_combined_minimum_size()).max(Vector2.ZERO))
 	menu.open_for(name, state.social.name_colour(name, NearbyPlayers.role_colour(String(player.get("chat_role", "")))),
-		Vector2(_root.offset_right + GAP, _root.offset_top))
+		at, _in_party(name))
 
 
 ## The same menu for a teammate, opened beside their row on the party panel.
@@ -212,4 +219,6 @@ func owns(point: Vector2) -> bool:
 
 
 func captures_mouse() -> bool:
-	return fold.under_mouse() or visible and _root.visible and owns(_root.get_global_mouse_position())
+	var mouse := _root.get_global_mouse_position()
+	return fold.under_mouse() or visible and (menu.visible and menu.get_global_rect().has_point(mouse)
+		or _root.visible and _root.get_global_rect().has_point(mouse))
