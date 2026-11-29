@@ -34,3 +34,13 @@ func test_damage_grows_with_the_coefficient_per_skill_point():
 	assert_eq(lines[0][0], "Damage 68")
 	assert_eq(lines[1][0], "= +68 (WIS)")
 	assert_eq(AbilityDescriber._damage_lines(definition, 0, {"wis": 43})[0][0], "Damage 43")
+
+
+func test_a_toggle_names_its_mp_upkeep_at_the_invested_points():
+	var frenzy := {"toggle": true, "upkeepMp": 10, "upkeepMpReductionPerPoint": 1, "upkeepIntervalTicks": 64}
+	assert_eq(AbilityDescriber._upkeep_text(frenzy, 3), "Toggle: drains 7 MP per second")
+	var quarter := {"toggle": true, "upkeepMp": 5, "upkeepIntervalTicks": 16}
+	assert_eq(AbilityDescriber._upkeep_text(quarter, 0), "Toggle: drains 20 MP per second")
+	var enchant := {"toggle": true, "upkeepMp": 10, "upkeepMpReductionPerPoint": 1, "upkeepIntervalTicks": 0}
+	assert_eq(AbilityDescriber._upkeep_text(enchant, 3), "Toggle: costs 7 MP per attack")
+	assert_eq(AbilityDescriber._upkeep_text({"mpCost": 40}, 3), "", "not a toggle")

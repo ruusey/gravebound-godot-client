@@ -12,6 +12,7 @@ const BODY := Color(0.85, 0.85, 0.88)
 const DAMAGE_COLOUR := Color(0.9, 0.66, 0.4)
 const PIERCE_COLOUR := Color(0.4, 0.66, 1.0)
 const EFFECT_COLOUR := Color(0.56, 0.82, 0.56)
+const MANA_COLOUR := Color(0.5, 0.75, 1.0)
 
 
 static func passive_lines(abilities: AbilityCatalog, class_id: int) -> Array:
@@ -38,6 +39,9 @@ static func ability_lines(abilities: AbilityCatalog, id: int, invested: int, sta
 		lines.append([description, BODY])
 	lines.append_array(_damage_lines(definition, invested, stats))
 	lines.append([_facts_text(abilities, definition, id, invested), MUTED])
+	var upkeep := _upkeep_text(definition, invested)
+	if upkeep != "":
+		lines.append([upkeep, MANA_COLOUR])
 	for effect in definition.get("effects", []):
 		var effect_text := _effect_text(effect, definition, invested, stats)
 		if effect_text != "":
@@ -87,6 +91,17 @@ static func _facts_text(abilities: AbilityCatalog, definition: Dictionary, id: i
 	var reach := int(definition.get("maxCastRange", -1))
 	facts.append("Self" if reach == 0 else ("Range %d" % reach if reach > 0 else "Ranged"))
 	return " - ".join(facts)
+
+
+## A toggle's MP upkeep at the invested points: per second for a timed drain, else per attack.
+static func _upkeep_text(definition: Dictionary, invested: int) -> String:
+	if not bool(definition.get("toggle", false)):
+		return ""
+	var mp := maxi(0, int(definition.get("upkeepMp", 0)) - int(definition.get("upkeepMpReductionPerPoint", 0)) * invested)
+	var ticks := int(definition.get("upkeepIntervalTicks", 0))
+	if ticks > 0:
+		return "Toggle: drains %s MP per second" % _number(mp * GameConstants.TICK_RATE / ticks)
+	return "Toggle: costs %d MP per attack" % mp
 
 
 ## One effect in words: a status and its duration, a heal, a shield, and so on.
