@@ -76,13 +76,15 @@ func tick(delta: float) -> void:
 
 
 func _fire(_delta: float) -> void:
-	if mouse_captured.call() or keyboard_captured.call():
+	if keyboard_captured.call():
 		return
 	var target: Vector2 = touch_aim.call()
 	if target == Vector2.ZERO:
 		return
+	# Only a mouse shot defers to the UI: a touch is also an emulated mouse, and
+	# with no thumb on the stick it sits on the Attack button itself.
 	if target == Vector2.INF:
-		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		if mouse_captured.call() or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 			return
 		var world: Variant = world_mouse.call()
 		target = world if world is Vector2 else aim_source.get_global_mouse_position()

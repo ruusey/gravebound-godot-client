@@ -70,6 +70,22 @@ func test_a_click_on_the_bag_is_not_a_shot():
 	assert_eq(state.projectiles.bullets.size(), 0)
 
 
+func test_a_held_attack_button_fires_though_the_touch_sits_on_a_button():
+	# Standing still, the only touch is on Attack, and that touch is also the
+	# emulated mouse -- over a control, which used to swallow every shot.
+	input.touch_aim = func() -> Vector2: return Vector2(200, 0)
+	input.mouse_captured = func() -> bool: return true
+	input.tick(RealmState.TICK_DELTA)
+	assert_eq(_shots_sent(), 1)
+
+
+func test_the_attack_button_up_does_not_fire():
+	input.touch_aim = func() -> Vector2: return Vector2.ZERO
+	_press_mouse()
+	input.tick(RealmState.TICK_DELTA)
+	assert_eq(_shots_sent(), 0)
+
+
 func test_typing_into_the_chat_line_neither_walks_nor_shoots():
 	# Main wires this to the chat line; the web client gates on chatMode.
 	input.keyboard_captured = func() -> bool: return true
