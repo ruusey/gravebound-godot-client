@@ -33,7 +33,7 @@ static func _edges(texture: Texture2D, basis: Basis) -> Array:
 func test_a_flat_shot_lies_on_the_floor_turned_as_the_flat_view_turns_it():
 	var texture := _texture(8, 8)
 	var turn := 0.6
-	var edges := _edges(texture, view._projectile_basis(texture, Transform2D(turn, Vector2(10, 10), 0.0, Vector2.ZERO)))
+	var edges := _edges(texture, view._projectile_basis(texture, Transform2D(turn, Vector2(10, 10), 0.0, Vector2.ZERO), Vector2.ZERO))
 	# The flat view's x axis (cos, sin) and up (-y) axis, with 2D y as 3D z.
 	assert_almost_eq(edges[0], Vector3(cos(turn), 0.0, sin(turn)) * 10.0, Vector3.ONE * 0.001)
 	assert_almost_eq(edges[1], Vector3(sin(turn), 0.0, -cos(turn)) * 10.0, Vector3.ONE * 0.001)
@@ -41,7 +41,7 @@ func test_a_flat_shot_lies_on_the_floor_turned_as_the_flat_view_turns_it():
 
 func test_a_non_square_sprite_is_stretched_into_its_square_as_in_the_flat_view():
 	var texture := _texture(8, 16)
-	var edges := _edges(texture, view._projectile_basis(texture, Transform2D(0.0, Vector2(10, 10), 0.0, Vector2.ZERO)))
+	var edges := _edges(texture, view._projectile_basis(texture, Transform2D(0.0, Vector2(10, 10), 0.0, Vector2.ZERO), Vector2.ZERO))
 	assert_almost_eq(edges[0].length(), 10.0, 0.001)
 	assert_almost_eq(edges[1].length(), 10.0, 0.001)
 
@@ -52,7 +52,7 @@ func test_an_upright_shot_faces_the_camera_pointing_where_its_heading_points_on_
 	view._bullets_upright = true
 	var camera := Basis.from_euler(Vector3(-deg_to_rad(20.0), 1.1, 0.0))
 	view._camera.transform = Transform3D(camera, Vector3(0, 300, 600))
-	var edges := _edges(texture, view._projectile_basis(texture, Transform2D(turn, Vector2(10, 10), 0.0, Vector2.ZERO)))
+	var edges := _edges(texture, view._projectile_basis(texture, Transform2D(turn, Vector2(10, 10), 0.0, Vector2.ZERO), Vector2(cos(turn), sin(turn))))
 	var seen: Vector3 = camera.transposed() * edges[0]
 	var heading := camera.transposed() * Vector3(cos(turn), 0.0, sin(turn))
 	assert_almost_eq(seen.z, 0.0, 0.001, "in the screen plane")
