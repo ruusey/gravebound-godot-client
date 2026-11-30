@@ -96,7 +96,8 @@ func refresh() -> void:
 	ids.sort()
 	_rows["give"] = ExchangeRows.fill(_give, content, ids, market.source, _tooltip, _root,
 		func(item_id: int) -> String: return "x%d" % owned[item_id],
-		func(item_id: int) -> void: market.select_source(item_id, owned[item_id]))
+		func(item_id: int) -> void: market.select_source(item_id, owned[item_id],
+			ExchangeMarket.fewest(content.item_definition(item_id))))
 	_rows["receive"] = ExchangeRows.fill(_receive, content,
 		ExchangeMarket.members(content, market.source) if market.source >= 0 else [],
 		market.target, _tooltip, _root,
@@ -116,14 +117,15 @@ func summary(market: ExchangeMarket, held: int) -> String:
 	if market.ready(held):
 		var received := market.received(content)
 		if received < 1:
-			var needed := ExchangeMarket.minimum(
-				ExchangeMarket.value_of(content.item_definition(market.source)),
-				ExchangeMarket.value_of(content.item_definition(market.target)))
+			var given := content.item_definition(market.source)
+			var needed := ExchangeMarket.minimum(ExchangeMarket.value_of(given),
+				ExchangeMarket.value_of(content.item_definition(market.target)),
+				ExchangeMarket.hand_in_rate(given))
 			return "Give at least %d for one %s." % [needed, content.item_name(market.target)]
 		return "%d %s -> %d %s" % [market.quantity, content.item_name(market.source),
 			received, content.item_name(market.target)]
-	if market.source >= 0 and held < ExchangeMarket.MIN_QUANTITY:
-		return "Need at least 2 to exchange."
+	if market.source >= 0 and held < market.least:
+		return "Need at least %d to exchange." % market.least
 	return "Select an item to give and one to receive."
 
 

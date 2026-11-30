@@ -49,7 +49,7 @@ func test_a_stat_potion_is_a_kind_and_a_heal_potion_is_not():
 
 func test_everything_else_cannot_be_exchanged():
 	assert_eq(ExchangeMarket.group_key(content.item_definition(100)), "", "a weapon")
-	assert_eq(ExchangeMarket.group_key(content.item_definition(320)), "", "a gem")
+	assert_eq(ExchangeMarket.group_key(content.item_definition(320)), "gem", "gems trade among gems")
 	assert_eq(ExchangeMarket.group_key({}), "", "nothing")
 
 
@@ -123,6 +123,15 @@ func test_worth_converts_after_the_tax():
 	assert_eq(ExchangeMarket.minimum(1, 5), 6)
 	assert_eq(ExchangeMarket.minimum(5, 1), 2)
 	assert_eq(ExchangeMarket.minimum(1, 1), 2)
+
+
+func test_gems_trade_three_for_one():
+	assert_eq(ExchangeMarket.hand_in_rate({"category": "gem"}), 3)
+	assert_eq(ExchangeMarket.fewest({"category": "gem"}), 3)
+	assert_eq(ExchangeMarket.output(3, 1, 1, 3), 1, "three gems buy one")
+	assert_eq(ExchangeMarket.output(5, 1, 1, 3), 1, "no change given")
+	assert_eq(ExchangeMarket.output(6, 1, 1, 3), 2)
+	assert_eq(ExchangeMarket.minimum(1, 1, 3), 3)
 
 
 # --- opening and closing -----------------------------------------------------

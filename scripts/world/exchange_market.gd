@@ -4,19 +4,22 @@ extends RefCounted
 ## The exchange market: hand in N of one consumable, get another of the
 ## same kind. One given is the market's tax; the rest convert by each item's
 ## exchangeValue (default 1), so equal-worth items trade N for N-1 and the
-## smallest trade is two for one.
+## smallest trade is two for one. Gems trade three of one kind for one gem
+## of your choice instead.
 ##
 ## Which items are of a kind is the server's rule (ServerExchangeMarketHelper,
 ## which both references copy so their lists only offer legal swaps): a
-## shard, a crystal or an essence swaps within its category, and a stackable
+## shard, a crystal, an essence or a gem swaps within its category, and a stackable
 ## consumable of the generic category -- the stat potions, never the heal
 ## potions -- swaps with the others of those. The server re-checks every
 ## request and answers with a SYSTEM line and an inventory update; nothing
 ## here changes the bag.
 
 const MIN_QUANTITY := 2
-const CATEGORIES := ["shard", "crystal", "essence"]
+const CATEGORIES := ["shard", "crystal", "essence", "gem"]
 const STAT_POTION := "stat_potion"
+## Gems handed in per gem received.
+const GEM_HAND_IN := 3
 
 var is_open := false
 var version := 0
@@ -24,6 +27,8 @@ var version := 0
 var source := -1
 var target := -1
 var quantity := MIN_QUANTITY
+## The fewest of the chosen item a request may give.
+var least := MIN_QUANTITY
 
 
 func clear() -> void:
@@ -92,9 +97,10 @@ static func members(content: GameData, item_id: int) -> Array:
 
 ## Picking what to give drops what was to be received, since it may no
 ## longer be of a kind, and clamps the quantity to what is held.
-func select_source(item_id: int, held: int) -> void:
+func select_source(item_id: int, held: int, fewest := MIN_QUANTITY) -> void:
 	source = item_id
 	target = -1
+	least = fewest
 	set_quantity(quantity, held)
 
 
@@ -103,16 +109,16 @@ func select_target(item_id: int) -> void:
 	version += 1
 
 
-## Never under two, never over what is held -- and two when nothing is,
-## so the counter reads sensibly with nothing chosen.
+## Never under the fewest, never over what is held -- and the fewest when
+## nothing is, so the counter reads sensibly with nothing chosen.
 func set_quantity(wanted: int, held: int) -> void:
-	quantity = clampi(wanted, MIN_QUANTITY, maxi(MIN_QUANTITY, held))
+	quantity = clampi(wanted, least, maxi(least, held))
 	version += 1
 
 
 ## Whether a request could be sent: both sides chosen and enough held.
 func ready(held: int) -> bool:
-	return source >= 0 and target >= 0 and held >= MIN_QUANTITY and quantity <= held
+	return source >= 0 and target >= 0 and held >= least and quantity <= held
 
 
 ## An item's worth within its kind -- the server's exchangeValue.
@@ -120,13 +126,28 @@ static func value_of(definition: Dictionary) -> int:
 	return maxi(1, int(definition.get("exchangeValue", 1)))
 
 
+## Items handed in per item received, or 0 when one given is the tax --
+## the server's handInRate.
+static func hand_in_rate(definition: Dictionary) -> int:
+	return GEM_HAND_IN if group_key(definition) == "gem" else 0
+
+
+## The fewest of an item that can ever be handed in.
+static func fewest(definition: Dictionary) -> int:
+	return maxi(MIN_QUANTITY, hand_in_rate(definition))
+
+
 ## What comes back for a quantity given, at the two items' worths.
-static func output(given: int, source_value := 1, target_value := 1) -> int:
+static func output(given: int, source_value := 1, target_value := 1, rate := 0) -> int:
+	if rate > 0:
+		return given * source_value / (rate * target_value)
 	return (given - 1) * source_value / target_value
 
 
 ## The smallest hand-in that returns at least one.
-static func minimum(source_value: int, target_value: int) -> int:
+static func minimum(source_value: int, target_value: int, rate := 0) -> int:
+	if rate > 0:
+		return maxi(MIN_QUANTITY, ceili(float(rate * target_value) / source_value))
 	return maxi(MIN_QUANTITY, 1 + ceili(float(target_value) / source_value))
 
 
@@ -134,11 +155,13 @@ static func minimum(source_value: int, target_value: int) -> int:
 func received(content: GameData) -> int:
 	if content == null or source < 0 or target < 0:
 		return 0
-	return output(quantity, value_of(content.item_definition(source)),
-		value_of(content.item_definition(target)))
+	var given := content.item_definition(source)
+	return output(quantity, value_of(given), value_of(content.item_definition(target)),
+		hand_in_rate(given))
 
 
 func _reset_choice() -> void:
 	source = -1
 	target = -1
+	least = MIN_QUANTITY
 	quantity = MIN_QUANTITY
