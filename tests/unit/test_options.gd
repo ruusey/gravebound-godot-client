@@ -207,6 +207,26 @@ func test_dragging_the_slider_shows_the_number_and_applies_only_on_letting_go():
 	assert_eq(settings.ui_scale, 2.5, "applied when let go")
 
 
+func test_the_camera_speed_row_shows_only_in_the_25d_view_and_keeps_a_choice():
+	var settings := GameSettings.new()
+	settings.load_from(PATH)
+	var row := OrbitSpeedRow.new(settings)
+	add_child_autofree(row)
+	assert_false(row.visible, "nothing turns the camera in the flat view")
+	settings.set_on("view_25d", true)
+	row.refresh()
+	assert_true(row.visible)
+	assert_eq(row.value_label.text, "1x", "the default rate")
+	row.slider.value = 2.0
+	assert_eq(settings.orbit_speed, 2.0, "kept the moment it moves")
+	assert_eq(row.value_label.text, "2x")
+	var again := GameSettings.new()
+	again.load_from(PATH)
+	assert_eq(again.orbit_speed, 2.0, "kept for next time")
+	settings.set_orbit_speed(10.0)
+	assert_eq(settings.orbit_speed, OrbitSpeedRow.MAX, "held to the slider's range")
+
+
 func test_the_options_carry_the_ui_scale_row():
 	var options := OptionsPanel.new()
 	options.setup(GameSettings.new(), null)

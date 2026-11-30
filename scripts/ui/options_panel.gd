@@ -4,7 +4,8 @@ extends CanvasLayer
 ## The options: Escape in a realm opens it, as the web client's menu does.
 ##
 ## Godot's own controls, on three tabs, so that no tab is taller than a
-## phone held sideways: Display (VSync, the UI scale and the world zoom),
+## phone held sideways: Display (VSync, the UI scale, the world zoom and,
+## in the 2.5D view, the camera's rotation speed),
 ## Graphics (a checkbox a setting, in two columns), each flipping its
 ## GameSettings switch the moment it is clicked (and kept for next time);
 ## and Controls, a key an action (ControlsTab). Leave game is what Escape used to do on its
@@ -23,6 +24,7 @@ var boxes := {}   # key -> CheckBox
 var controls: ControlsTab
 var scale_row: ScaleRow
 var zoom_row: ScaleRow
+var orbit_row: OrbitSpeedRow
 var leave_button: Button
 var close_button: Button
 
@@ -65,6 +67,8 @@ func _ready() -> void:
 	display.add_child(scale_row)
 	zoom_row = ScaleRow.new(settings, ScaleRow.WORLD)
 	display.add_child(zoom_row)
+	orbit_row = OrbitSpeedRow.new(settings)
+	display.add_child(orbit_row)
 	var graphics := GridContainer.new()
 	graphics.name = "Graphics"
 	graphics.columns = 2
@@ -90,6 +94,8 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	visible = shown and client != null and client.is_in_game()
 	if visible:
+		# Follows the 2.5D box, which sits on another tab.
+		orbit_row.visible = settings != null and settings.is_on("view_25d")
 		PanelFit.shrink(_root)
 
 
@@ -123,6 +129,8 @@ func refresh() -> void:
 		boxes[key].set_pressed_no_signal(settings.is_on(key))
 	if scale_row != null:
 		scale_row.refresh()
+	if orbit_row != null:
+		orbit_row.refresh()
 	if controls != null and controls.is_inside_tree():
 		controls.refresh()
 

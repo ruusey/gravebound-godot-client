@@ -59,6 +59,8 @@ var sound_volume := 0.5
 ## automatic (DisplayScale); ScaleRow names them by these keys.
 var ui_scale := 0.0
 var world_zoom := 0.0
+## How fast the 2.5D camera turns, as a multiple of its default rate (OrbitSpeedRow).
+var orbit_speed := 1.0
 var _values := {}
 var _panels := {}
 
@@ -106,6 +108,7 @@ func load_from(file_path: String) -> void:
 		ui_scale = float(file.get_value(SECTION, "ui_scale", 0.0))
 		world_zoom = float(file.get_value(SECTION, "world_zoom", 0.0))
 		sound_volume = float(file.get_value(SECTION, "sound_volume", sound_volume))
+		orbit_speed = float(file.get_value(SECTION, "orbit_speed", orbit_speed))
 		for action in file.get_section_keys(KEYS) if file.has_section(KEYS) else []:
 			keys[action] = int(file.get_value(KEYS, action, 0))
 		for panel in file.get_section_keys(PANELS) if file.has_section(PANELS) else []:
@@ -123,6 +126,7 @@ func save() -> void:
 	file.set_value(SECTION, "ui_scale", ui_scale)
 	file.set_value(SECTION, "world_zoom", world_zoom)
 	file.set_value(SECTION, "sound_volume", sound_volume)
+	file.set_value(SECTION, "orbit_speed", orbit_speed)
 	var keys := KeyBindings.custom()
 	for action in keys:
 		file.set_value(KEYS, action, keys[action])
@@ -162,6 +166,16 @@ func set_sound_volume(volume: float) -> void:
 	if is_equal_approx(volume, sound_volume):
 		return
 	sound_volume = volume
+	save()
+	changed.emit()
+
+
+## The 2.5D camera's turn rate, a multiple of the default; kept for next time.
+func set_orbit_speed(speed: float) -> void:
+	speed = clampf(speed, OrbitSpeedRow.MIN, OrbitSpeedRow.MAX)
+	if is_equal_approx(speed, orbit_speed):
+		return
+	orbit_speed = speed
 	save()
 	changed.emit()
 

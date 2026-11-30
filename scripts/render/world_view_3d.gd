@@ -352,10 +352,11 @@ func _process(delta: float) -> void:
 		return
 	# The orbit keys (Q and E by default) swing the view -- but not while typing.
 	if not keyboard_captured.call():
+		var turn := ORBIT_SPEED * state.settings.orbit_speed * delta
 		if Input.is_action_pressed("orbit_left"):
-			_yaw += ORBIT_SPEED * delta
+			_yaw += turn
 		if Input.is_action_pressed("orbit_right"):
-			_yaw -= ORBIT_SPEED * delta
+			_yaw -= turn
 	if input != null:
 		input.view_yaw = _yaw
 		input.world_mouse = get_ground_point
