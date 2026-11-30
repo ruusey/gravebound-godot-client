@@ -132,6 +132,8 @@ static func _effect_text(effect: Dictionary, definition: Dictionary, invested: i
 			return "Reflect projectiles x%s" % _number(effect.get("damageMul", 1))
 		"EMPOWER_NEXT_BASIC":
 			return "Empower next basic +%d%%" % int(effect.get("baseMagnitude", 0))
+		"CRIT":
+			return "Critical hit x%s damage" % _number(float(effect.get("baseMagnitude", 0)) / 100.0)
 		"SPAWN_POTIONS":
 			return "Drop %d potions" % int(effect.get("baseMagnitude", 0))
 		"PROJECTILE_GROUP":

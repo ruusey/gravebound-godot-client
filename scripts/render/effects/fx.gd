@@ -146,6 +146,7 @@ static func _resolve_type(kind: int) -> Callable:
 		EffectType.CULTIST_BLOOD_DRINK: return FxCultistBloodDrink.draw
 		EffectType.DUELIST_RIPOSTE_GUARD: return FxDuelistRiposteGuard.draw
 		EffectType.DUELIST_DEFLECT: return FxDuelistDeflect.draw
+		EffectType.CRIT_GASH: return FxCritGash.draw
 	return Callable()
 
 
