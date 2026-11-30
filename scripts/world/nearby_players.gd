@@ -4,8 +4,8 @@ extends RefCounted
 ## Who else is in view: the web client's nearby list and its tooltip.
 ##
 ## "Nearby" is everyone the server has loaded into the roster -- it only
-## streams what is in view -- but yourself and, as the web client has it,
-## anyone already in your party, who has a row of their own; at most
+## streams what is in view -- but yourself, AI companions and, as the web
+## client has it, anyone already in your party, who has a row of their own; at most
 ## sixteen, friends and guild members first, otherwise in the roster's order. A name is coloured by chat role, the
 ## web's getNameColorCSS, and the tooltip is its header: the name and a
 ## role badge, the level worked out from the experience every UpdatePacket
@@ -13,6 +13,8 @@ extends RefCounted
 
 const MAX := 16
 const BOLD_ROLES := ["sysadmin", "admin"]
+## The chat role the server gives AI companions, which are never listed.
+const COMPANION_ROLE := "companion"
 
 
 ## `rank` (name -> int, lower first) puts friends and guild members ahead of
@@ -24,6 +26,8 @@ static func list(entities: EntityRegistry, local_id: int, party_ids: Array = [],
 		if id == local_id or id in party_ids:
 			continue
 		var player: Dictionary = entities.players[id]
+		if String(player.get("chat_role", "")) == COMPANION_ROLE:
+			continue
 		var group := int(rank.call(String(player.get("name", "")))) if rank.is_valid() else 0
 		if not groups.has(group):
 			groups[group] = []

@@ -30,6 +30,15 @@ func test_everyone_in_the_roster_but_you_and_your_party_at_most_sixteen():
 	assert_eq(NearbyPlayers.list(state.entities, 99).size(), 16)
 
 
+func test_ai_companions_are_never_listed():
+	var companion := WireHelper.player(3, "Buddy", Vector2(3, 0))
+	companion["chatRole"] = NearbyPlayers.COMPANION_ROLE
+	_load([WireHelper.player(1, "Ruu", Vector2.ZERO), WireHelper.player(2, "P2", Vector2(2, 0)), companion])
+	var listed := NearbyPlayers.list(state.entities, 1)
+	assert_eq(listed.size(), 1)
+	assert_eq(listed[0]["name"], "P2")
+
+
 func test_a_name_takes_its_roles_colour_and_an_admin_is_bold():
 	assert_eq(NearbyPlayers.role_colour("sysadmin"), Color("ff4040"))
 	assert_eq(NearbyPlayers.role_colour("admin"), Color("4080e0"))
