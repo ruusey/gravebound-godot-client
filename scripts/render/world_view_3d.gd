@@ -63,6 +63,8 @@ const PITCH_EYE := 8.0
 ## Bullets lie flat on the ground, edge-on to a low camera; below this pitch they
 ## stand up facing it instead.
 const UPRIGHT_BELOW_PITCH := 30.0
+## World pixels stepped along a bullet's heading to find its direction on screen.
+const HEADING_PROBE := 16.0
 ## The overlay's tags are pinned by an affine fit, which drifts in perspective; below
 ## this the overlay places every tag and number exactly through the camera.
 const OVERLAY_EXACT_DESCENT := 0.35
@@ -744,9 +746,10 @@ func _place_projectiles(centre: Vector2) -> void:
 		var additive: bool = spin.is_empty() or spin["additive"]
 		var rotation := offset if art.no_rotate(group_id) \
 			else BulletRenderer.rotation_for(angle, offset, ProjectileArt.spun(spin, now), additive)
-		# A no-rotate or continuously spinning shot keeps its drawn orientation; the rest turn with their heading.
+		# A no-rotate or continuously spinning shot is oriented against the world, as
+		# the flat view draws it, so it follows world-down; the rest follow their heading.
 		var pinned := art.no_rotate(group_id) or not additive
-		var heading := Vector2.ZERO if pinned else ProjectileAngle.direction(angle)
+		var heading := Vector2.DOWN if pinned else ProjectileAngle.direction(angle)
 		var afterimage: Color = art.fx(group_id)["afterimage"]
 		if afterimage.a > 0.0 and trails < trail_budget:
 			for copy: Dictionary in BulletAfterimage.plan(mid, size, angle, afterimage):
@@ -775,7 +778,8 @@ func _emit_projectile(index: int, texture: Texture2D, xz: Vector2, shape: Transf
 	var sprite := _projectiles[index]
 	sprite.texture = texture
 	sprite.pixel_size = 1.0 / float(texture.get_height())
-	sprite.transform = Transform3D(_projectile_basis(texture, shape, heading), _projectile_origin(xz, shape, BULLET_LIFT))
+	var origin := _projectile_origin(xz, shape, BULLET_LIFT)
+	sprite.transform = Transform3D(_projectile_basis(texture, shape, heading, origin), origin)
 	sprite.visible = true
 	var shadow := _projectile_shadows[index]
 	shadow.visible = _bullets_upright
@@ -796,28 +800,25 @@ func _emit_trail(index: int, texture: Texture2D, xz: Vector2, shape: Transform2D
 	sprite.texture = texture
 	sprite.pixel_size = 1.0 / float(texture.get_height())
 	sprite.modulate = colour
-	sprite.transform = Transform3D(_projectile_basis(texture, shape, heading), _projectile_origin(xz, shape, BULLET_LIFT - 0.2))
+	var origin := _projectile_origin(xz, shape, BULLET_LIFT - 0.2)
+	sprite.transform = Transform3D(_projectile_basis(texture, shape, heading, origin), origin)
 	sprite.visible = true
 	return index + 1
 
 
 ## The sprite's 3D basis for a flat-view `shape`. Flat, the shape maps straight onto
 ## the floor (2D x is 3D x, 2D y is 3D z). Upright (a low camera), the sprite faces
-## the camera with the shape turned in the screen plane so its x axis points where
-## that axis points on screen -- the same orientation, without lying edge-on.
-## Upright, the sprite turns by however much the camera's tilt bends `heading` on
-## screen, so its art rotation (angleOffset, spin) stays relative to where it is
-## seen going. Turning by its own diagonal axis let foreshortening flatten the
-## offset. A ZERO heading keeps the drawn orientation.
-func _projectile_basis(texture: Texture2D, shape: Transform2D, heading: Vector2) -> Basis:
+## the camera, turned in the screen plane: it turns by however much the camera bends `heading` on screen at
+## `at`, so its art rotation (angleOffset, spin) stays relative to where it is seen
+## going. A ZERO heading keeps the drawn orientation.
+func _projectile_basis(texture: Texture2D, shape: Transform2D, heading: Vector2, at := Vector3.ZERO) -> Basis:
 	var across := shape.x
 	var down := shape.y
 	var basis: Basis
 	if _bullets_upright:
 		var view := _camera.global_transform.basis
 		if heading != Vector2.ZERO:
-			var seen := view.transposed() * Vector3(heading.x, 0.0, heading.y)
-			var turn := atan2(-seen.y, seen.x) - heading.angle()
+			var turn := _screen_heading(view, heading, at) - heading.angle()
 			across = across.rotated(turn)
 			down = down.rotated(turn)
 		basis = view * Basis(Vector3(across.x, -across.y, 0.0), Vector3(-down.x, down.y, 0.0), Vector3.BACK)
@@ -826,6 +827,21 @@ func _projectile_basis(texture: Texture2D, shape: Transform2D, heading: Vector2)
 	# The flat view stretches every sprite into its square; pixel_size made it one
 	# unit tall, so this makes it one unit wide too.
 	return basis * Basis.from_scale(Vector3(float(texture.get_height()) / float(texture.get_width()), 1.0, 1.0))
+
+
+## The screen angle (y down) of a floor `heading` at `at`. Projecting a short step
+## through the camera is exact under perspective, where the same floor direction
+## looks different across the view; rotating by the camera's basis alone is the
+## fallback when that step can't be projected (behind the camera, or end-on).
+func _screen_heading(view: Basis, heading: Vector2, at: Vector3) -> float:
+	var ahead := at + Vector3(heading.x, 0.0, heading.y) * HEADING_PROBE
+	if _camera.is_inside_tree() and not _camera.is_position_behind(at) \
+			and not _camera.is_position_behind(ahead):
+		var step := _camera.unproject_position(ahead) - _camera.unproject_position(at)
+		if step.length_squared() > 0.0001:
+			return step.angle()
+	var seen := view.transposed() * Vector3(heading.x, 0.0, heading.y)
+	return atan2(-seen.y, seen.x)
 
 
 ## On the floor flat; upright, its base on that spot.
