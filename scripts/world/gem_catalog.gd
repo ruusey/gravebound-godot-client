@@ -7,7 +7,7 @@ extends RefCounted
 ## names are ForgeRules.GEM_NAMES. Keyed by gemstoneType; 0 is no gem.
 
 const DESCRIPTIONS := {
-	1: "Heals 1.5% of damage dealt on basic attack hits.",
+	1: "Heals 1.5% of damage dealt on basic attack hits, up to 4% of max HP per second.",
 	2: "+15% chance per shot to deal double damage.",
 	3: "Splits your basic attack into 2 spread projectiles.",
 	4: "Basic attacks poison targets for 4s.",
