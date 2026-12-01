@@ -12,9 +12,23 @@ extends RefCounted
 ## the chest flag travel on the wire.
 
 const CHEST_TIER := -1
-## The untiered bag (server LootTier.BLACK, value 4): rendered black, and the
-## client gives it a soft white glow so an untiered drop stands out.
+## The untiered bag (server LootTier.BLACK, value 4): rendered black, so it glows
+## white -- there is no black glow.
 const BLACK_TIER := 4
+## Every bag but the public brown one glows in its own colour so it stands out on
+## the ground: the bag sprite's main colour, lightened. Tier ids are the wire's (the
+## server enum's names are stale: 2 is the blue bag, 3 the green, 6 the red boosted
+## one). Chests and graves are not bags and don't glow.
+const GLOWS := {
+	1: Color(0.71, 0.33, 0.8),    # purple, #951cb0 lightened
+	2: Color(0.35, 0.67, 1.0),    # blue, #1091f6
+	3: Color(0.55, 0.76, 0.33),   # green, #709b2e
+	BLACK_TIER: Color(1.0, 1.0, 1.0),
+	6: Color(0.86, 0.3, 0.45),    # red boosted, #b01c48
+}
+## Glow alpha: a gentle halo, not a flare.
+const GLOW_ALPHA := 0.7
+const NO_GLOW := Color(0.0, 0.0, 0.0, 0.0)
 const CHEST_FALLBACK := {"spriteKey": "interior10x.png", "col": 2, "row": 1, "spriteSize": 10,
 	"fullSize": true}
 const BAG_SHEET := "gravebound-misc.png"
@@ -35,6 +49,14 @@ static func definition(library: ContentLibrary, tier: int, is_chest: bool) -> Di
 ## A vault chest, as the registry holds a container.
 static func is_chest(container: Dictionary) -> bool:
 	return bool(container.get("is_chest", false)) or int(container.get("tier", 0)) == CHEST_TIER
+
+
+## The halo behind a bag on the ground, or NO_GLOW (alpha 0) for none.
+static func glow(tier: int, is_chest: bool) -> Color:
+	if is_chest or not GLOWS.has(tier):
+		return NO_GLOW
+	var colour: Color = GLOWS[tier]
+	return Color(colour, GLOW_ALPHA)
 
 
 static func texture(content: GameData, tier: int, is_chest: bool) -> AtlasTexture:

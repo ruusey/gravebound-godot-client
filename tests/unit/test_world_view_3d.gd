@@ -298,3 +298,20 @@ func test_two_walls_in_a_row_have_no_corner_where_they_meet():
 	# Six exposed faces (2 north, 2 south, the two ends); the four long faces each
 	# lose the corner at the shared edge.
 	assert_eq(points.size(), (6 * 4 - 4) * 6)
+
+
+func test_a_glowing_bag_lights_a_pool_of_its_colour_under_it_in_2_5d():
+	# The fixture draws only the brown bag; a purple one borrows its sprite.
+	content.library.loot_containers[1] = content.library.loot_containers[0]
+	state.apply_packet("LoadPacket", {"containers": [{"lootContainerId": 7, "tier": 1, "isChest": false,
+		"items": [], "pos": {"x": 100.0, "y": 100.0}}]})
+	assert_eq(view._place_entities(Vector2(100, 100)), 1)
+	var bag: Sprite3D = view._entities[0]
+	assert_eq(bag.get_child_count(), 2, "shadow and glow")
+	var pool: Sprite3D = bag.get_child(1)
+	assert_true(pool.visible)
+	assert_eq(pool.modulate, LootArt.glow(1, false))
+	state.apply_packet("LoadPacket", {"containers": [{"lootContainerId": 7, "tier": 0, "isChest": false,
+		"items": [], "pos": {"x": 100.0, "y": 100.0}}]})
+	view._place_entities(Vector2(100, 100))
+	assert_false(pool.visible, "a brown bag in the same slot shows no glow")

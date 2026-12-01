@@ -26,6 +26,8 @@ const TILE := GameConstants.TILE_SIZE
 const COLLISION_LAYER := GameConstants.COLLISION_LAYER
 # Walls are perfect cubes, one tile on every edge.
 const WALL_HEIGHT := float(TILE)
+## A bag's glow pool, just over its shadow so it isn't hidden under it.
+const BAG_GLOW_LIFT := 0.25
 ## How far a wall's outline strip floats off the face it lies on.
 const WALL_OUTLINE_LIFT := 0.05
 const ENTITY_RANGE := 900.0
@@ -825,6 +827,7 @@ func _place_entities(centre: Vector2) -> int:
 		used = _place(used, texture, ground,
 			draw.y, draw.x, size, bool(item["flip"]), item.get("modulate", Color.WHITE),
 			item.get("rotation", NAN), pad)
+		_set_glow(_entities[used - 1], item.get("glow", LootArt.NO_GLOW), size)
 	return used
 
 
@@ -836,6 +839,27 @@ func _place(index: int, texture: Texture2D, xz: Vector2, height: float, width: f
 		_entities.append(made)
 	_configure(_entities[index], texture, xz, height, width, cell, flip, modulate, heading, pad)
 	return index + 1
+
+
+## A loot bag's glow (LootArt.glow) as a soft pool of its colour on the ground
+## round it -- the flat view's halo behind the bag, laid where it reads from any
+## camera angle. Made on a billboard's first glow (child 1) and hidden after.
+func _set_glow(sprite: Sprite3D, glow: Color, size: float) -> void:
+	var pool: Sprite3D = sprite.get_child(1) if sprite.get_child_count() > 1 else null
+	if glow.a <= 0.0:
+		if pool != null:
+			pool.visible = false
+		return
+	if pool == null:
+		pool = Sprite3D.new()
+		pool.texture = ParticleRenderer.soft_dot()
+		pool.shaded = false
+		pool.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
+		pool.position = Vector3(0.0, BAG_GLOW_LIFT, 0.0)
+		sprite.add_child(pool)
+	pool.modulate = glow
+	pool.pixel_size = size * EntityRenderer.BAG_GLOW_RADIUS_MUL * 2.0 / float(pool.texture.get_width())
+	pool.visible = true
 
 
 ## A standing sprite (full billboard) with a ground shadow (child 0).

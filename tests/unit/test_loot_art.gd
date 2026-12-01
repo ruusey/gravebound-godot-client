@@ -63,3 +63,32 @@ func test_the_ground_pass_draws_a_bag_with_its_art_in_its_rect():
 		"drawn exactly in its rect")
 	var chest: Dictionary = bags.filter(func(e: Dictionary) -> bool: return e["pos"].x > 100)[0]
 	assert_eq(chest["draw"], Vector2(32, 32))
+
+
+func test_every_bag_but_the_brown_one_glows_in_its_own_colour():
+	assert_eq(LootArt.glow(0, false).a, 0.0, "the public brown bag")
+	var colours := {}
+	for tier in [1, 2, 3, 6]:
+		var glow := LootArt.glow(tier, false)
+		assert_gt(glow.a, 0.0, str(tier))
+		colours[glow.to_html()] = true
+	assert_eq(colours.size(), 4, "each its own colour")
+	assert_eq(LootArt.glow(2, false).b, maxf(LootArt.glow(2, false).r, LootArt.glow(2, false).b), "blue is blue")
+
+
+func test_the_black_bag_glows_white():
+	var glow := LootArt.glow(LootArt.BLACK_TIER, false)
+	assert_eq(Color(glow, 1.0), Color.WHITE)
+
+
+func test_chests_and_graves_do_not_glow():
+	assert_eq(LootArt.glow(LootArt.CHEST_TIER, true).a, 0.0)
+	assert_eq(LootArt.glow(1, true).a, 0.0, "a chest whatever its tier")
+	assert_eq(LootArt.glow(5, false).a, 0.0, "a grave")
+
+
+func test_the_queue_carries_the_bags_glow():
+	_drop(7, 3, false, Vector2(100, 100))
+	var items := EntityQueue.new().build(state, content, Rect2(0, 0, 400, 400))
+	var bag: Dictionary = items.filter(func(item: Dictionary) -> bool: return item["kind"] == "containers")[0]
+	assert_eq(bag["glow"], LootArt.glow(3, false))
