@@ -84,7 +84,14 @@ func _start_pings() -> void:
 		var ping := ServerPing.new()
 		ping.start(ServerPing.url(_servers[i], data_service.base_url))
 		_pings[i] = ping
-	set_process(true)
+	set_process(is_visible_in_tree())
+
+
+## Pings are only read while the picker shows; a game started before they answer
+## leaves them waiting until the sign-in screen is back.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED:
+		set_process(is_visible_in_tree() and _pings.any(func(ping) -> bool: return ping != null))
 
 
 func _process(_delta: float) -> void:
