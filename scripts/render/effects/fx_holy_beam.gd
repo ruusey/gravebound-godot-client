@@ -2,8 +2,8 @@ class_name FxHolyBeam
 extends RefCounted
 
 ## HOLY_BEAM (111): a beam of light called down from the sky onto a circle
-## of `radius`, drawn as pixel art in a palette the tier byte picks (holy
-## white and gold by default; crimson 10, verdant 11, azure 12, gold 13).
+## of `radius`, drawn as pixel art in holy white and gold, or in a palette
+## built from the colour the server sends.
 ## It plays in four beats:
 ##   focus  -- a thin, bright beam drops from the sky to the ground;
 ##   blast  -- it swells to full width, a flash and a shockwave fill the
@@ -27,24 +27,14 @@ const RIM_FLAMES := 16
 const EMBERS := 14
 const SPARKLES := 8
 
-## [core, edge, glow, spark, accent] per palette.
-const PALETTES := {
-	0: [Color("ffffff"), Color("ffd23c"), Color("fff4b0"), Color("ffa21e"), Color("9ff4ff")],
-	10: [Color("fff0e8"), Color("ff4a2a"), Color("ffb08a"), Color("e0200c"), Color("ffd23c")],
-	11: [Color("f2fff2"), Color("5cff7a"), Color("c8ffd0"), Color("1fbf48"), Color("fff4b0")],
-	12: [Color("f2f9ff"), Color("4ab8ff"), Color("c0e8ff"), Color("2a5cff"), Color("e4b0ff")],
-	13: [Color("fffbe8"), Color("ffc21e"), Color("ffe9a0"), Color("e08a10"), Color("ffffff")],
-}
+## [core, edge, glow, spark, accent]: holy white and gold, for a beam sent no colour.
+const HOLY := [Color("ffffff"), Color("ffd23c"), Color("fff4b0"), Color("ffa21e"), Color("9ff4ff")]
 
 
-static func palette(tier: int) -> Array:
-	return PALETTES.get(tier, PALETTES[0])
-
-
-## The beam's palette: built from the server's colour, else picked by its tier.
+## The beam's palette: built from the server's colour, else holy white and gold.
 static func colours_for(fx: Dictionary) -> Array:
 	if not FxGeneric.custom(fx):
-		return palette(int(fx.get("tier", 0)))
+		return HOLY
 	var base := FxGeneric.colour_of(fx)
 	return [FxGeneric.lighter(base, 0.9), base, FxGeneric.lighter(base, 0.6),
 		Color(base.darkened(0.2), base.a), FxGeneric.lighter(base, 0.75)]

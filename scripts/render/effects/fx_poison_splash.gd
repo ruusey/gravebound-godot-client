@@ -4,34 +4,20 @@ extends RefCounted
 ## POISON_SPLASH (5): a thrown vial, then where it bursts -- two packets,
 ## told apart by FxThrownArc.is_throw. In flight, a chunky parabolic trail,
 ## five drips falling off it and a fat glowing blob at the head, green for
-## the assassin's vial; a boss grenade (tier 10 red, 12 blue, 11 green like
-## the vial) recolours it. The splash is a toxic cloud expanding from 40%
+## the assassin's vial; a boss grenade recolours it in the server's colour.
+## The splash is a toxic cloud expanding from 40%
 ## to full: a tier-coloured halo, a green body with a thick tier rim,
 ## fourteen bubbles drifting round it and a pulsing fume at the centre.
 
-const GREEN := 0
-const RED := 1
-const BLUE := 2
-const GOLD := 3
-## [trail, drip, glow, body, core] per palette, from the web's throw.
-const THROW_COLOURS := [
-	[Color("339920"), Color("2a8818"), Color("30771a"), Color("40cc30"), Color("90ff70")],
-	[Color("e6280f"), Color("c01505"), Color("ff3315"), Color("ff4d0d"), Color("ffd955")],
-	[Color("1e6fe6"), Color("1550c0"), Color("33a0ff"), Color("2d7dff"), Color("90d0ff")],
-	[Color("e6a80f"), Color("c08505"), Color("ffcc33"), Color("ffd44c"), Color("fff4c2")],
-]
+## [trail, drip, glow, body, core] of the assassin's green vial, from the web's throw.
+const VIAL := [Color("339920"), Color("2a8818"), Color("30771a"), Color("40cc30"), Color("90ff70")]
 const BUBBLES := 14
 
 
-## Which throw palette a tier gets: the 10, 12 and 13 sentinels differ.
-static func palette(tier: int) -> int:
-	return RED if tier == 10 else BLUE if tier == 12 else GOLD if tier == 13 else GREEN
-
-
-## The throw's colours: built from the server's colour, else picked by its tier.
+## The throw's colours: built from the server's colour, else the vial's green.
 static func throw_colours(fx: Dictionary) -> Array:
 	if not FxGeneric.custom(fx):
-		return THROW_COLOURS[palette(int(fx.get("tier", 0)))]
+		return VIAL
 	var base := FxGeneric.colour_of(fx)
 	return [Color(base.darkened(0.1), base.a), Color(base.darkened(0.25), base.a), FxGeneric.lighter(base, 0.1),
 		base, FxGeneric.lighter(base, 0.6)]

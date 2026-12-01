@@ -30,11 +30,6 @@ static func inward(i: int, progress: float) -> float:
 	return fmod(float(i) / MOTES + progress * 1.3, 1.0)
 
 
-## [fill, edge, second edge] for a boss tier.
-static func boss_colours(tier: int) -> Array:
-	return FxGeneric.BOSS.get(tier, FxGeneric.BOSS_RED)
-
-
 static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, elapsed_ms: int) -> void:
 	var at: Vector2 = fx["pos"]
 	var radius: float = fx["radius"]

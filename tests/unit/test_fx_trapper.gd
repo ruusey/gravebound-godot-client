@@ -88,23 +88,15 @@ func test_the_curse_shockwave_and_its_spiralling_motes():
 	assert_almost_eq(FxCurseRadius.inward(9, 0.5), 0.15, 0.001, "wrapped back out to the rim")
 
 
-func test_the_boss_grenade_takes_the_web_clients_danger_colours():
-	_near(FxCurseRadius.boss_colours(10)[0], Color("ff0d0d"), "red fill")
-	_near(FxCurseRadius.boss_colours(10)[2], Color("ff7355"), "red second edge")
-	_near(FxCurseRadius.boss_colours(11)[0], Color("14b83c"), "green fill")
-	_near(FxCurseRadius.boss_colours(11)[1], Color("33e055"), "green edge")
-	_near(FxCurseRadius.boss_colours(12)[1], Color("3399ff"), "blue edge")
-	_near(FxCurseRadius.boss_colours(12)[2], Color("73c0ff"), "blue second edge")
-	_near(FxCurseRadius.boss_colours(13)[1], Color("ffd44c"), "gold edge")
-	_near(FxCurseRadius.boss_colours(14)[0], Color("ff0d0d"), "any other sentinel is red")
+func test_the_boss_grenade_with_no_colour_takes_the_web_clients_danger_red():
+	_near(FxGeneric.tones({"tier": 10})[0], Color("ff0d0d"), "red fill")
+	_near(FxGeneric.tones({"tier": 11})[2], Color("ff7355"), "red second edge, whatever the tier")
 
 
 func test_the_poison_vial_and_its_cloud():
-	var body := func(tier: int) -> Color: return FxPoisonSplash.THROW_COLOURS[FxPoisonSplash.palette(tier)][3]
-	assert_eq(body.call(2), Color("40cc30"), "the assassin's vial is green")
-	assert_eq(body.call(10), Color("ff4d0d"), "the 10 grenade red")
-	assert_eq(body.call(11), Color("40cc30"), "11 stays green")
-	assert_eq(body.call(12), Color("2d7dff"), "and 12 blue")
+	assert_eq(FxPoisonSplash.throw_colours({"tier": 2})[3], Color("40cc30"), "the assassin's vial is green")
+	assert_eq(FxPoisonSplash.throw_colours({"tier": 10, "color": -15938561})[3], Color8(12, 203, 255),
+		"a grenade takes the server's colour")
 	assert_eq(FxPoisonSplash.cloud_radius(50.0, 0.0), 20.0)
 	assert_eq(FxPoisonSplash.cloud_radius(50.0, 1.0), 50.0)
 	assert_eq(FxPoisonSplash.drip_fall_px(4, 0.5), 10.0)

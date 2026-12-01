@@ -123,8 +123,8 @@ func test_holy_beam_focuses_blasts_holds_and_fades():
 	assert_eq(FxHolyBeam.reach(FxHolyBeam.FOCUS), 1.0, "and reaches the ground while still focused")
 
 
-func test_holy_beam_palette_follows_the_tint_and_falls_back_to_holy():
-	assert_eq(FxHolyBeam.palette(12)[1], Color("4ab8ff"), "azure edge for Tint.BLUE")
-	assert_eq(FxHolyBeam.palette(10)[1], Color("ff4a2a"), "crimson edge for Tint.RED")
-	assert_eq(FxHolyBeam.palette(0), FxHolyBeam.palette(99), "anything else is the holy white and gold")
-	assert_eq(FxHolyBeam.palette(0).size(), 5, "core, edge, glow, spark, accent")
+func test_holy_beam_palette_follows_the_colour_and_falls_back_to_holy():
+	var blue := FxHolyBeam.colours_for({"tier": 10, "color": -15435521})
+	assert_eq(blue[1], FxGeneric.colour_of({"color": -15435521}), "the edge is the colour itself")
+	assert_eq(FxHolyBeam.colours_for({"tier": 12}), FxHolyBeam.HOLY, "no colour is the holy white and gold")
+	assert_eq(FxHolyBeam.HOLY.size(), 5, "core, edge, glow, spark, accent")

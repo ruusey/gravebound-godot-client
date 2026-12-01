@@ -12,19 +12,14 @@ extends RefCounted
 ## motes orbiting the rim and twelve drifting out from the centre, and a
 ## flash for the first third. The radius snaps out over the first third;
 ## alpha holds until 70% and then fades.
-## A tier of ten or more is the server's boss-grenade sentinel and gets
-## the native's much louder ring: red at 10, green at 11, blue at 12.
+## A tier of ten or more marks a telegraph and gets the native's much
+## louder ring, in the server's colour (red when it sends none).
 
 const BOSS_TIER := 10
-## Boss sentinel tiers: [fill, edge, second edge] for 10 red, 11 green, 12 blue, 13 gold.
-const BOSS := {
-	11: [Color(0.078, 0.722, 0.235), Color(0.200, 0.878, 0.333), Color(0.451, 1.000, 0.584)],
-	12: [Color(0.078, 0.471, 1.000), Color(0.200, 0.600, 1.000), Color(0.451, 0.753, 1.000)],
-	13: [Color(1.000, 0.741, 0.090), Color(1.000, 0.831, 0.298), Color(1.000, 0.957, 0.761)],
-}
+## [fill, edge, second edge] for a telegraph the server sent no colour for.
 const BOSS_RED := [Color(1.000, 0.051, 0.051), Color(1.000, 0.200, 0.200), Color(1.000, 0.451, 0.333)]
 
-## Whether the server sent a colour of its own (a script's Color.* or rgba()).
+## Whether the server sent a colour (a script's Color.* or rgba(), or a data cue's color).
 static func custom(fx: Dictionary) -> bool:
 	return int(fx.get("color", 0)) != 0
 
@@ -40,12 +35,12 @@ static func lighter(colour: Color, amount: float) -> Color:
 	return Color(colour.lerp(Color.WHITE, amount), colour.a)
 
 
-## [fill, edge, second edge] for a telegraph: from the server's colour, else its boss tier.
+## [fill, edge, second edge] for a telegraph: from the server's colour, else red.
 static func tones(fx: Dictionary) -> Array:
-	if custom(fx):
-		var base := colour_of(fx)
-		return [base, lighter(base, 0.15), lighter(base, 0.4)]
-	return BOSS.get(int(fx.get("tier", 0)), BOSS_RED)
+	if not custom(fx):
+		return BOSS_RED
+	var base := colour_of(fx)
+	return [base, lighter(base, 0.15), lighter(base, 0.4)]
 
 
 ## Which form the last draw took, "boss" or "generic": a test cannot see

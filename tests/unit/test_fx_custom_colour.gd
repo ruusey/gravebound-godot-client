@@ -46,12 +46,11 @@ func test_argb_decodes_to_the_same_colour_and_opacity():
 	_near(FxGeneric.colour_of({"color": _argb(40, 230, 255, 255)}), Color8(40, 230, 255, 255), "opaque cyan")
 
 
-func test_no_colour_keeps_the_boss_palettes():
-	assert_false(FxGeneric.custom({"tier": 11}))
-	assert_eq(FxGeneric.tones({"tier": 11}), FxGeneric.BOSS[11], "green tier")
-	assert_eq(FxGeneric.tones({"tier": 10}), FxGeneric.BOSS_RED, "red tier")
-	assert_eq(FxHolyBeam.colours_for({"tier": 12}), FxHolyBeam.palette(12), "azure beam")
-	assert_eq(FxPoisonSplash.throw_colours({"tier": 13}), FxPoisonSplash.THROW_COLOURS[FxPoisonSplash.GOLD])
+func test_no_colour_falls_back_to_each_effects_own():
+	assert_false(FxGeneric.custom({"tier": 10}))
+	assert_eq(FxGeneric.tones({"tier": 12}), FxGeneric.BOSS_RED, "a warning is red, whatever the tier")
+	assert_eq(FxHolyBeam.colours_for({"tier": 12}), FxHolyBeam.HOLY, "a beam is holy white and gold")
+	assert_eq(FxPoisonSplash.throw_colours({"tier": 13}), FxPoisonSplash.VIAL, "a throw is the green vial")
 
 
 func test_a_colour_builds_every_palette_and_keeps_its_opacity():
