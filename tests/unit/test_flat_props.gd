@@ -63,8 +63,10 @@ func test_the_view_stands_no_billboard_for_a_flat_prop_and_the_floor_paints_it()
 	var view := WorldView3D.new()
 	view.setup(state, content)
 	add_child_autofree(view)
-	view._rebuild_map_if_changed()
-	var standing := view._map_root.get_children().filter(func(node: Node) -> bool: return node is Sprite3D)
+	view._update_map(Vector2.ZERO)
+	var standing: Array = []
+	for chunk: Node3D in view._chunks.values():
+		standing.append_array(chunk.get_children().filter(func(node: Node) -> bool: return node is Sprite3D))
 	assert_eq(standing.size(), 1, "only the forge stands")
 	# The projected floor paints it instead; drawn for real, so any error shows.
 	var log := ErrorLog.new()

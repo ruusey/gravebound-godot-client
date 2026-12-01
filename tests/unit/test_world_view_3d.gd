@@ -185,3 +185,63 @@ func test_static_liquids_setting_paints_water_into_the_still_ground():
 	assert_false(view._ground_renderer.skip_liquids)
 	assert_ne(view._ground_viewport.render_target_update_mode, SubViewport.UPDATE_ALWAYS)
 	state.settings.set_on("animated_liquids", true)
+
+
+const WALL := 2
+
+
+func _load_walls(cells: Array) -> void:
+	var tiles: Array = []
+	for cell: Vector2i in cells:
+		tiles.append(WireHelper.tile(WALL, GameConstants.COLLISION_LAYER, cell.x, cell.y))
+	state.apply_packet("LoadMapPacket", {"realmId": 1, "tiles": tiles})
+
+
+## Builds until every chunk in reach is up (a few are built a frame), clearing
+## the tile change flags after each frame as the projected ground does.
+func _settle(centre: Vector2) -> void:
+	for i in 20:
+		view._update_map(centre)
+		state.tiles.cleared = false
+		state.tiles.changed_cells.clear()
+
+
+func _wall_vertices() -> int:
+	var total := 0
+	for instance: MeshInstance3D in view._map_root.find_children("*", "MeshInstance3D", true, false):
+		if not instance.is_queued_for_deletion() and not instance.get_parent().is_queued_for_deletion():
+			total += instance.mesh.surface_get_array_len(0)
+	return total
+
+
+func test_walls_past_the_floors_reach_are_not_built_and_go_when_left_behind():
+	var near := Vector2i(2, 2)
+	var far := Vector2i(400, 2)
+	_load_walls([near, far])
+	_settle(Vector2(near) * GameConstants.TILE_SIZE)
+	assert_true(view._chunks.has(WorldView3D._chunk_of(near)))
+	assert_false(view._chunks.has(WorldView3D._chunk_of(far)), "far past the floor: nothing to stand on")
+	var left: Node3D = view._chunks[WorldView3D._chunk_of(near)]
+	_settle(Vector2(far) * GameConstants.TILE_SIZE)
+	assert_true(view._chunks.has(WorldView3D._chunk_of(far)))
+	assert_false(view._chunks.has(WorldView3D._chunk_of(near)))
+	assert_true(left.is_queued_for_deletion(), "the chunk left behind is freed")
+
+
+func test_a_changed_cell_rebuilds_only_its_own_chunk():
+	_load_walls([Vector2i(2, 2), Vector2i(20, 2)])
+	_settle(Vector2(64, 64))
+	var untouched: Node3D = view._chunks[WorldView3D._chunk_of(Vector2i(20, 2))]
+	var touched: Node3D = view._chunks[WorldView3D._chunk_of(Vector2i(2, 2))]
+	_load_walls([Vector2i(3, 2)])
+	_settle(Vector2(64, 64))
+	assert_true(touched.is_queued_for_deletion())
+	assert_same(view._chunks[WorldView3D._chunk_of(Vector2i(20, 2))], untouched)
+
+
+func test_touching_walls_in_two_chunks_still_hide_the_face_between_them():
+	var last := WorldView3D.MAP_CHUNK - 1
+	_load_walls([Vector2i(last, 0), Vector2i(last + 1, 0)])
+	_settle(Vector2.ZERO)
+	# Two cubes, each a top and three open sides: 8 quads of 6 vertices.
+	assert_eq(_wall_vertices(), 8 * 6)

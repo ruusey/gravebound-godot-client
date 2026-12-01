@@ -15,8 +15,9 @@ extends Node3D
 ## rather than re-drawn -- see _update_overlay. The 2D WorldRenderer is hidden.
 ##
 ## World space is the 2D world's own pixels: 2D (x, y) is 3D (x, 0, y), y up.
-## Performance: ground/walls are MultiMesh (one draw call per tile texture) built
-## once per map, not per move; sprites are pooled and updated in place.
+## Performance: walls are one mesh per tile texture per chunk and props billboards,
+## built only for the chunks within the floor's reach and freed as they leave it;
+## sprites are pooled and updated in place.
 ##
 ## A prototype: aim/movement still read the 2D camera, so they are not yet
 ## relative to the orbit angle.
@@ -97,6 +98,10 @@ const FX_REGION := 1600.0
 ## texture is re-rasterised only when the player crosses GROUND_MOVE_STEP, and the
 ## TileRenderer chunk-caches, so most re-centres redraw nothing.
 const GROUND_REGION := 1800.0
+## Walls and props are built in square chunks of this many cells, only those
+## within the projected floor's reach, at most this many new chunks a frame.
+const MAP_CHUNK := 8
+const MAP_CHUNK_BUILDS_PER_FRAME := 8
 ## Standing effects (FxStanding): how many stand at once (the rest lie whole on
 ## the floor), the largest side of each one's canvas, and how far below its
 ## ground line it draws -- that strip sinks under the floor, so a foot that dips
@@ -204,9 +209,14 @@ var _grey_wall := StandardMaterial3D.new()
 var _wall_materials := {}
 var _shadow: ImageTexture
 var _map_built := false
-## Vector2i cell -> Array of emitter kinds (one per layer that emits there),
-## built once per map in _rebuild_map_if_changed. The light scan walks this
-## handful of cells instead of sweeping the whole ~150x150 reach box every call.
+## Chunk (Vector2i, MAP_CHUNK cells a side) -> its Node3D of wall meshes and prop
+## billboards, only for the chunks round the player (see _update_map).
+var _chunks := {}
+## Built chunks to rebuild, their cells (or a neighbour's) having changed.
+var _dirty_chunks := {}
+## Vector2i cell -> Array of emitter kinds (one per layer that emits there), kept
+## by _update_map. The light scan walks this handful of cells instead of sweeping
+## the whole ~150x150 reach box every call.
 var _emitter_cells := {}
 var _yaw := 0.0
 var _pitch := PITCH_DEFAULT
@@ -372,7 +382,7 @@ func _process(delta: float) -> void:
 		input.view_yaw = _yaw
 		input.world_mouse = get_ground_point
 	var centre := state.local.render_centre()
-	_rebuild_map_if_changed()
+	_update_map(centre)
 	_follow_camera(centre, delta)
 	_backdrop.position = Vector3(centre.x, -2.0, centre.y)
 	var used := _place_entities(centre)
@@ -481,62 +491,158 @@ func _update_overlay(centre: Vector2) -> void:
 	overlay.refresh()
 
 
-# ── Map: ground + walls as MultiMesh, props as standing sprites ───────────────
+# ── Map: walls as chunk meshes, props as standing sprites ─────────────────────
 
-func _rebuild_map_if_changed() -> void:
+## Keeps the walls and standing props built only round the player, a chunk of
+## cells at a time, as far out as the projected floor reaches: past it they would
+## stand on nothing, and holding every one the realm ever sent grows without end.
+## A chunk leaving that reach is freed; a changed cell rebuilds only its chunk.
+func _update_map(centre: Vector2) -> void:
 	var tiles := state.tiles
 	# The change flags are NOT cleared here -- the projected ground's TileRenderer
-	# owns that (its refresh() clears them). Walls just rebuild whenever they're set,
-	# which streams them in the same way; the flags are consumed later in the frame.
-	if _map_built and not tiles.cleared and tiles.changed_cells.is_empty():
-		return
-	for child in _map_root.get_children():
-		child.queue_free()
+	# owns that (its refresh() clears them), later in the frame.
+	if not _map_built or tiles.cleared:
+		for chunk in _chunks:
+			_chunks[chunk].queue_free()
+		_chunks.clear()
+		_dirty_chunks.clear()
+		_index_all_emitters()
+		_map_built = true
+	elif not tiles.changed_cells.is_empty():
+		var emitters := content.light_emitters()
+		for cell: Vector2i in tiles.changed_cells:
+			_index_emitters_at(cell, emitters)
+			# A wall drops the face it shares with a wall next door, so a cell on a
+			# chunk's edge changes its neighbour's mesh too.
+			for step in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				_dirty_chunks[_chunk_of(cell + step)] = true
 
-	var wall_cells := {}   # texture -> Array[Vector2i]
-	var wall_set := {}     # Vector2i -> true, so a face between two walls is culled
-	var emitters := content.light_emitters()
-	var emitter_cells := {}
+	var reach := _chunk_span(centre, GROUND_REGION * 0.5)
+	var keep := reach.grow(1)
+	for chunk: Vector2i in _chunks.keys():
+		if not keep.has_point(chunk):
+			_chunks[chunk].queue_free()
+			_chunks.erase(chunk)
+	# A changed chunk kept just past the reach goes now; it is rebuilt fresh if
+	# the player comes back for it.
+	for chunk: Vector2i in _dirty_chunks:
+		if _chunks.has(chunk) and not reach.has_point(chunk):
+			_chunks[chunk].queue_free()
+			_chunks.erase(chunk)
+	var wanted: Array = []
+	for x in range(reach.position.x, reach.end.x):
+		for y in range(reach.position.y, reach.end.y):
+			var chunk := Vector2i(x, y)
+			if not _chunks.has(chunk) or _dirty_chunks.has(chunk):
+				wanted.append(chunk)
+	_dirty_chunks.clear()
+	# Nearest first, a few a frame, so arriving in a realm doesn't build the whole
+	# view in one frame; a chunk past the budget is still wanted next frame.
+	var mid := centre / float(TILE * MAP_CHUNK)
+	wanted.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return (Vector2(a) + Vector2(0.5, 0.5)).distance_squared_to(mid) \
+			< (Vector2(b) + Vector2(0.5, 0.5)).distance_squared_to(mid))
+	for i in wanted.size():
+		var chunk: Vector2i = wanted[i]
+		if i >= MAP_CHUNK_BUILDS_PER_FRAME:
+			if _chunks.has(chunk):
+				_dirty_chunks[chunk] = true
+			continue
+		if _chunks.has(chunk):
+			_chunks[chunk].queue_free()
+		_chunks[chunk] = _build_chunk(chunk)
+
+
+static func _chunk_of(cell: Vector2i) -> Vector2i:
+	return Vector2i(floori(float(cell.x) / MAP_CHUNK), floori(float(cell.y) / MAP_CHUNK))
+
+
+## The chunks (as a Rect2i of chunk coordinates, end exclusive) any part of which
+## lies within `radius` world pixels of `centre` on either axis.
+static func _chunk_span(centre: Vector2, radius: float) -> Rect2i:
+	var span := float(TILE * MAP_CHUNK)
+	var first := Vector2i(floori((centre.x - radius) / span), floori((centre.y - radius) / span))
+	var last := Vector2i(floori((centre.x + radius) / span), floori((centre.y + radius) / span))
+	return Rect2i(first, last - first + Vector2i.ONE)
+
+
+func _build_chunk(chunk: Vector2i) -> Node3D:
+	var root := Node3D.new()
+	_map_root.add_child(root)
+	var tiles := state.tiles
 	var layers := tiles.layers.keys()
 	layers.sort()
+	var wall_cells := {}   # texture -> Array[Vector2i]
+	var origin := chunk * MAP_CHUNK
 	for layer in layers:
 		var cells: Dictionary = tiles.layers[layer]
-		for cell in cells:
-			var tile_id: int = cells[cell]
-			if tile_id <= 0:
-				continue
-			# A glowing tile is indexed for the light scan whatever layer it sits on,
-			# independent of whether it is also a wall or a prop.
-			var kind: Variant = emitters.get(tile_id)
-			if kind != null:
-				if not emitter_cells.has(cell):
-					emitter_cells[cell] = []
-				emitter_cells[cell].append(kind)
-			if content.tile_is_wall(tile_id):
-				var texture := content.tile_texture(tile_id)
-				if not wall_cells.has(texture):
-					wall_cells[texture] = []
-				wall_cells[texture].append(cell)
-				wall_set[cell] = true
-			elif layer == COLLISION_LAYER and not FlatProps.lies_flat(content, tile_id):
-				# A collision-layer tile stands up as a 2.5D billboard, unless its art
-				# never reaches the ground; the projected ground paints that one flat.
-				_add_prop(cell, tile_id, content.tile_texture(tile_id))
-			# Floor tiles are drawn by the projected ground (_build_projected_ground).
+		for x in range(origin.x, origin.x + MAP_CHUNK):
+			for y in range(origin.y, origin.y + MAP_CHUNK):
+				var cell := Vector2i(x, y)
+				var tile_id: int = cells.get(cell, 0)
+				if tile_id <= 0:
+					continue
+				if content.tile_is_wall(tile_id):
+					var texture := content.tile_texture(tile_id)
+					if not wall_cells.has(texture):
+						wall_cells[texture] = []
+					wall_cells[texture].append(cell)
+				elif layer == COLLISION_LAYER and not FlatProps.lies_flat(content, tile_id):
+					# A collision-layer tile stands up as a 2.5D billboard, unless its art
+					# never reaches the ground; the projected ground paints that one flat.
+					_add_prop(root, cell, tile_id, content.tile_texture(tile_id))
+				# Floor tiles are drawn by the projected ground (_build_projected_ground).
 
-	# Each texture's walls become one face-culled chunk mesh: a run of touching
-	# walls is a single hollow shell, not a stack of overlapping cubes, so the
-	# buried faces (and their overdraw + z-fighting seams) are gone.
+	# Each texture's walls become one face-culled mesh: a run of touching walls is a
+	# single hollow shell, not a stack of overlapping cubes, so the buried faces
+	# (and their overdraw + z-fighting seams) are gone.
 	for texture in wall_cells:
 		var instance := MeshInstance3D.new()
-		instance.mesh = _build_wall_chunk(wall_cells[texture], wall_set)
+		instance.mesh = _build_wall_chunk(wall_cells[texture], _is_wall_at)
 		instance.material_override = _wall_material_for(texture)
-		_map_root.add_child(instance)
-	_emitter_cells = emitter_cells
-	_map_built = true
+		root.add_child(instance)
+	return root
 
 
-func _add_prop(cell: Vector2i, tile_id: int, texture: Texture2D) -> void:
+## Whether any layer holds a wall at the cell.
+func _is_wall_at(cell: Vector2i) -> bool:
+	for layer in state.tiles.layers:
+		var tile_id: int = state.tiles.layers[layer].get(cell, 0)
+		if tile_id > 0 and content.tile_is_wall(tile_id):
+			return true
+	return false
+
+
+## The light scan's index of glowing cells covers the whole map: it is a handful
+## of cells, and lava past the walls' reach still throws light before you get there.
+func _index_all_emitters() -> void:
+	_emitter_cells.clear()
+	var emitters := content.light_emitters()
+	var seen := {}
+	for layer in state.tiles.layers:
+		for cell in state.tiles.layers[layer]:
+			if not seen.has(cell):
+				seen[cell] = true
+				_index_emitters_at(cell, emitters)
+
+
+## A glowing tile is indexed whatever layer it sits on, independent of whether it
+## is also a wall or a prop, one kind per layer, lowest layer first.
+func _index_emitters_at(cell: Vector2i, emitters: Dictionary) -> void:
+	var kinds: Array = []
+	var layers := state.tiles.layers.keys()
+	layers.sort()
+	for layer in layers:
+		var kind: Variant = emitters.get(state.tiles.layers[layer].get(cell, 0))
+		if kind != null:
+			kinds.append(kind)
+	if kinds.is_empty():
+		_emitter_cells.erase(cell)
+	else:
+		_emitter_cells[cell] = kinds
+
+
+func _add_prop(parent: Node3D, cell: Vector2i, tile_id: int, texture: Texture2D) -> void:
 	if texture == null or texture.get_width() <= 0:
 		return
 	# Honour the tile's render size (tiles.json `size`) so a large decoration stands as
@@ -544,7 +650,7 @@ func _add_prop(cell: Vector2i, tile_id: int, texture: Texture2D) -> void:
 	var render := content.tile_render_size(tile_id)
 	var height := render * float(texture.get_height()) / float(texture.get_width())
 	var sprite := _new_billboard()
-	_map_root.add_child(sprite)
+	parent.add_child(sprite)
 	_configure(sprite, texture, Vector2(cell.x * TILE + TILE * 0.5, cell.y * TILE + TILE * 0.5),
 		height, render, render, false, Color.WHITE)
 
@@ -572,7 +678,7 @@ func _wall_material_for(texture: Texture2D) -> StandardMaterial3D:
 ## overlapping cubes used to show. UVs split the 8x16 art the way the sprite is
 ## authored: top face v 0..0.5, the four sides v 0.5..1; the material's atlas
 ## offset/scale then maps that onto the tile's region.
-func _build_wall_chunk(cells: Array, wall_set: Dictionary) -> ArrayMesh:
+func _build_wall_chunk(cells: Array, is_wall: Callable) -> ArrayMesh:
 	var h := TILE * 0.5
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -581,13 +687,13 @@ func _build_wall_chunk(cells: Array, wall_set: Dictionary) -> ArrayMesh:
 		# Top always shows.
 		_wall_quad(builder, c + Vector3(-h, h, -h), c + Vector3(h, h, -h), c + Vector3(h, h, h), c + Vector3(-h, h, h), 0.0, 0.5)
 		# Each side only when the neighbour in that direction isn't a wall.
-		if not wall_set.has(Vector2i(cell.x, cell.y + 1)):
+		if not is_wall.call(Vector2i(cell.x, cell.y + 1)):
 			_wall_quad(builder, c + Vector3(-h, h, h), c + Vector3(h, h, h), c + Vector3(h, -h, h), c + Vector3(-h, -h, h), 0.5, 1.0)
-		if not wall_set.has(Vector2i(cell.x, cell.y - 1)):
+		if not is_wall.call(Vector2i(cell.x, cell.y - 1)):
 			_wall_quad(builder, c + Vector3(h, h, -h), c + Vector3(-h, h, -h), c + Vector3(-h, -h, -h), c + Vector3(h, -h, -h), 0.5, 1.0)
-		if not wall_set.has(Vector2i(cell.x + 1, cell.y)):
+		if not is_wall.call(Vector2i(cell.x + 1, cell.y)):
 			_wall_quad(builder, c + Vector3(h, h, h), c + Vector3(h, h, -h), c + Vector3(h, -h, -h), c + Vector3(h, -h, h), 0.5, 1.0)
-		if not wall_set.has(Vector2i(cell.x - 1, cell.y)):
+		if not is_wall.call(Vector2i(cell.x - 1, cell.y)):
 			_wall_quad(builder, c + Vector3(-h, h, -h), c + Vector3(-h, h, h), c + Vector3(-h, -h, h), c + Vector3(-h, -h, -h), 0.5, 1.0)
 	builder.generate_normals()
 	return builder.commit()
