@@ -516,8 +516,9 @@ func _rebuild_map_if_changed() -> void:
 					wall_cells[texture] = []
 				wall_cells[texture].append(cell)
 				wall_set[cell] = true
-			elif layer == COLLISION_LAYER:
-				# Every collision-layer tile stands up as a 2.5D billboard.
+			elif layer == COLLISION_LAYER and not FlatProps.lies_flat(content, tile_id):
+				# A collision-layer tile stands up as a 2.5D billboard, unless its art
+				# never reaches the ground; the projected ground paints that one flat.
 				_add_prop(cell, tile_id, content.tile_texture(tile_id))
 			# Floor tiles are drawn by the projected ground (_build_projected_ground).
 

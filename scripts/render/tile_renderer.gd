@@ -96,9 +96,12 @@ func paint_cells(canvas: CanvasItem, own: Rect2i) -> Dictionary:
 	var layers := tiles.layers.keys()
 	layers.sort()
 	for layer in layers:
-		# In ground-only mode (the 3D projected floor) only the terrain is drawn;
-		# props/walls/their shadows+bands are the 3D view's own geometry.
+		# In ground-only mode (the 3D projected floor) only the terrain is drawn, and
+		# the props that lie flat; walls, standing props and their shadows and bands
+		# are the 3D view's own geometry.
 		if ground_only and layer != BASE_LAYER:
+			if layer == GameConstants.COLLISION_LAYER:
+				_paint_flat_props(canvas, tiles.layers[layer], first, last)
 			continue
 		var cells: Dictionary = tiles.layers[layer]
 		# Props cast their shadows, and walls their bands, before any of them
@@ -161,6 +164,20 @@ func paint_cells(canvas: CanvasItem, own: Rect2i) -> Dictionary:
 		billboards.paint_bottoms(canvas, tiles, content, first, last, own)
 	return {"tiles": drawn, "feathers": feathers.drawn, "shadows": shadows.drawn, "bands": bands.drawn,
 		"rings": billboards.ringed, "bottoms": billboards.drawn}
+
+
+## The props that lie flat in the 3D view (FlatProps), drawn on its floor where
+## the flat view draws them.
+func _paint_flat_props(canvas: CanvasItem, cells: Dictionary, first: Vector2i, last: Vector2i) -> void:
+	for tile_x in range(first.x, last.x + 1):
+		for tile_y in range(first.y, last.y + 1):
+			var tile_id: int = cells.get(Vector2i(tile_x, tile_y), VOID_TILE)
+			if tile_id <= VOID_TILE or not FlatProps.lies_flat(content, tile_id):
+				continue
+			var texture := content.tile_texture(tile_id)
+			if texture != null:
+				var rect := Rect2(tile_x * TILE_SIZE, tile_y * TILE_SIZE, TILE_SIZE, TILE_SIZE)
+				canvas.draw_texture_rect(texture, content.tile_render_rect(tile_id, rect), false)
 
 
 func _draw_tile(canvas: CanvasItem, content: GameData, tile_id: int, rect: Rect2) -> void:
