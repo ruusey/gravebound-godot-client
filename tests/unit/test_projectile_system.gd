@@ -71,6 +71,16 @@ func test_a_melee_weapon_swings_but_predicts_no_projectile():
 	assert_eq(system.bullets.size(), 1, "a bow still predicts its arrow")
 
 
+func test_a_script_only_weapon_sends_its_shot_but_predicts_nothing():
+	# Group -1: the weapon's item script is the whole attack (a beam at the cursor).
+	player.inventory.put(0, {"itemId": 100, "damage": {"projectileGroupId": -1}})
+	var shot := system.fire_basic_attack(Vector2(200, 100))
+	assert_false(shot.is_empty(), "the shot still goes to the server")
+	assert_eq(shot["projectileGroupId"], -1)
+	assert_almost_eq(shot["destX"], 200.0, 0.001, "carrying the cursor the script aims at")
+	assert_eq(system.bullets.size(), 0, "nothing travelling is predicted")
+
+
 func test_unload_removes_bullets():
 	system.apply_load({"bullets": [_wire_bullet(1), _wire_bullet(2)]})
 	system.apply_unload({"bullets": [1]})

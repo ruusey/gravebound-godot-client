@@ -475,8 +475,10 @@ func claim_shot_number() -> int:
 ## Fires a basic attack at a world point, spawning predicted bullets straight
 ## away -- except for a melee weapon, whose swing is an invisible server-side
 ## AoE with nothing travelling to predict: the wielder's swing animation is
-## the whole of it, as in the web client. Returns the PlayerShootPacket
-## payload, or {} when there is nothing to fire.
+## the whole of it, as in the web client. A weapon whose group is negative
+## fires nothing itself -- its item script is the attack -- so it too predicts
+## nothing but still sends the shot. Returns the PlayerShootPacket payload,
+## or {} when there is nothing to fire.
 func fire_basic_attack(target: Vector2) -> Dictionary:
 	if not _player.is_present() or _content == null:
 		return {}
@@ -484,7 +486,7 @@ func fire_basic_attack(target: Vector2) -> Dictionary:
 	if group_id == 0:
 		return {}
 	var definitions := _content.projectiles_in_group(group_id)
-	if definitions.is_empty():
+	if definitions.is_empty() and group_id > 0:
 		return {}
 
 	var centre := _player.centre()
@@ -515,7 +517,7 @@ func fire_basic_attack(target: Vector2) -> Dictionary:
 	# Origin is the body centre (matches the server's getCenteredPosition), so a
 	# resized player (/size) still fires from the middle of the sprite rather than
 	# its top-left corner.
-	if not bool(archetype.get("melee", false)) and not is_beam and not is_speed_curve:
+	if not definitions.is_empty() and not bool(archetype.get("melee", false)) 			and not is_beam and not is_speed_curve:
 		var predicted := ShotPredictor.build(shot, group_id, definitions,
 			base_angle, centre, archetype, _clock.call(), extra)
 		bullets.merge(predicted)
