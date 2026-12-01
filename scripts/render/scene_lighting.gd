@@ -286,12 +286,18 @@ func _build_light_layer() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and _layer_item.is_valid():
 		RenderingServer.free_rid(_layer_item)
+	# The light layer is its own viewport and renders whether or not this node runs,
+	# so a disabled SceneLighting (the hidden login backdrop's) must stop it too.
+	elif what == NOTIFICATION_DISABLED or what == NOTIFICATION_ENABLED:
+		var live := _layer_on and can_process()
+		_layer.render_target_update_mode = SubViewport.UPDATE_ALWAYS if live else SubViewport.UPDATE_DISABLED
 
 
 ## The layer renders and the world reads it only while lighting is live.
 func _set_light_layer(on: bool) -> void:
 	_layer_on = on
-	_layer.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	var live := on and can_process()
+	_layer.render_target_update_mode = SubViewport.UPDATE_ALWAYS if live else SubViewport.UPDATE_DISABLED
 	if world != null:
 		world.set_scene_light(_layer.get_texture() if on else null)
 
@@ -317,7 +323,7 @@ func _draw_light_layer() -> void:
 ## Frames the layer on the screen exactly as the world is, at its downscale, once the
 ## camera has moved for this frame.
 func _follow_camera() -> void:
-	if not _layer_on:
+	if not _layer_on or not can_process():
 		return
 	var screen := get_viewport_rect().size
 	var size := Vector2i((screen / LIGHT_LAYER_DOWNSCALE).ceil())
