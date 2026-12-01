@@ -101,6 +101,34 @@ static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: C
 		_splash(canvas, at, radius, progress, elapsed_ms, colours)
 
 
+## The 2.5D view's halves of draw (FxStanding): the scorch, flash and
+## shockwaves lie on the ground...
+static func ground(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, elapsed_ms: int) -> void:
+	var at: Vector2 = fx["pos"]
+	var radius: float = maxf(float(fx["radius"]), 12.0)
+	var colours := colours_for(fx)
+	if progress >= HOLD:
+		_aftermath(canvas, at, radius, (progress - HOLD) / (1.0 - HOLD), elapsed_ms, colours)
+	if progress >= FOCUS:
+		_impact(canvas, at, radius, progress, elapsed_ms, colours)
+
+
+## ...and the beam and the splash round its foot stand up.
+static func raised(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, elapsed_ms: int) -> void:
+	var at: Vector2 = fx["pos"]
+	var radius: float = maxf(float(fx["radius"]), 12.0)
+	var colours := colours_for(fx)
+	_beam(canvas, at, radius, progress, elapsed_ms, colours)
+	if progress >= FOCUS and progress < GONE:
+		_splash(canvas, at, radius, progress, elapsed_ms, colours)
+
+
+## How far the standing half reaches: (half its width, its height).
+static func standing_size(fx: Dictionary) -> Vector2:
+	var radius: float = maxf(float(fx["radius"]), 12.0)
+	return Vector2(radius * 1.2 + 8.0, height(radius) + 8.0)
+
+
 ## The column: a glow, two edge stripes and a core, from the sky to its foot.
 static func _beam(canvas: CanvasItem, at: Vector2, radius: float, progress: float, elapsed_ms: int,
 		colours: Array) -> void:
