@@ -19,11 +19,21 @@ const REPO := "gravebound-godot-client"
 const LATEST_URL := "https://api.github.com/repos/%s/%s/releases/latest" % [OWNER, REPO]
 ## Where the "Open download page" button sends the player.
 const RELEASES_PAGE := "https://github.com/%s/%s/releases/latest" % [OWNER, REPO]
+const TAGS_URL := "https://api.github.com/repos/%s/%s/tags?per_page=100" % [OWNER, REPO]
+## Commits reachable from a tag, newest first; walked back to the running build's tag.
+const COMMITS_URL := "https://api.github.com/repos/%s/%s/commits?per_page=100&sha=%s"
 const USER_AGENT := "GraveBound-Godot-Client"
+const DIALOG_SIZE := Vector2i(720, 560)
+const CHANGES_SIZE := Vector2(680, 400)
+const LOADING_TEXT := "Loading what's new..."
+const REQUEST_TIMEOUT := 10.0
 
 var _http: HTTPRequest
 var _download: HTTPRequest
 var _dialog: AcceptDialog
+## The scrolling list of what changed since the running build, in the lock dialog.
+var _changes: RichTextLabel
+var _tags: Array = []
 var _progress: AcceptDialog
 var _latest := {}
 ## True while the mandatory lock is up, so closing its window just re-opens it.
@@ -102,6 +112,7 @@ func _on_latest(result: int, code: int, _headers: PackedStringArray, body: Packe
 	}
 	print("[UPDATE] out of date (current=%s latest=%s) -- locking" % [current, latest_ver])
 	_lock(current)
+	_fetch_changes()
 
 
 ## The release asset zip built for the running OS, or {} if none.
@@ -128,8 +139,32 @@ func _asset_for_platform(release: Dictionary) -> Dictionary:
 func _lock(current: String) -> void:
 	_dialog = AcceptDialog.new()
 	_dialog.title = "Update required"
-	_dialog.dialog_text = "GraveBound %s is out -- you're on %s.\nUpdate to keep playing.\n\n%s" % [
-		_latest["version"], current, _trim_notes(String(_latest["notes"]))]
+	_latest["current"] = current
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 10)
+	var heading := HudWidgets.label("GraveBound %s is out -- you're on %s. Update to keep playing." % [
+		_latest["version"], current], 14, PlayerHud.GOLD)
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	heading.custom_minimum_size.x = CHANGES_SIZE.x
+	content.add_child(heading)
+	content.add_child(HudWidgets.label("What's new", 12, HudWidgets.CAPTION))
+	_changes = RichTextLabel.new()
+	_changes.bbcode_enabled = true
+	_changes.scroll_active = true
+	_changes.selection_enabled = true
+	_changes.custom_minimum_size = CHANGES_SIZE
+	_changes.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_changes.add_theme_font_override("normal_font", HudWidgets.TEXT_FONT)
+	_changes.add_theme_font_override("bold_font", HudWidgets.TEXT_FONT)
+	_changes.add_theme_font_size_override("normal_font_size", 13)
+	_changes.add_theme_font_size_override("bold_font_size", 14)
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.05, 0.04, 0.06)
+	box.set_content_margin_all(10)
+	_changes.add_theme_stylebox_override("normal", box)
+	_changes.text = LOADING_TEXT
+	content.add_child(_changes)
+	_dialog.add_child(content)
 	_dialog.exclusive = true
 	_dialog.unresizable = true
 	_dialog.dialog_close_on_escape = false
@@ -144,10 +179,10 @@ func _lock(current: String) -> void:
 	# Closing the window (X, the OS) just re-opens it while locked.
 	_dialog.close_requested.connect(func() -> void:
 		if _locked and _dialog != null:
-			_dialog.popup_centered(Vector2i(560, 360)))
+			_dialog.popup_centered(DIALOG_SIZE))
 	_locked = true
 	get_tree().root.add_child(_dialog)
-	_dialog.popup_centered(Vector2i(560, 360))
+	_dialog.popup_centered(DIALOG_SIZE)
 
 
 func _on_lock_action(action: StringName) -> void:
@@ -166,6 +201,79 @@ func _on_lock_action(action: StringName) -> void:
 			check()
 		"quit":
 			get_tree().quit()
+
+
+## Fills the lock dialog's list: the tags first (each release's commit), then the
+## latest tag's history walked back to the running build's tag.
+func _fetch_changes() -> void:
+	_get_json(TAGS_URL, func(tags: Variant) -> void:
+		if not (tags is Array):
+			_show_fallback_notes()
+			return
+		_tags = tags
+		_get_json(COMMITS_URL % [OWNER, REPO, String(_latest["tag"]).uri_encode()], _on_commits))
+
+
+func _on_commits(history: Variant) -> void:
+	if not (history is Array):
+		_show_fallback_notes()
+		return
+	var base_sha := ""
+	var base_tag := "v" + _strip_v(String(_latest.get("current", "")))
+	for tag in _tags:
+		if tag is Dictionary and String(tag.get("name", "")) == base_tag and tag.get("commit") is Dictionary:
+			base_sha = String(tag["commit"].get("sha", ""))
+	var newer: Array = []
+	var reached := false
+	for entry in history:
+		if entry is Dictionary and String(entry.get("sha", "")) == base_sha:
+			reached = true
+			break
+		newer.append(entry)
+	if newer.is_empty():
+		_show_fallback_notes()
+		return
+	newer.reverse()
+	var groups := ReleaseChangelog.group(newer, _tags, String(_latest["tag"]))
+	# Past the page without meeting the running build's tag: there is more, uncounted.
+	var text := ReleaseChangelog.to_bbcode(groups, PlayerHud.GOLD, HudWidgets.CAPTION)
+	if not reached:
+		text += "\n\n[color=#%s]Older changes are on the download page.[/color]" % HudWidgets.CAPTION.to_html(false)
+	_set_changes(text)
+
+
+## The release's own notes when the commit list can't be had.
+func _show_fallback_notes() -> void:
+	var notes := _trim_notes(String(_latest.get("notes", ""))).strip_edges()
+	_set_changes(notes if not notes.is_empty() else "See the download page for what changed.")
+
+
+func _set_changes(text: String) -> void:
+	if _changes != null and is_instance_valid(_changes):
+		_changes.text = text
+		# After the new text is laid out, or the old scroll position carries over.
+		await get_tree().process_frame
+		if is_instance_valid(_changes):
+			_changes.get_v_scroll_bar().value = 0
+
+
+## GETs a GitHub API url and hands the parsed JSON (null on any failure) to `done`.
+func _get_json(url: String, done: Callable) -> void:
+	var request := HTTPRequest.new()
+	request.timeout = REQUEST_TIMEOUT
+	add_child(request)
+	request.request_completed.connect(func(result: int, code: int, _headers: PackedStringArray,
+			body: PackedByteArray) -> void:
+		request.queue_free()
+		var parsed: Variant = null
+		if result == HTTPRequest.RESULT_SUCCESS and code == 200:
+			parsed = JSON.parse_string(body.get_string_from_utf8())
+		else:
+			print("[UPDATE] %s failed (result=%d http=%d)" % [url, result, code])
+		done.call(parsed))
+	if request.request(url, ["User-Agent: " + USER_AGENT, "Accept: application/vnd.github+json"]) != OK:
+		request.queue_free()
+		done.call(null)
 
 
 func _start_update() -> void:
