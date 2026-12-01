@@ -245,3 +245,26 @@ func test_touching_walls_in_two_chunks_still_hide_the_face_between_them():
 	_settle(Vector2.ZERO)
 	# Two cubes, each a top and three open sides: 8 quads of 6 vertices.
 	assert_eq(_wall_vertices(), 8 * 6)
+
+
+func test_a_character_stands_half_its_render_size_south_of_its_body_centre():
+	state.apply_packet("LoadPacket", {"players": [WireHelper.player(2, "them", Vector2(100, 100))]})
+	var used := view._place_entities(Vector2(100, 100))
+	assert_eq(used, 1, "the other player is placed")
+	var render := float(GameConstants.PLAYER_RENDER_SIZE)
+	var at: Vector3 = view._entities[0].position
+	var body := state.entities.render_position(state.entities.players[2])
+	assert_almost_eq(at.x, body.x + render * 0.5, 0.001)
+	assert_almost_eq(at.z, body.y + render, 0.001, "feet at the body's south edge, not its centre")
+
+
+func test_a_cast_bar_moves_south_with_the_casters_body():
+	state.apply_packet("LoadPacket", {"players": [WireHelper.player(2, "them", Vector2(30, 30))]})
+	state.apply_packet("AbilityCastStartPacket", {"playerId": 2, "abilityId": 13006, "slot": 0,
+		"durationMs": 1000, "worldTargetX": 80.0, "worldTargetY": 30.0})
+	view._place_cast_bars()
+	var player: Dictionary = state.entities.players[2]
+	var size := float(player.get("size", 0))
+	var render := float(GameConstants.PLAYER_RENDER_SIZE) * size / float(GameConstants.PLAYER_SIZE)
+	var centre := state.entities.render_position(player).y + size * 0.5
+	assert_almost_eq(view._cast_bars[0].position.z, centre + render * WorldView3D.CHARACTER_SOUTH_SHIFT, 0.001)

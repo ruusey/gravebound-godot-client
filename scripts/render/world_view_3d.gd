@@ -35,6 +35,10 @@ const BULLET_LIGHT_HEIGHT := 12.0
 ## A cast bar's gap over the head, as the flat view's is over the sprite's top.
 const CAST_BAR_GAP := 5.0
 const SHADOW_SIZE := 32
+## A character's billboard stands this fraction of its render size south of its
+## body centre: standing up from the centre, the drawn body rose north of the
+## hitbox, so shots visibly landed below it.
+const CHARACTER_SOUTH_SHIFT := 0.5
 ## A ground shadow is offset this fraction of the sprite's height along the sun's
 ## ground direction, so it reads as a cast shadow (and shows when the camera is
 ## behind the sprite) instead of a disc hidden under the body.
@@ -745,7 +749,10 @@ func _place_entities(centre: Vector2) -> int:
 		var pos: Vector2 = item["pos"]
 		var size := float(item["size"])
 		var draw: Vector2 = item["draw"]
-		used = _place(used, texture, Vector2(pos.x + size * 0.5, pos.y + size * 0.5),
+		var ground := Vector2(pos.x + size * 0.5, pos.y + size * 0.5)
+		if item["kind"] == "players":
+			ground.y += size * CHARACTER_SOUTH_SHIFT
+		used = _place(used, texture, ground,
 			draw.y, draw.x, size, bool(item["flip"]), item.get("modulate", Color.WHITE),
 			item.get("rotation", NAN))
 	return used
@@ -982,6 +989,8 @@ func _place_cast_bars() -> void:
 		var size := float(player.get("size", 0))
 		var at := state.entities.render_position(player) + Vector2(size, size) * 0.5
 		var render := float(GameConstants.PLAYER_RENDER_SIZE) * size / float(GameConstants.PLAYER_SIZE)
+		# Over the head of the body, which stands south of the centre (see _place_entities).
+		at.y += render * CHARACTER_SOUTH_SHIFT
 		var height := render + CAST_BAR_GAP + EffectRenderer.CAST_BAR.y * 0.5
 		while _cast_bars.size() < used + 2:
 			_cast_bars.append(_new_cast_bar(_cast_bars.size() % 2 == 1))
