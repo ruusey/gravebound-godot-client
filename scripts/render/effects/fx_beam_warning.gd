@@ -31,4 +31,5 @@ static func corners(from: Vector2, to: Vector2, half: float) -> Array:
 
 static func draw(canvas: CanvasItem, fx: Dictionary, _progress: float, _colour: Color, elapsed_ms: int) -> void:
 	var band := corners(fx["pos"], fx["target"], half_width(fx["radius"]))
-	Fx.polygon(canvas, band, Color(RED, pulse(elapsed_ms)))
+	var tone := FxGeneric.colour_of(fx) if FxGeneric.custom(fx) else RED
+	Fx.polygon(canvas, band, Fx.fade(tone, pulse(elapsed_ms)))

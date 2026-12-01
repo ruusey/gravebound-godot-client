@@ -28,6 +28,15 @@ static func palette(tier: int) -> int:
 	return RED if tier == 10 else BLUE if tier == 12 else GOLD if tier == 13 else GREEN
 
 
+## The throw's colours: built from the server's colour, else picked by its tier.
+static func throw_colours(fx: Dictionary) -> Array:
+	if not FxGeneric.custom(fx):
+		return THROW_COLOURS[palette(int(fx.get("tier", 0)))]
+	var base := FxGeneric.colour_of(fx)
+	return [Color(base.darkened(0.1), base.a), Color(base.darkened(0.25), base.a), FxGeneric.lighter(base, 0.1),
+		base, FxGeneric.lighter(base, 0.6)]
+
+
 static func cloud_radius(radius: float, progress: float) -> float:
 	return radius * (0.4 + progress * 0.6)
 
@@ -39,7 +48,7 @@ static func drip_fall_px(i: int, progress: float) -> float:
 
 static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, colour: Color, elapsed_ms: int) -> void:
 	if FxThrownArc.is_throw(fx):
-		_throw(canvas, fx["pos"], fx["target"], minf(progress, 1.0), THROW_COLOURS[palette(int(fx.get("tier", 0)))])
+		_throw(canvas, fx["pos"], fx["target"], minf(progress, 1.0), throw_colours(fx))
 	else:
 		_splash(canvas, fx["pos"], cloud_radius(fx["radius"], progress), 1.0 - progress, colour, elapsed_ms)
 
@@ -51,12 +60,12 @@ static func _throw(canvas: CanvasItem, from: Vector2, to: Vector2, head: float, 
 		for i in 5:
 			var p := FxThrownArc.point(from, to, head * (0.3 + 0.7 * i / 5.0))
 			var top := p + Vector2(-2.0, drip_fall_px(i, head)) * Fx.S
-			canvas.draw_rect(Rect2(top, Vector2(4.0, 3.0 + i) * Fx.S), Color(colours[1], drip_alpha))
+			canvas.draw_rect(Rect2(top, Vector2(4.0, 3.0 + i) * Fx.S), Fx.fade(colours[1], drip_alpha))
 	if head < 1.0:
 		var vial := FxThrownArc.point(from, to, head)
-		Fx.dot(canvas, vial, 10.0, Color(colours[2], 0.4))
-		Fx.dot(canvas, vial, 7.0, Color(colours[3], 0.9))
-		Fx.dot(canvas, vial - Vector2(2.0, 2.0) * Fx.S, 3.0, Color(colours[4], 0.7))
+		Fx.dot(canvas, vial, 10.0, Fx.fade(colours[2], 0.4))
+		Fx.dot(canvas, vial, 7.0, Fx.fade(colours[3], 0.9))
+		Fx.dot(canvas, vial - Vector2(2.0, 2.0) * Fx.S, 3.0, Fx.fade(colours[4], 0.7))
 
 
 static func _splash(canvas: CanvasItem, at: Vector2, cloud: float, alpha: float, colour: Color, elapsed_ms: int) -> void:

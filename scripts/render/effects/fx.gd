@@ -157,6 +157,11 @@ static func ring(canvas: CanvasItem, at: Vector2, radius: float, width_px: float
 		CircleStamp.ring(canvas, at, radius, width_px * S, colour, segments)
 
 
+## `colour` at `alpha` of its own opacity, so a see-through custom colour stays see-through.
+static func fade(colour: Color, alpha: float) -> Color:
+	return Color(colour.r, colour.g, colour.b, colour.a * alpha)
+
+
 static func dot(canvas: CanvasItem, at: Vector2, radius_px: float, colour: Color) -> void:
 	if colour.a > 0.001:
 		CircleStamp.disc(canvas, at, radius_px * S, colour)

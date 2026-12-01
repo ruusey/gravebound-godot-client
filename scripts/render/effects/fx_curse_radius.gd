@@ -40,7 +40,7 @@ static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: C
 	var radius: float = fx["radius"]
 	var alpha := 1.0 - progress
 	if int(fx.get("tier", 0)) >= FxGeneric.BOSS_TIER:
-		_danger_zone(canvas, at, radius, alpha, elapsed_ms, boss_colours(int(fx["tier"])))
+		_danger_zone(canvas, at, radius, alpha, elapsed_ms, FxGeneric.tones(fx))
 		return
 	var t := elapsed_ms * 0.001
 	CircleStamp.disc(canvas, at, radius, Color(VOID, alpha * 0.28))
@@ -67,9 +67,9 @@ static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: C
 ## the edge throbs on the clock, where FxGeneric's form holds to 70%.
 static func _danger_zone(canvas: CanvasItem, at: Vector2, radius: float, alpha: float,
 		elapsed_ms: int, colours: Array) -> void:
-	CircleStamp.disc(canvas, at, radius, Color(colours[0], alpha * 0.95))
+	CircleStamp.disc(canvas, at, radius, Fx.fade(colours[0], alpha * 0.95))
 	var urgency := 0.85 + 0.15 * sin(elapsed_ms * 0.025)
 	for scale in [1.0, 0.97, 1.03]:
-		Fx.ring(canvas, at, radius * scale, 8.0, Color(colours[1], alpha * urgency))
+		Fx.ring(canvas, at, radius * scale, 8.0, Fx.fade(colours[1], alpha * urgency))
 	for scale in [0.9, 1.1]:
-		Fx.ring(canvas, at, radius * scale, 6.0, Color(colours[2], alpha * 0.85))
+		Fx.ring(canvas, at, radius * scale, 6.0, Fx.fade(colours[2], alpha * 0.85))

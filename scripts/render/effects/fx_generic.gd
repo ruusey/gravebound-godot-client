@@ -24,6 +24,30 @@ const BOSS := {
 }
 const BOSS_RED := [Color(1.000, 0.051, 0.051), Color(1.000, 0.200, 0.200), Color(1.000, 0.451, 0.333)]
 
+## Whether the server sent a colour of its own (a script's Color.* or rgba()).
+static func custom(fx: Dictionary) -> bool:
+	return int(fx.get("color", 0)) != 0
+
+
+## The server's colour: ARGB, alpha in the top byte.
+static func colour_of(fx: Dictionary) -> Color:
+	var argb := int(fx.get("color", 0)) & 0xFFFFFFFF
+	return Color8((argb >> 16) & 0xFF, (argb >> 8) & 0xFF, argb & 0xFF, (argb >> 24) & 0xFF)
+
+
+## `colour` moved `amount` toward white, keeping its opacity.
+static func lighter(colour: Color, amount: float) -> Color:
+	return Color(colour.lerp(Color.WHITE, amount), colour.a)
+
+
+## [fill, edge, second edge] for a telegraph: from the server's colour, else its boss tier.
+static func tones(fx: Dictionary) -> Array:
+	if custom(fx):
+		var base := colour_of(fx)
+		return [base, lighter(base, 0.15), lighter(base, 0.4)]
+	return BOSS.get(int(fx.get("tier", 0)), BOSS_RED)
+
+
 ## Which form the last draw took, "boss" or "generic": a test cannot see
 ## draw commands, but it can see this.
 static var last_form := ""
@@ -44,7 +68,7 @@ static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, colour: Co
 		return
 	if int(fx.get("tier", 0)) >= BOSS_TIER:
 		last_form = "boss"
-		_boss(canvas, at, radius, progress, int(fx["tier"]))
+		_boss(canvas, at, radius, progress, tones(fx))
 		return
 	last_form = "generic"
 	var reach := radius_at(radius, progress)
@@ -72,12 +96,11 @@ static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, colour: Co
 
 ## The boss grenade: a loud filled disc with a thick edge that throbs, and
 ## a second pair of rings inside and out.
-static func _boss(canvas: CanvasItem, at: Vector2, radius: float, progress: float, tier: int) -> void:
+static func _boss(canvas: CanvasItem, at: Vector2, radius: float, progress: float, colours: Array) -> void:
 	var alpha := 1.0 if progress < 0.7 else maxf(0.0, 1.0 - (progress - 0.7) * 3.33)
-	var colours: Array = BOSS.get(tier, BOSS_RED)
-	CircleStamp.disc(canvas, at, radius, Color(colours[0], alpha * 0.95))
+	CircleStamp.disc(canvas, at, radius, Fx.fade(colours[0], alpha * 0.95))
 	var urgency := 0.85 + 0.15 * sin(progress * PI * 12.0)
 	for scale in [1.0, 0.97, 1.03]:
-		CircleStamp.ring(canvas, at, radius * scale, 8.0, Color(colours[1], alpha * urgency), 48)
+		CircleStamp.ring(canvas, at, radius * scale, 8.0, Fx.fade(colours[1], alpha * urgency), 48)
 	for scale in [0.9, 1.1]:
-		CircleStamp.ring(canvas, at, radius * scale, 8.0, Color(colours[2], alpha * 0.85), 48)
+		CircleStamp.ring(canvas, at, radius * scale, 8.0, Fx.fade(colours[2], alpha * 0.85), 48)

@@ -21,11 +21,11 @@ static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: C
 	var radius: float = fx["radius"]
 	if radius <= 0.0:
 		return
-	var tones: Array = FxGeneric.BOSS.get(int(fx.get("tier", 0)), FxGeneric.BOSS_RED)
+	var tones: Array = FxGeneric.tones(fx)
 	var pulse := FxBeamWarning.pulse(elapsed_ms)
-	CircleStamp.disc(canvas, at, radius, Color(tones[0], 0.1 + 0.12 * pulse))
+	CircleStamp.disc(canvas, at, radius, Fx.fade(tones[0], 0.1 + 0.12 * pulse))
 	var inner := radius * filled(progress)
 	if inner > 2.0:
-		CircleStamp.disc(canvas, at, inner, Color(tones[0], 0.22))
-		Fx.ring(canvas, at, inner, 2.0, Color(tones[2], 0.9), SEGMENTS)
-	Fx.ring(canvas, at, radius, 3.0, Color(tones[1], pulse), SEGMENTS)
+		CircleStamp.disc(canvas, at, inner, Fx.fade(tones[0], 0.22))
+		Fx.ring(canvas, at, inner, 2.0, Fx.fade(tones[2], 0.9), SEGMENTS)
+	Fx.ring(canvas, at, radius, 3.0, Fx.fade(tones[1], pulse), SEGMENTS)

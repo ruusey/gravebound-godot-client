@@ -4,7 +4,7 @@
 #   python3 tools/gen_schema.py <java-src-root>
 #
 # Source tree : C:\Users\ruuse\Documents\GitHub\gravebound\src
-# Generated   : 2026-11-29 02:08:02Z
+# Generated   : 2026-12-01 16:14:10Z
 # Packets     : 60
 # Entities    : 24
 #
@@ -216,6 +216,7 @@ const PACKETS := {
 		["targetPosY", "float", false],
 		["tier", "byte", false],
 		["ownerId", "long", false],
+		["color", "int", false],
 	],
 	"CreateGuildPacket": [
 		["guildName", "string", false],

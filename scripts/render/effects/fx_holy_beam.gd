@@ -41,6 +41,15 @@ static func palette(tier: int) -> Array:
 	return PALETTES.get(tier, PALETTES[0])
 
 
+## The beam's palette: built from the server's colour, else picked by its tier.
+static func colours_for(fx: Dictionary) -> Array:
+	if not FxGeneric.custom(fx):
+		return palette(int(fx.get("tier", 0)))
+	var base := FxGeneric.colour_of(fx)
+	return [FxGeneric.lighter(base, 0.9), base, FxGeneric.lighter(base, 0.6),
+		Color(base.darkened(0.2), base.a), FxGeneric.lighter(base, 0.75)]
+
+
 ## How far above the ground the beam starts: off the top of the screen.
 static func height(radius: float) -> float:
 	return maxf(radius * 5.0, 200.0)
@@ -82,7 +91,7 @@ static func noise(i: int, salt: float) -> float:
 static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, elapsed_ms: int) -> void:
 	var at: Vector2 = fx["pos"]
 	var radius: float = maxf(float(fx["radius"]), 12.0)
-	var colours := palette(int(fx.get("tier", 0)))
+	var colours := colours_for(fx)
 	if progress >= HOLD:
 		_aftermath(canvas, at, radius, (progress - HOLD) / (1.0 - HOLD), elapsed_ms, colours)
 	if progress >= FOCUS:
@@ -105,7 +114,7 @@ static func _beam(canvas: CanvasItem, at: Vector2, radius: float, progress: floa
 	var stripe := maxf(1.0, half * 0.22)
 	var gap := maxf(1.0, half * 0.12)
 	var outside := half + gap + stripe
-	_bar(canvas, at.x, top, length, outside + maxf(2.0, half * 0.35), Color(colours[2], 0.22))
+	_bar(canvas, at.x, top, length, outside + maxf(2.0, half * 0.35), Fx.fade(colours[2], 0.22))
 	var edge: Color = colours[2] if odd and progress >= BLAST else colours[1]
 	var wobble := 1.0 if odd else 0.0
 	for side in [-1.0, 1.0]:
@@ -114,7 +123,7 @@ static func _beam(canvas: CanvasItem, at: Vector2, radius: float, progress: floa
 	# The core shades toward its edges, so it reads as a round shaft, not a slab.
 	_bar(canvas, at.x, top, length, half, colours[2])
 	_bar(canvas, at.x, top, length, half * 0.78, colours[0])
-	_bar(canvas, at.x, top, length, maxf(0.5, half * 0.2), Color(colours[4], 0.35))
+	_bar(canvas, at.x, top, length, maxf(0.5, half * 0.2), Fx.fade(colours[4], 0.35))
 	if progress < FOCUS:
 		_pixel(canvas, Vector2(at.x, foot), 3.0 + 2.0 * float(odd), colours[3])
 
@@ -126,22 +135,22 @@ static func _impact(canvas: CanvasItem, at: Vector2, radius: float, progress: fl
 	var flash := clampf(1.0 - since * 4.0, 0.0, 1.0)
 	if flash > 0.0:
 		var grow := 1.0 - pow(1.0 - clampf(since * 6.0, 0.0, 1.0), 2.0)
-		CircleStamp.disc(canvas, at, radius * grow, Color(colours[2], 0.55 * flash))
-		CircleStamp.disc(canvas, at, radius * grow * 0.55, Color(colours[0], 0.85 * flash))
+		CircleStamp.disc(canvas, at, radius * grow, Fx.fade(colours[2], 0.55 * flash))
+		CircleStamp.disc(canvas, at, radius * grow * 0.55, Fx.fade(colours[0], 0.85 * flash))
 	for wave_index in 2:
 		var wave := Fx.wave(since, wave_index * 0.12)
 		if wave >= 0.0 and wave < 0.6:
 			var t := wave / 0.6
 			Fx.ring(canvas, at, radius * (0.4 + 0.8 * t), 6.0 * (1.0 - t) + 2.0,
-				Color(colours[1 + wave_index], 1.0 - t))
+				Fx.fade(colours[1 + wave_index], 1.0 - t))
 	if progress >= HOLD:
 		return
 	var burning := 1.0 if progress >= BLAST else (progress - FOCUS) / (BLAST - FOCUS)
 	# A pool of light in pixel-art bands, brightest round the beam.
 	for band in 3:
 		var share := 1.0 - band / 3.0
-		CircleStamp.disc(canvas, at, radius * share, Color(colours[1 + band % 2], (0.06 + 0.05 * band) * burning))
-	Fx.ring(canvas, at, radius, 3.0, Color(colours[1], 0.9 * burning))
+		CircleStamp.disc(canvas, at, radius * share, Fx.fade(colours[1 + band % 2], (0.06 + 0.05 * band) * burning))
+	Fx.ring(canvas, at, radius, 3.0, Fx.fade(colours[1], 0.9 * burning))
 	var tick := frame(elapsed_ms)
 	for i in RIM_FLAMES:
 		var angle := i * TAU / RIM_FLAMES + noise(i, 1.0) * 0.3
@@ -192,8 +201,8 @@ static func _mound(canvas: CanvasItem, at: Vector2, half_width: float, colours: 
 static func _aftermath(canvas: CanvasItem, at: Vector2, radius: float, t: float, elapsed_ms: int,
 		colours: Array) -> void:
 	var fade := 1.0 - t
-	Fx.ring(canvas, at, radius, 4.0, Color(colours[3], 0.8 * fade))
-	Fx.ring(canvas, at, radius * 0.92, 2.0, Color(colours[1], 0.5 * fade))
+	Fx.ring(canvas, at, radius, 4.0, Fx.fade(colours[3], 0.8 * fade))
+	Fx.ring(canvas, at, radius * 0.92, 2.0, Fx.fade(colours[1], 0.5 * fade))
 	var tick := frame(elapsed_ms)
 	for i in EMBERS:
 		if (tick + i) % 4 == 0:
@@ -208,7 +217,7 @@ static func _aftermath(canvas: CanvasItem, at: Vector2, radius: float, t: float,
 			continue
 		var point := Fx.polar(at, noise(i, 8.0) * TAU, radius * (0.3 + 0.7 * noise(i, 9.0)))
 		var arm := (1.0 + 2.0 * twinkle * fade) * maxf(1.0, radius / 48.0)
-		var colour: Color = Color(colours[0] if i % 2 == 0 else colours[4], fade)
+		var colour: Color = Fx.fade(colours[0] if i % 2 == 0 else colours[4], fade)
 		canvas.draw_rect(Rect2(point.x - arm, point.y - 0.5, arm * 2.0, 1.0), colour)
 		canvas.draw_rect(Rect2(point.x - 0.5, point.y - arm, 1.0, arm * 2.0), colour)
 

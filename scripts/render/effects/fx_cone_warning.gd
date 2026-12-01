@@ -30,17 +30,17 @@ static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: C
 	var along: Vector2 = fx["target"] - apex
 	if along.length() < 2.0:
 		return
-	var tones: Array = FxGeneric.BOSS.get(int(fx.get("tier", 0)), FxGeneric.BOSS_RED)
+	var tones: Array = FxGeneric.tones(fx)
 	var heading := along.angle()
 	var length := along.length()
 	var half := half_angle(fx["radius"])
 	var pulse := FxBeamWarning.pulse(elapsed_ms)
-	Fx.polygon(canvas, wedge(apex, heading, length, half), Color(tones[0], 0.12 + 0.18 * pulse))
+	Fx.polygon(canvas, wedge(apex, heading, length, half), Fx.fade(tones[0], 0.12 + 0.18 * pulse))
 	var filled := length * clampf(progress, 0.0, 1.0)
 	if filled > 2.0:
-		Fx.polygon(canvas, wedge(apex, heading, filled, half), Color(tones[0], 0.3))
-		Fx.arc(canvas, apex, heading - half, heading + half, filled, STEPS, 2.0, Color(tones[2], 0.9))
-	var edge := Color(tones[1], pulse)
+		Fx.polygon(canvas, wedge(apex, heading, filled, half), Fx.fade(tones[0], 0.3))
+		Fx.arc(canvas, apex, heading - half, heading + half, filled, STEPS, 2.0, Fx.fade(tones[2], 0.9))
+	var edge := Fx.fade(tones[1], pulse)
 	Fx.line(canvas, apex, Fx.polar(apex, heading - half, length), 3.0, edge)
 	Fx.line(canvas, apex, Fx.polar(apex, heading + half, length), 3.0, edge)
 	Fx.arc(canvas, apex, heading - half, heading + half, length, STEPS, 3.0, edge)
