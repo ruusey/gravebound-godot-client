@@ -16,8 +16,9 @@ func test_the_labels_are_the_web_clients():
 	assert_eq(StatusChips.label_for(45), "Guard")
 	assert_eq(StatusChips.label_for(46), "Duel")
 	assert_eq(StatusChips.label_for(47), "Half")
+	assert_eq(StatusChips.label_for(48), "Luck", "gear that gives luck")
 	assert_eq(StatusChips.label_for(99), "", "an id the table does not know")
-	assert_eq(StatusChips.DEFS.size(), 40)
+	assert_eq(StatusChips.DEFS.size(), 41)
 
 
 func test_chips_come_in_table_order_not_wire_order():
