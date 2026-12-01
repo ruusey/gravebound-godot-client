@@ -241,7 +241,12 @@ textures/canvas_textures/default_texture_filter=0
 ; this just satisfies the export gate. Comment MUST be ';' not '#' or the parser
 ; drops the key below it.
 textures/vram_compression/import_etc2_astc=true
-renderer/rendering_method="gl_compatibility"
+; Native desktop renders with Forward+ (Vulkan/D3D12/Metal): about a quarter of
+; the OpenGL renderer's CPU cost per frame. The browser only has WebGL 2, so the
+; web build stays on Compatibility. A desktop GPU without Vulkan falls back to OpenGL.
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.web="gl_compatibility"
+rendering_device/fallback_to_opengl3=true
 environment/defaults/default_clear_color=Color(0, 0, 0, 1)
 # A float 2D framebuffer so the additive light pools can exceed 1.0; that headroom
 # is what SceneLighting's bloom WorldEnvironment thresholds on -- only the
