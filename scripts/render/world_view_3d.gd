@@ -246,6 +246,8 @@ var _wants_collision := false
 
 var _ground_viewport: SubViewport
 var _ground_renderer: TileRenderer
+## The flat view's animated water/lava, under the ground in the same viewport.
+var _ground_liquid: LiquidRenderer
 var _ground_camera: Camera2D
 ## GroundChunks.queued when the floor last re-rendered.
 var _ground_queued := 0
@@ -1126,6 +1128,12 @@ func _build_projected_ground() -> void:
 	_ground_camera.zoom = Vector2(float(_ground_px) / GROUND_REGION,
 		float(_ground_px) / GROUND_REGION)
 	_ground_viewport.add_child(_ground_camera)
+	# Under the ground, as in WorldRenderer: the ground leaves liquid cells transparent.
+	_ground_liquid = LiquidRenderer.new()
+	_ground_liquid.state = state
+	_ground_liquid.content = content
+	_ground_liquid.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_ground_viewport.add_child(_ground_liquid)
 	# The TileRenderer culls via ViewRect.of -> the SubViewport's current camera.
 	_ground_renderer = TileRenderer.new()
 	_ground_renderer.state = state
@@ -1158,6 +1166,7 @@ func _build_projected_ground() -> void:
 ## frame). The viewport is only re-rasterised when the player crosses
 ## GROUND_MOVE_STEP, the tiles changed, or the cache queued chunks -- it paints a
 ## view a few chunks a frame, and a chunk only draws when the viewport renders.
+## While animated water or lava is in the region it re-renders every frame instead.
 func _update_projected_ground(centre: Vector2) -> void:
 	var moved := _ground_centre.distance_to(centre) >= GROUND_MOVE_STEP
 	var dirty := state.tiles.cleared or not state.tiles.changed_cells.is_empty()
@@ -1165,13 +1174,28 @@ func _update_projected_ground(centre: Vector2) -> void:
 		_ground_centre = centre
 		_ground_camera.position = centre
 		_ground_plane.position = Vector3(centre.x, 0.0, centre.y)
+	# Before the ground, while tiles.changed_cells is still populated (the ground clears it).
+	var animate_liquids := state.settings.is_on("animated_liquids")
+	_ground_liquid.visible = animate_liquids
+	_ground_renderer.skip_liquids = animate_liquids
+	if animate_liquids:
+		_ground_liquid.refresh()
 	_ground_renderer.refresh()
-	var queued := _ground_renderer.chunks.queued
+	var queued := _ground_renderer.chunks.queued + _ground_liquid.chunks.queued
 	if queued != _ground_queued:
 		_ground_queued = queued
 		dirty = true
-	if moved or dirty:
+	if animate_liquids and _liquid_in_region():
+		_ground_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	elif moved or dirty or _ground_viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS:
 		_ground_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+## Whether the projected region's drawn chunks hold any liquid cell.
+func _liquid_in_region() -> bool:
+	var region := Rect2(_ground_centre - Vector2(GROUND_REGION, GROUND_REGION) * 0.5,
+		Vector2(GROUND_REGION, GROUND_REGION))
+	return int(_ground_liquid.chunks.stats_over(region).get("tiles", 0)) > 0
 
 
 # ── Dynamic lighting: an omni per glowing tile, plus one on the player ─────────

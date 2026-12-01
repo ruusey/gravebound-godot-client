@@ -160,3 +160,28 @@ func test_every_standing_type_draws_both_halves_without_error():
 		assert_gt(reach.y, 0.0, EffectType.NAMES[kind])
 	OS.remove_logger(log)
 	assert_eq(log.errors, [], "no half errored")
+
+
+func test_water_on_the_floor_animates_like_the_flat_view():
+	state.apply_packet("LoadMapPacket", {"realmId": 1, "tiles": [WireHelper.tile(10, 0, 0, 0), WireHelper.tile(1, 0, 1, 0)]})
+	await wait_process_frames(4)
+	assert_true(view._ground_liquid.visible, "the animated liquid layer is on")
+	assert_true(view._ground_renderer.skip_liquids, "the ground leaves the water to it")
+	assert_eq(view._ground_viewport.render_target_update_mode, SubViewport.UPDATE_ALWAYS,
+		"the floor re-renders every frame while water is on it")
+
+
+func test_a_floor_without_liquid_stays_rendered_once():
+	state.apply_packet("LoadMapPacket", {"realmId": 1, "tiles": [WireHelper.tile(1, 0, 0, 0), WireHelper.tile(1, 0, 1, 0)]})
+	await wait_process_frames(4)
+	assert_ne(view._ground_viewport.render_target_update_mode, SubViewport.UPDATE_ALWAYS)
+
+
+func test_static_liquids_setting_paints_water_into_the_still_ground():
+	state.settings.set_on("animated_liquids", false)
+	state.apply_packet("LoadMapPacket", {"realmId": 1, "tiles": [WireHelper.tile(10, 0, 0, 0)]})
+	await wait_process_frames(4)
+	assert_false(view._ground_liquid.visible)
+	assert_false(view._ground_renderer.skip_liquids)
+	assert_ne(view._ground_viewport.render_target_update_mode, SubViewport.UPDATE_ALWAYS)
+	state.settings.set_on("animated_liquids", true)
