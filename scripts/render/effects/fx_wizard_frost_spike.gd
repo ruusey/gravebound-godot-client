@@ -24,6 +24,32 @@ static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: C
 	var seed := FxKit.seed_of(fx)
 	_rime(canvas, at, radius, progress, seed)
 	_lance(canvas, at, radius, progress)
+	_strike(canvas, at, radius, progress, seed)
+
+
+## The 2.5D view's halves of draw (FxStanding): the rime, the crown of spikes,
+## the impact flash and the shards stay on the ground...
+static func ground(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, _elapsed_ms: int) -> void:
+	var at: Vector2 = fx["pos"]
+	var radius: float = maxf(fx["radius"], 32.0)
+	var seed := FxKit.seed_of(fx)
+	_rime(canvas, at, radius, progress, seed)
+	_strike(canvas, at, radius, progress, seed)
+
+
+## ...and the falling lance stands.
+static func raised(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, _elapsed_ms: int) -> void:
+	_lance(canvas, fx["pos"], maxf(fx["radius"], 32.0), progress)
+
+
+## How far the standing half reaches: (half its width, its height).
+static func standing_size(fx: Dictionary) -> Vector2:
+	var radius: float = maxf(fx["radius"], 32.0)
+	return Vector2(radius * 0.1 + 8.0, radius * 2.7 + 8.0)
+
+
+## The impact: the crown of spikes, the flash and its ring, then the shards.
+static func _strike(canvas: CanvasItem, at: Vector2, radius: float, progress: float, seed: int) -> void:
 	if progress >= IMPACT:
 		_crown(canvas, at, radius, progress, seed)
 		var flash := 1.0 - FxKit.phase(progress, IMPACT, IMPACT + 0.12)

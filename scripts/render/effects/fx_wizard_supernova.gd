@@ -47,6 +47,31 @@ static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: C
 		_descent(canvas, at, radius, progress, tick)
 
 
+## The 2.5D view's halves of draw (FxStanding): the sigil, the blast and the
+## desecrated ground lie on the floor...
+static func ground(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, elapsed_ms: int) -> void:
+	var at: Vector2 = fx["pos"]
+	var radius: float = maxf(float(fx["radius"]), 48.0)
+	var tick := elapsed_ms / FRAME_MS
+	if progress >= IMPACT:
+		_desecration(canvas, at, radius, (progress - IMPACT) / (1.0 - IMPACT), tick, elapsed_ms)
+	_sigil(canvas, at, radius, progress, tick)
+	if progress >= IMPACT and progress < BLAST:
+		_detonation(canvas, at, radius, (progress - IMPACT) / (BLAST - IMPACT), tick)
+
+
+## ...and the star falling on its beam stands.
+static func raised(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, elapsed_ms: int) -> void:
+	if progress >= DROP_START and progress < BLAST:
+		_descent(canvas, fx["pos"], maxf(float(fx["radius"]), 48.0), progress, elapsed_ms / FRAME_MS)
+
+
+## How far the standing half reaches: (half its width, its height).
+static func standing_size(fx: Dictionary) -> Vector2:
+	var radius: float = maxf(float(fx["radius"]), 48.0)
+	return Vector2(maxf(beam_half_width(radius) * 3.0, radius * 0.3) + 16.0, height(radius) + 16.0)
+
+
 ## How far above the ground the star starts: off the top of the screen.
 static func height(radius: float) -> float:
 	return maxf(radius * 4.0, 240.0)

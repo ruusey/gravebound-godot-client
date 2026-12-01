@@ -102,12 +102,14 @@ func paint(canvas: CanvasItem, realm: RealmState, view: Rect2) -> int:
 	return count
 
 
-## Draws one effect at its age `now`, by its type's drawer.
-static func draw_effect(canvas: CanvasItem, fx: Dictionary, now: int) -> void:
+## Draws one effect at its age `now`, by its type's drawer, or by `drawer` when
+## given -- the 2.5D view passes one half of a standing effect (FxStanding).
+static func draw_effect(canvas: CanvasItem, fx: Dictionary, now: int, drawer := Callable()) -> void:
 	var progress := clampf(float(now - fx["started"]) / maxf(float(fx["duration_ms"]), 1.0), 0.0, 1.0)
 	var colour: Color = FxGeneric.colour_of(fx) if FxGeneric.custom(fx) \
 		else TIER_COLOURS[clampi(fx["tier"], 0, TIER_COLOURS.size() - 1)]
-	var drawer := Fx.for_type(fx["type"])
+	if not drawer.is_valid():
+		drawer = Fx.for_type(fx["type"])
 	if not drawer.is_valid():
 		drawer = FxGeneric.draw
 	drawer.call(canvas, fx, progress, colour, now - fx["started"])

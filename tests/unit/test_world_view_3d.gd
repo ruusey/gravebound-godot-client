@@ -92,3 +92,71 @@ func test_a_cast_bar_stands_over_the_casters_head_and_not_on_the_floor():
 	assert_true(view._cast_bars[0].visible)
 	assert_gt(view._cast_bars[0].position.y, float(GameConstants.PLAYER_RENDER_SIZE) * 0.5)
 	assert_false(view._fx_renderer.cast_bars, "the floor's copy is off")
+
+
+func _standing_effect(kind: int, at: Vector2, radius := 40.0) -> void:
+	state.apply_packet("CreateEffectPacket", {"effectType": kind, "posX": at.x, "posY": at.y,
+		"radius": radius, "duration": 1000, "targetPosX": 0.0, "targetPosY": 0.0, "tier": 0, "ownerId": 1})
+
+
+func test_a_holy_beam_stands_on_its_spot_while_its_impact_stays_on_the_floor():
+	_standing_effect(EffectType.HOLY_BEAM, Vector2(40, 60))
+	view._place_effect_slots(Vector2.ZERO)
+	assert_eq(view._fx_slots[0].part, Callable(FxHolyBeam.ground), "the floor draws only the ground half")
+	var standing: WorldView3D.StandingEffect = view._standing[0]
+	assert_true(standing.sprite.visible)
+	assert_eq(standing.slot.part, Callable(FxHolyBeam.raised))
+	assert_eq(standing.sprite.position, Vector3(40, 0, 60), "planted at the effect's spot")
+	assert_eq(standing.sprite.billboard, BaseMaterial3D.BILLBOARD_ENABLED, "facing the camera like the props")
+	# The effect's pos is the canvas's ground line, which the offset puts at the node.
+	var reach := FxHolyBeam.standing_size(state.abilities.effects[0])
+	var scale := 1.0 / standing.sprite.pixel_size
+	var ground_line: Vector2 = standing.slot.transform * Vector2(40, 60)
+	assert_almost_eq(ground_line, Vector2(reach.x, reach.y) * scale, Vector2.ONE * 0.01)
+	var size := Vector2(standing.viewport.size)
+	# Sprite space runs up from the node: the canvas's bottom edge is at offset - h/2,
+	# and the ground line is (h - its row) above that, which must land on 0.
+	var bottom := standing.sprite.offset.y - size.y * 0.5
+	assert_almost_eq(bottom + (size.y - ground_line.y), 0.0, 1.0, "the ground line sits on the floor")
+
+
+func test_an_effect_that_does_not_stand_is_drawn_whole_on_the_floor():
+	_effect(Vector2(40, 60))
+	view._place_effect_slots(Vector2.ZERO)
+	assert_false(view._fx_slots[0].part.is_valid())
+	assert_true(view._standing.is_empty())
+
+
+func test_standing_effects_past_the_cap_lie_whole_on_the_floor_and_go_when_they_end():
+	for i in view._max_standing + 1:
+		_standing_effect(EffectType.DRUID_MOONLIGHT, Vector2(i * 10, 0))
+	view._place_effect_slots(Vector2.ZERO)
+	var split := view._fx_slots.filter(func(slot: WorldView3D.EffectSlot) -> bool: return slot.part.is_valid())
+	assert_eq(split.size(), view._max_standing)
+	assert_eq(view._standing.size(), view._max_standing)
+	state.abilities.effects.clear()
+	view._update_effects(Vector2.ZERO)
+	for standing: WorldView3D.StandingEffect in view._standing:
+		assert_false(standing.sprite.visible)
+		assert_eq(standing.viewport.render_target_update_mode, SubViewport.UPDATE_DISABLED)
+
+
+func test_every_standing_type_draws_both_halves_without_error():
+	var log := ErrorLog.new()
+	OS.add_logger(log)
+	for kind in [EffectType.HOLY_BEAM, EffectType.DRUID_MOONLIGHT, EffectType.DIVINE_BEAM,
+			EffectType.PALADIN_DIVINE_BEAM, EffectType.FIRE_PILLAR, EffectType.WIZARD_FROST_SPIKE,
+			EffectType.WIZARD_SUPERNOVA, EffectType.BANNER_RAISE, EffectType.SMITE_FLASH,
+			EffectType.KNIGHT_HOLD_YOUR_GROUND]:
+		assert_false(FxStanding.parts(kind).is_empty(), EffectType.NAMES[kind])
+		for progress in [0.0, 0.2, 0.5, 0.9]:
+			state.abilities.effects.clear()
+			_standing_effect(kind, Vector2(20, 20))
+			state.abilities.effects[-1]["started"] = now - int(progress * 1000)
+			view._place_effect_slots(Vector2.ZERO)
+			await wait_process_frames(1)
+		var reach: Vector2 = FxStanding.parts(kind)[2].call(state.abilities.effects[0])
+		assert_gt(reach.x, 0.0, EffectType.NAMES[kind])
+		assert_gt(reach.y, 0.0, EffectType.NAMES[kind])
+	OS.remove_logger(log)
+	assert_eq(log.errors, [], "no half errored")

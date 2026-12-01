@@ -97,6 +97,13 @@ const FX_REGION := 1600.0
 ## texture is re-rasterised only when the player crosses GROUND_MOVE_STEP, and the
 ## TileRenderer chunk-caches, so most re-centres redraw nothing.
 const GROUND_REGION := 1800.0
+## Standing effects (FxStanding): how many stand at once (the rest lie whole on
+## the floor), the largest side of each one's canvas, and how far below its
+## ground line it draws -- that strip sinks under the floor, so a foot that dips
+## a little lower is hidden rather than cut flat.
+const MAX_STANDING := 8
+const STANDING_MAX_PX := 1024
+const STANDING_SINK := 8.0
 const GROUND_VIEWPORT_PX := 2048
 const GROUND_MOVE_STEP := float(TILE) * 4.0
 ## The world span used to fit the overlay's affine projector to the 3D camera.
@@ -233,6 +240,7 @@ var _fx_particles: ParticleRenderer
 var _fx_chips: HitBurstRenderer
 var _fx_camera: Camera2D
 var _fx_ground: MeshInstance3D
+var _standing: Array[StandingEffect] = []
 var _collision: CollisionOverlay
 var _wants_collision := false
 
@@ -254,6 +262,7 @@ var _ground_px := 1024 if OS.has_feature("web") else GROUND_VIEWPORT_PX
 var _torch_energy := TORCH_ENERGY * (1.0 if OS.has_feature("web") else 1.5)
 ## Effect target: native renders the cast animations at 2048, web at 1024.
 var _fx_px := 1024 if OS.has_feature("web") else 2048
+var _max_standing := 4 if OS.has_feature("web") else MAX_STANDING
 ## The smoothed point the camera orbits. INF until the first frame, when it snaps
 ## to the player; thereafter it eases toward them (see CAM_FOLLOW_RATE).
 var _cam_follow := Vector2(INF, INF)
@@ -902,14 +911,25 @@ func _new_cast_bar(fill: bool) -> Sprite3D:
 
 # ── Ability effects: the 2D drawers, projected on the ground ──────────────────
 
-## One effect, drawn by its type's drawer on a canvas item of its own.
+## One effect, drawn by its type's drawer on a canvas item of its own, or by
+## `part` -- one half of a standing effect.
 class EffectSlot extends Node2D:
 	var fx: Dictionary = {}
 	var now := 0
+	var part := Callable()
 
 	func _draw() -> void:
 		if not fx.is_empty():
-			EffectRenderer.draw_effect(self, fx, now)
+			EffectRenderer.draw_effect(self, fx, now, part)
+
+
+## The raised half of a standing effect (FxStanding): drawn into a canvas of its
+## own and shown on a sprite planted at the effect's spot, facing the camera
+## like the props.
+class StandingEffect:
+	var viewport: SubViewport
+	var slot: EffectSlot
+	var sprite: Sprite3D
 
 
 func _build_effect_ground() -> void:
@@ -967,6 +987,8 @@ func _build_effect_ground() -> void:
 
 func _update_effects(centre: Vector2) -> void:
 	_place_cast_bars()
+	if state.abilities.effects.is_empty():
+		_hide_standing_from(0)
 	# The 16 MB ground viewport is re-rendered only while there is something to show;
 	# most frames have no ground effect, so this skips the whole pass then.
 	var abilities := state.abilities
@@ -995,6 +1017,7 @@ func _place_effect_slots(centre: Vector2) -> void:
 	var view := Rect2(centre - Vector2.ONE * FX_REGION * 0.5, Vector2.ONE * FX_REGION)
 	var now := state.abilities.now()
 	var used := 0
+	var standing := 0
 	for fx: Dictionary in state.abilities.effects:
 		if fx["type"] in EffectRenderer.FOLLOWS_OWNER:
 			EffectRenderer.follow_owner(state, fx)
@@ -1007,6 +1030,13 @@ func _place_effect_slots(centre: Vector2) -> void:
 		var slot := _fx_slots[used]
 		slot.fx = fx
 		slot.now = now
+		# What stands goes on a billboard, and only its ground half stays here.
+		var parts := FxStanding.parts(fx["type"])
+		slot.part = Callable()
+		if not parts.is_empty() and standing < _max_standing:
+			_stand(standing, fx, now, parts)
+			standing += 1
+			slot.part = parts[0]
 		var anchor: Vector2 = fx["pos"]
 		slot.transform = Transform2D.IDENTITY if fx["target"] != Vector2.ZERO \
 			else Transform2D(-_yaw, anchor) * Transform2D(0.0, -anchor)
@@ -1016,6 +1046,67 @@ func _place_effect_slots(centre: Vector2) -> void:
 	for i in range(used, _fx_slots.size()):
 		_fx_slots[i].visible = false
 		_fx_slots[i].fx = {}
+	_hide_standing_from(standing)
+
+
+## Stands effect `fx`'s raised half on billboard `index`: its canvas spans the
+## half's reach, at the ground effects' texel density (less if that would pass
+## STANDING_MAX_PX), and the sprite is planted so the canvas's ground line --
+## the effect's pos -- sits on the floor.
+func _stand(index: int, fx: Dictionary, now: int, parts: Array) -> void:
+	while _standing.size() <= index:
+		_standing.append(_new_standing())
+	var standing := _standing[index]
+	var reach: Vector2 = parts[2].call(fx)
+	var span := Vector2(reach.x * 2.0, reach.y + STANDING_SINK)
+	var scale := float(_fx_px) / FX_REGION
+	scale = minf(scale, STANDING_MAX_PX / maxf(span.x, span.y))
+	var px := Vector2i(maxi(1, ceili(span.x * scale)), maxi(1, ceili(span.y * scale)))
+	if standing.viewport.size != px:
+		standing.viewport.size = px
+	var at: Vector2 = fx["pos"]
+	var corner := Vector2(at.x - reach.x, at.y - reach.y)
+	standing.slot.transform = Transform2D(0.0, Vector2(scale, scale), 0.0, -corner * scale)
+	standing.slot.fx = fx
+	standing.slot.now = now
+	standing.slot.part = parts[1]
+	standing.slot.queue_redraw()
+	standing.viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	standing.sprite.pixel_size = 1.0 / scale
+	standing.sprite.offset = Vector2(0.0, px.y * 0.5 - STANDING_SINK * scale)
+	standing.sprite.position = Vector3(at.x, 0.0, at.y)
+	standing.sprite.visible = true
+
+
+func _new_standing() -> StandingEffect:
+	var standing := StandingEffect.new()
+	standing.viewport = SubViewport.new()
+	standing.viewport.transparent_bg = true
+	standing.viewport.msaa_2d = _fx_viewport.msaa_2d
+	add_child(standing.viewport)
+	standing.slot = EffectSlot.new()
+	standing.viewport.add_child(standing.slot)
+	standing.sprite = Sprite3D.new()
+	standing.sprite.texture = standing.viewport.get_texture()
+	standing.sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	standing.sprite.shaded = false
+	standing.sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	standing.sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+	standing.sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# After the floor's effect plane, so the beam is never painted over by it.
+	standing.sprite.render_priority = 1
+	_sprite_root.add_child(standing.sprite)
+	return standing
+
+
+func _hide_standing_from(first: int) -> void:
+	for i in range(first, _standing.size()):
+		var standing := _standing[i]
+		if not standing.sprite.visible and standing.slot.fx.is_empty():
+			continue
+		standing.sprite.visible = false
+		standing.slot.fx = {}
+		standing.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 
 # ── Ground: the 2D TileRenderer (feather-blended) projected onto the floor ─────

@@ -24,6 +24,26 @@ static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: C
 	_flare(canvas, at, radius, progress)
 
 
+## The 2.5D view's halves of draw (FxStanding): the halo lies on the ground...
+static func ground(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, _elapsed_ms: int) -> void:
+	_halo(canvas, fx["pos"], maxf(fx["radius"], 32.0), progress)
+
+
+## ...and the column, its motes and the strike's flare stand.
+static func raised(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, _elapsed_ms: int) -> void:
+	var at: Vector2 = fx["pos"]
+	var radius: float = maxf(fx["radius"], 32.0)
+	_column(canvas, at, radius, progress)
+	_motes(canvas, fx, at, radius, progress)
+	_flare(canvas, at, radius, progress)
+
+
+## How far the standing half reaches: (half its width, its height).
+static func standing_size(fx: Dictionary) -> Vector2:
+	var radius: float = maxf(fx["radius"], 32.0)
+	return Vector2(radius * 1.2 + 8.0, radius * 2.4 + 8.0)
+
+
 ## The light: a thin needle falling from the top, then a trapezoid column
 ## fading into the sky, widening to full and narrowing to nothing.
 static func _column(canvas: CanvasItem, at: Vector2, radius: float, progress: float) -> void:

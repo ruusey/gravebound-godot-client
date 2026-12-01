@@ -50,7 +50,14 @@ static func tongue(foot: Vector2, width: float, height: float, elapsed_ms: int, 
 	return left + [tip] + right
 
 
-static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, elapsed_ms: int) -> void:
+static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, colour: Color, elapsed_ms: int) -> void:
+	ground(canvas, fx, progress, colour, elapsed_ms)
+	raised(canvas, fx, progress, colour, elapsed_ms)
+
+
+## The 2.5D view's halves of draw (FxStanding): the scorch and its glow lie
+## on the ground...
+static func ground(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, _elapsed_ms: int) -> void:
 	var at: Vector2 = fx["pos"]
 	var radius: float = maxf(fx["radius"], 20.0)
 	var glow := minf(1.0, progress / TELL_END)
@@ -59,6 +66,12 @@ static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: C
 	CircleStamp.disc(canvas, at, radius * 0.75, Color(DEEP, 0.4 * glow * fade))
 	CircleStamp.disc(canvas, at, radius * 0.45, Color(FLAME, 0.35 * glow * fade))
 	Fx.ring(canvas, at, radius, 4.0, Color(FLAME, 0.85 * glow * fade))
+
+
+## ...and the column of fire and its embers stand.
+static func raised(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, elapsed_ms: int) -> void:
+	var at: Vector2 = fx["pos"]
+	var radius: float = maxf(fx["radius"], 20.0)
 	var lift := rise(progress)
 	var height := radius * 2.6 * lift
 	if height < 2.0:
@@ -74,3 +87,9 @@ static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: C
 		var ember := at + Vector2(sin(i * 2.1 + phase * 5.0) * width * 1.1, -height * (0.5 + phase * 0.8))
 		Fx.dot(canvas, ember, 3.0, Color(BRIGHT, (1.0 - phase) * lift))
 		Fx.dot(canvas, ember, 1.5, Color(CORE, (1.0 - phase) * lift))
+
+
+## How far the standing half reaches: (half its width, its height).
+static func standing_size(fx: Dictionary) -> Vector2:
+	var radius: float = maxf(fx["radius"], 20.0)
+	return Vector2(radius + 8.0, radius * 2.6 * 1.3 + 8.0)

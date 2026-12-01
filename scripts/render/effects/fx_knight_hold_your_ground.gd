@@ -30,6 +30,31 @@ static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: C
 	_sword(canvas, at, radius, progress, fade, elapsed_ms)
 
 
+## The 2.5D view's halves of draw (FxStanding): the ward, the shields and the
+## chain round the edge lie on the ground...
+static func ground(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, _elapsed_ms: int) -> void:
+	var at: Vector2 = fx["pos"]
+	var radius: float = maxf(fx["radius"], 32.0)
+	var fade := 1.0 - FxKit.phase(progress, 0.8, 1.0)
+	var ring := radius * 0.85
+	_ground(canvas, at, radius, progress, fade)
+	_chain(canvas, at, ring, progress, fade)
+	_shields(canvas, at, ring, radius, progress, fade)
+
+
+## ...and the greatsword and its pillar of light stand in the middle.
+static func raised(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, elapsed_ms: int) -> void:
+	var radius: float = maxf(fx["radius"], 32.0)
+	_sword(canvas, fx["pos"], radius, progress, 1.0 - FxKit.phase(progress, 0.8, 1.0), elapsed_ms)
+
+
+## How far the standing half reaches: (half its width, its height).
+static func standing_size(fx: Dictionary) -> Vector2:
+	var radius: float = maxf(fx["radius"], 32.0)
+	var length := clampf(radius * 0.55, 28.0, 70.0)
+	return Vector2(maxf(radius * 0.5, length * 0.6) + 32.0, maxf(radius * 1.2, radius * 0.9 + length * 1.3) + 16.0)
+
+
 ## The bite: dust thrown out in a ring and a faint gold ward on the ground
 ## that holds while the wall stands.
 static func _ground(canvas: CanvasItem, at: Vector2, radius: float, progress: float, fade: float) -> void:
