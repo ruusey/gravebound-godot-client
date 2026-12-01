@@ -142,6 +142,16 @@ func test_a_shelf_item_onto_the_bag_swaps_freely():
 	_store_move(ItemStore.SIDE_STORAGE, 0, ItemStore.SIDE_INVENTORY, 7)
 
 
+func test_a_shelf_item_never_lands_in_an_equipment_slot():
+	_open_store([{"itemId": 320, "category": "gem", "targetSlot": -1},
+		{"itemId": 105, "stackable": true, "stackCount": 4}])
+	assert_false(shop.move(1000, 0), "a gem onto the empty weapon slot")
+	_put(0, 102)
+	assert_false(shop.move(1000, 0), "a gem onto the wand: it would be swapped in")
+	assert_false(shop.move(1001, 0), "a potion stack is not a weapon either")
+	assert_eq(_sent().size(), 0)
+
+
 func test_between_two_shelves():
 	_open_store([{"itemId": 105, "stackable": true, "stackCount": 4}])
 	assert_true(shop.move(1000, 1017))

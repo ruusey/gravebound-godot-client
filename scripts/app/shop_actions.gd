@@ -65,6 +65,11 @@ func move(from: int, to: int) -> bool:
 		var there := item_in(to)
 		if Inventory.holds(there) and not _merges(item, there):
 			return false
+	# An equipment slot at either end takes only what can be worn there.
+	if Inventory.is_equipment(to) and not _fits(item, to):
+		return false
+	if Inventory.is_equipment(from) and Inventory.holds(item_in(to)) and not _fits(item_in(to), from):
+		return false
 	return _send_move(from, side(from), ItemStore.slot_of(from) if ItemStore.is_slot(from) else from,
 		side(to), ItemStore.slot_of(to) if ItemStore.is_slot(to) else to)
 
@@ -126,6 +131,10 @@ static func side(index: int) -> int:
 ## The server's isValidIdx: any bag slot, equipment included, or a store slot.
 static func _slot(index: int) -> bool:
 	return ItemStore.is_slot(index) or Inventory.is_equipment(index) or Inventory.is_backpack(index)
+
+
+func _fits(item: Dictionary, slot: int) -> bool:
+	return ItemRules.can_equip(item, slot, state.local.class_id, content)
 
 
 static func _merges(incoming: Dictionary, resident: Dictionary) -> bool:
