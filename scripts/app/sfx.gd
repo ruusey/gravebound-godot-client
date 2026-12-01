@@ -86,7 +86,10 @@ func configure(content: GameData, settings: GameSettings, source: ContentSource)
 
 
 ## The local player's basic attack, by the archetype of the weapon in hand.
+## Silent under "Mute my projectiles"; abilities and everyone else still sound.
 func attack(archetype_id: int) -> void:
+	if _settings != null and _settings.is_on("mute_own_attacks"):
+		return
 	_play_flat(_attack_file(archetype_id))
 
 

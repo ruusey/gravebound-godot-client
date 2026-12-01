@@ -49,6 +49,7 @@ const AUDIO := {
 	"sound": ["Sound effects", true],
 	"sound_others": ["Other players' sounds", true],
 	"sound_hits": ["Hit & damage sounds", true],
+	"mute_own_attacks": ["Mute my projectiles", false],
 }
 
 var path := ""
