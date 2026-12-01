@@ -177,6 +177,8 @@ jobs:
             ${{ env.MAC_ASSET }}
             gravebound.ico
           if-no-files-found: error
+          # Only a handoff to brand-windows: the release keeps the builds.
+          retention-days: 1
 
       - name: Publish to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -233,3 +235,39 @@ jobs:
         with:
           tag_name: ${{ github.ref_name }}
           files: ${{ env.WIN_ASSET }}
+
+  # Keep only the newest releases and the artifacts of the newest runs, so old
+  # builds don't pile up in storage. Tags are kept: version bumps read them.
+  prune:
+    needs: [release, brand-windows]
+    if: always() && needs.release.result == 'success' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Delete all but the newest 10 releases
+        run: |
+          gh release list -R "$GITHUB_REPOSITORY" --limit 1000 --json tagName,createdAt \
+            --jq 'sort_by(.createdAt) | reverse | .[10:] | .[].tagName' |
+          while read -r tag; do
+            echo "deleting release $tag"
+            gh release delete "$tag" -R "$GITHUB_REPOSITORY" --yes
+          done
+
+      - name: Delete artifacts from all but the newest 10 runs
+        run: |
+          keep=" $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?per_page=10" \
+            --jq '.workflow_runs[].id' | tr '\n' ' ') "
+          # Listed in full first: deleting while paging would shift the pages.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+            --jq '.artifacts[] | "\(.id) \(.workflow_run.id)"' > artifacts.txt
+          while read -r id run; do
+            case "$keep" in
+              *" $run "*) ;;
+              *) echo "deleting artifact $id (run $run)"
+                 gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" ;;
+            esac
+          done < artifacts.txt
