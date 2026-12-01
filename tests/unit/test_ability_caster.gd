@@ -92,14 +92,14 @@ func test_mana_is_taken_at_once_and_gates_the_next_cast():
 	assert_eq(_casts().size(), 1)
 
 
-func test_a_second_passes_between_any_two_casts():
+func test_a_short_global_cooldown_passes_between_any_two_casts():
 	assert_true(caster.cast(0, _centre() + Vector2(50, 0)))
 	assert_false(caster.cast(1, _centre() + Vector2(50, 0)))
 	now += AbilityCaster.GLOBAL_COOLDOWN_MS - 1
 	assert_false(caster.cast(1, _centre() + Vector2(50, 0)))
 	now += 1
 	assert_true(caster.cast(1, _centre() + Vector2(50, 0)))
-	assert_eq(AbilityCaster.GLOBAL_COOLDOWN_MS, 1000, "the web client's ABILITY_COOLDOWN_MS")
+	assert_eq(AbilityCaster.GLOBAL_COOLDOWN_MS, 75)
 
 
 func test_a_slot_waits_out_its_own_cooldown():

@@ -52,6 +52,12 @@ func test_points_shorten_a_cast_at_half_the_rate():
 	assert_eq(content.abilities.cast_ms(13006, 5), 0, "an instant cast stays instant")
 
 
+func test_a_cast_can_grow_with_points():
+	content.abilities.ability(13007)["castMsPerPointMs"] = 200
+	assert_eq(content.abilities.cast_ms(13007, 0), 1200)
+	assert_eq(content.abilities.cast_ms(13007, 3), 1800)
+
+
 func test_the_projectile_group_is_the_first_such_effect():
 	assert_eq(content.abilities.projectile_group(13006), 12)
 	assert_eq(content.abilities.projectile_group(13007), 0)

@@ -13,8 +13,9 @@ extends RefCounted
 ## on a refusal, and without the deduction a spammed key sends a cast the
 ## server will drop for every frame the key is down.
 
-## The web client's ABILITY_COOLDOWN_MS, between any two casts.
-const GLOBAL_COOLDOWN_MS := 1000
+## The shortest gap between any two casts: just enough to swallow a doubled
+## key press, short enough to chain abilities (Lunge into Riposte).
+const GLOBAL_COOLDOWN_MS := 75
 
 var state: RealmState
 var client: GraveBoundClient

@@ -74,13 +74,18 @@ func cooldown_ms(ability_id: int, invested: int) -> int:
 	return maxi(MIN_COOLDOWN_MS, base - invested * int(definition.get("cdReductionPerPointMs", 0)))
 
 
-## Points also shorten a cast, at half the rate they shorten the cooldown.
+## Each point changes a cast by castMsPerPointMs when the ability sets it,
+## otherwise shortens it at half the rate points shorten the cooldown
+## (the server's Ability.castMs).
 func cast_ms(ability_id: int, invested: int) -> int:
 	var definition := ability(ability_id)
 	var base := int(definition.get("baseCastMs", 0))
 	if base <= 0:
 		return 0
-	return maxi(MIN_CAST_MS, base - invested * int(definition.get("cdReductionPerPointMs", 0)) / 2)
+	var per_point: int = -int(definition.get("cdReductionPerPointMs", 0)) / 2
+	if definition.get("castMsPerPointMs") != null:
+		per_point = int(definition["castMsPerPointMs"])
+	return maxi(MIN_CAST_MS, base + invested * per_point)
 
 
 ## The projectile group an ability fires, or 0 for one that fires nothing.
