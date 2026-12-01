@@ -3,14 +3,19 @@ extends RefCounted
 
 ## Which ground chunks exist, which must be drawn again, and when.
 ##
-## A chunk is made the first time it comes near the view and then kept for
-## the life of the realm -- walking back over explored ground costs nothing,
-## and one off screen costs the engine a rect test. It is drawn again only
-## when a tile in or beside it changes; the web client's rule, but never
-## freed, since here a kept chunk is one canvas item, not a thousand sprites
-## walked every frame. See `update` for when.
+## A chunk is made the first time it comes near the view and kept while the
+## view stays within KEEP chunks of it -- walking back over nearby ground costs
+## nothing, and one just off screen costs the engine a rect test. It is drawn
+## again only when a tile in or beside it changes. Past KEEP it is freed: each
+## kept chunk is a canvas item the renderer walks every frame, and keeping all of
+## a big overworld's explored ground let that walk grow until the frame rate
+## halved. Coming back, it is drawn fresh like any new ground. See `update`.
 
 const PREFETCH := 2
+## How many chunks past the view's edge drawn ground is kept before it is freed:
+## enough that turning back near the edge never repaints, a few hundred chunks
+## at most even on a big window.
+const KEEP := 3
 ## In steady state, the most in-view chunks repainted on one frame. Walking into new
 ## ground, or a streamed tile diff, can mark a whole leading-edge strip of chunks stale
 ## at once; each wall-heavy chunk costs milliseconds to paint, so painting a strip of
@@ -30,6 +35,10 @@ const REPAINT_INTERVAL_MS := 200
 
 ## REPAINT_INTERVAL_MS, as a field so a test can repaint on every change.
 var repaint_interval_ms := REPAINT_INTERVAL_MS
+## The view's chunks when ground was last freed; freeing runs again when it moves.
+var _kept_round := Rect2i()
+## Chunks freed for being far from the view, ever (diagnostics).
+var freed := 0
 var chunks := {}   # chunk -> GroundChunk
 ## chunk -> the cells changed since it was drawn (Rect2i), or true for all of them
 var dirty := {}
@@ -48,6 +57,21 @@ func drop_all() -> void:
 		chunk.queue_free()
 	chunks.clear()
 	dirty.clear()
+	_kept_round = Rect2i()
+
+
+## Frees every chunk more than KEEP chunks outside `seen` (the view's chunks).
+func _free_far(seen: Rect2i) -> void:
+	var keep := seen.grow(KEEP)
+	var far: Array = []
+	for at: Vector2i in chunks:
+		if not keep.has_point(at):
+			far.append(at)
+	for at: Vector2i in far:
+		chunks[at].queue_free()
+		chunks.erase(at)
+		dirty.erase(at)
+	freed += far.size()
 
 
 ## A cell's look reads its neighbours (seams, bands), and a chunk draws the
@@ -138,6 +162,11 @@ func update(ground: TileRenderer, view: Rect2) -> void:
 	beyond.sort_custom(nearer)
 	for chunk in beyond.slice(0, PREFETCH):
 		_draw(ground, chunk)
+	# Only when the view has crossed into another chunk: a scan of the kept set
+	# every frame would cost what it saves.
+	if seen != _kept_round:
+		_kept_round = seen
+		_free_far(seen)
 
 
 func _changes_near(chunk: Vector2i, near: Rect2) -> bool:

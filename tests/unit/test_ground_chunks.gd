@@ -2,7 +2,8 @@ extends GutTest
 
 ## The ground drawn once and kept, in chunks: nothing is drawn again while
 ## nothing changes, a changed tile redraws only the chunks it can touch,
-## explored ground stays drawn off screen, and a new map drops it all.
+## ground near the view stays drawn off screen, ground left far behind is
+## freed, and a new map drops it all.
 
 var renderer: WorldRenderer
 var state: RealmState
@@ -105,7 +106,22 @@ func test_a_change_reaches_the_chunks_that_redraw_a_tall_wall_above_them():
 	assert_true(ground.dirty.has(Vector2i(0, 1)), "an 8x24 wall's reach")
 
 
-func test_ground_walked_away_from_is_kept_not_drawn_again():
+func test_ground_just_out_of_view_is_kept_not_drawn_again():
+	_ground([WireHelper.tile(1, 0, 0, 0)])
+	await _frames()
+	var home := _chunk(Vector2i(0, 0))
+	assert_not_null(home)
+	# Half a chunk past the view's left edge: off screen, well inside KEEP.
+	var step := ViewRect.of(renderer).size.x * 0.5 + GroundChunk.SIZE * GameConstants.TILE_SIZE * 1.5
+	camera.position = Vector2(step, 0.0)
+	await _frames(4)
+	camera.position = Vector2.ZERO
+	await _frames(4)
+	assert_eq(_chunk(Vector2i(0, 0)), home, "the same chunk, kept")
+	assert_eq(home.draws, 1, "and never drawn again")
+
+
+func test_ground_left_far_behind_is_freed_and_drawn_fresh_on_return():
 	_ground([WireHelper.tile(1, 0, 0, 0), WireHelper.tile(1, 0, 200, 200)])
 	await _frames()
 	var home := _chunk(Vector2i(0, 0))
@@ -113,10 +129,17 @@ func test_ground_walked_away_from_is_kept_not_drawn_again():
 	camera.position = Vector2(200, 200) * GameConstants.TILE_SIZE
 	await _frames(4)
 	assert_not_null(_chunk(GroundChunk.of(Vector2i(200, 200))), "the far ground is drawn on arrival")
+	assert_null(_chunk(Vector2i(0, 0)), "the ground left behind is freed")
+	assert_false(is_instance_valid(home) and not home.is_queued_for_deletion(), "and its node goes")
+	var far := ViewRect.of(renderer).grow(GroundChunks.KEEP * GroundChunk.SIZE * GameConstants.TILE_SIZE)
+	var span := GroundChunk.SIZE * GameConstants.TILE_SIZE
+	for at: Vector2i in renderer.tiles.chunks.chunks:
+		assert_true(far.grow(span).has_point(Vector2(at) * span), "only ground near the view is kept: %s" % at)
 	camera.position = Vector2.ZERO
 	await _frames(4)
-	assert_eq(_chunk(Vector2i(0, 0)), home, "the same chunk, kept")
-	assert_eq(home.draws, 1, "and never drawn again")
+	var back := _chunk(Vector2i(0, 0))
+	assert_not_null(back, "drawn again on return")
+	assert_eq(back.draws, 1)
 
 
 func test_a_new_map_drops_every_chunk():
