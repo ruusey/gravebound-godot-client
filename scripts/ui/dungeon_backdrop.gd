@@ -120,6 +120,8 @@ func _ready() -> void:
 		build()
 	else:
 		set_process(false)
+		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_viewport.process_mode = Node.PROCESS_MODE_DISABLED
 
 
 func _fit() -> void:
@@ -137,6 +139,9 @@ func _notification(what: int) -> void:
 	var shown := is_visible_in_tree()
 	set_process(shown)
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if shown else SubViewport.UPDATE_DISABLED
+	# The world and lighting under the viewport have their own _process and _draw:
+	# stopping only this node left them redrawing the hidden dungeon every frame.
+	_viewport.process_mode = Node.PROCESS_MODE_INHERIT if shown else Node.PROCESS_MODE_DISABLED
 	if shown:
 		build()
 	else:
