@@ -116,6 +116,8 @@ func _queue_players(queue: Array, state: RealmState, content: GameData,
 			"local": is_local,
 			"pos": position,
 			"size": render_size,
+			# The hit body, which the 2.5D view centres the art on.
+			"body": body_size,
 			"draw": frame_size(texture, content.classes_art.cell_size(class_id),
 				render_size),
 			"texture": texture,

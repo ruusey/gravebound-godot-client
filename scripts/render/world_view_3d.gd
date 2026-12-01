@@ -39,10 +39,6 @@ const BULLET_LIGHT_HEIGHT := 12.0
 ## A cast bar's gap over the head, as the flat view's is over the sprite's top.
 const CAST_BAR_GAP := 5.0
 const SHADOW_SIZE := 32
-## A character's billboard stands this fraction of its render size south of its
-## body centre: standing up from the centre, the drawn body rose north of the
-## hitbox, so shots visibly landed below it.
-const CHARACTER_SOUTH_SHIFT := 0.5
 ## A ground shadow is offset this fraction of the sprite's height along the sun's
 ## ground direction, so it reads as a cast shadow (and shows when the camera is
 ## behind the sprite) instead of a disc hidden under the body.
@@ -819,25 +815,28 @@ func _place_entities(centre: Vector2) -> int:
 		var draw: Vector2 = item["draw"]
 		var ground := Vector2(pos.x + size * 0.5, pos.y + size * 0.5)
 		var pad := 0
-		if item["kind"] == "players":
-			ground.y += size * CHARACTER_SOUTH_SHIFT
-			if SpriteOutline.enabled:
-				texture = _outlines.of(texture, OutlinedTextures.scale_for(draw.y / float(texture.get_height())))
-				pad = OutlinedTextures.PAD
+		# A body with a hit circle is drawn centred on it, as the flat view draws it.
+		var on_hitbox: bool = item["kind"] == "players" or item["kind"] == "enemies"
+		if on_hitbox:
+			var body := float(item.get("body", size))
+			ground = Vector2(pos.x + body * 0.5, pos.y + body * 0.5)
+		if item["kind"] == "players" and SpriteOutline.enabled:
+			texture = _outlines.of(texture, OutlinedTextures.scale_for(draw.y / float(texture.get_height())))
+			pad = OutlinedTextures.PAD
 		used = _place(used, texture, ground,
 			draw.y, draw.x, size, bool(item["flip"]), item.get("modulate", Color.WHITE),
-			item.get("rotation", NAN), pad)
+			item.get("rotation", NAN), pad, on_hitbox)
 		_set_glow(_entities[used - 1], item.get("glow", LootArt.NO_GLOW), size)
 	return used
 
 
 func _place(index: int, texture: Texture2D, xz: Vector2, height: float, width: float,
-		cell: float, flip: bool, modulate: Color, heading: float, pad := 0) -> int:
+		cell: float, flip: bool, modulate: Color, heading: float, pad := 0, on_hitbox := false) -> int:
 	while _entities.size() <= index:
 		var made := _new_billboard()
 		_sprite_root.add_child(made)
 		_entities.append(made)
-	_configure(_entities[index], texture, xz, height, width, cell, flip, modulate, heading, pad)
+	_configure(_entities[index], texture, xz, height, width, cell, flip, modulate, heading, pad, on_hitbox)
 	return index + 1
 
 
@@ -879,12 +878,17 @@ func _new_billboard() -> Sprite3D:
 ## its travel (data.rotateToMotion -- chain bosses, wyrms).
 ## `pad` is the clear border an outlined copy adds round the art (OutlinedTextures):
 ## the art inside it is what is sized and stood on the ground.
+## `on_hitbox` draws the art centred on `xz` on screen instead (see _hitbox_stand).
 func _configure(sprite: Sprite3D, texture: Texture2D, xz: Vector2, height: float,
-		width: float, cell: float, flip: bool, modulate: Color, heading := NAN, pad := 0) -> void:
+		width: float, cell: float, flip: bool, modulate: Color, heading := NAN, pad := 0,
+		on_hitbox := false) -> void:
 	var tex_h := float(texture.get_height() - pad * 2)
 	var tex_w := float(texture.get_width() - pad * 2)
+	var ground := Vector3(xz.x, 0.0, xz.y)
+	var centre := _hitbox_stand(ground, height) if on_hitbox else ground
+	var depth_scale := _stand_scale(centre, ground)
 	sprite.texture = texture
-	sprite.pixel_size = height / tex_h if tex_h > 0.0 else 1.0
+	sprite.pixel_size = height * depth_scale / tex_h if tex_h > 0.0 else 1.0
 	sprite.flip_h = flip
 	sprite.modulate = modulate
 	sprite.visible = true
@@ -894,17 +898,23 @@ func _configure(sprite: Sprite3D, texture: Texture2D, xz: Vector2, height: float
 	# Cast along the sun's ground direction, so the shadow falls to the lit-away side
 	# and shows even from behind the sprite.
 	var cast := _shadow_ground_dir * height * SHADOW_CAST_FACTOR
-	var flat_shadow := Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(cast.x, 0.15, cast.y))
+	# Under the art's bottom edge, where it meets the floor, relative to the node.
+	var feet := Vector3.ZERO
+	if on_hitbox:
+		var bottom := centre - _camera.global_transform.basis.y * height * depth_scale * 0.5
+		feet = Vector3(bottom.x - centre.x, -centre.y, bottom.z - centre.z)
+	var flat_shadow := Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), feet + Vector3(cast.x, 0.15, cast.y))
 	if is_nan(heading):
 		if sprite.billboard != BaseMaterial3D.BILLBOARD_ENABLED:
 			sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		sprite.transform = Transform3D(Basis(), Vector3(xz.x, 0.0, xz.y))
+		sprite.transform = Transform3D(Basis(), centre)
 		# Body pixels within the frame; the overhang is the rest, on the facing side.
 		var body_px := tex_w * cell / width if width > 0.0 else tex_w
 		var side := (tex_w - body_px) * 0.5
-		# The quad is centred on the art (the border is even), so this puts the art's
-		# bottom row, not the border under it, on the ground.
-		sprite.offset = Vector2(-side if flip else side, tex_h * 0.5)
+		# The quad is centred on the art (the border is even), so a lift of half its
+		# height puts the art's bottom row, not the border under it, on the ground;
+		# a hitbox body's node is already where its centre belongs.
+		sprite.offset = Vector2(-side if flip else side, 0.0 if on_hitbox else tex_h * 0.5)
 		# Billboarding is render-only, so the node's local axes are world axes.
 		shadow.transform = flat_shadow
 		return
@@ -916,10 +926,46 @@ func _configure(sprite: Sprite3D, texture: Texture2D, xz: Vector2, height: float
 	var along := view.transposed() * Vector3(cos(heading), 0.0, sin(heading))
 	var basis := view * Basis(Vector3.BACK, -atan2(-along.y, along.x))
 	sprite.offset = Vector2.ZERO
-	sprite.transform = Transform3D(basis, Vector3(xz.x, height * 0.5, xz.y))
+	var lift := Vector3.ZERO if on_hitbox else Vector3(0.0, height * 0.5, 0.0)
+	sprite.transform = Transform3D(basis, centre + lift)
 	# The node turns now, so the shadow undoes that to lie flat where it would.
-	flat_shadow.origin.y -= height * 0.5
+	flat_shadow.origin -= lift
 	shadow.transform = Transform3D(basis.inverse(), Vector3.ZERO) * flat_shadow
+
+
+## Where a camera-facing body `height` tall goes to be seen centred on its hit
+## point `ground`, at any orbit, pitch or descent: on the camera's ray through that
+## point, so both land on the same screen pixel, and just far enough along it that
+## the body's bottom edge meets the floor instead of sinking through it.
+func _hitbox_stand(ground: Vector3, height: float) -> Vector3:
+	var view := _camera.global_transform
+	var back := view.basis.z
+	var toward := back
+	# How much nearer the camera each unit along the ray makes the body look, which
+	# shrinks its world height to keep its screen height (perspective only).
+	var nearing := 0.0
+	if _camera.projection == Camera3D.PROJECTION_PERSPECTIVE:
+		toward = (view.origin - ground).normalized()
+		var depth := (view.origin - ground).dot(back)
+		if depth > 0.0:
+			nearing = toward.dot(back) / depth
+	var half_rise := view.basis.y.y * height * 0.5
+	var climb := toward.y + half_rise * nearing
+	if climb <= 0.0:
+		return ground
+	return ground + toward * (half_rise / climb)
+
+
+## The scale that keeps a body moved from `ground` to `stand` the size on screen it
+## would be at `ground`: 1 in the orthographic view.
+func _stand_scale(stand: Vector3, ground: Vector3) -> float:
+	if stand == ground or _camera.projection != Camera3D.PROJECTION_PERSPECTIVE:
+		return 1.0
+	var view := _camera.global_transform
+	var depth := (view.origin - ground).dot(view.basis.z)
+	if depth <= 0.0:
+		return 1.0
+	return (view.origin - stand).dot(view.basis.z) / depth
 
 
 # ── Projectiles: the flat view's shots, laid on the floor ─────────────────────
@@ -1090,6 +1136,7 @@ func _projectile_origin(xz: Vector2, shape: Transform2D, lift: float) -> Vector3
 func _place_cast_bars() -> void:
 	var abilities := state.abilities
 	var used := 0
+	var up := _camera.global_transform.basis.y
 	for id in abilities.casts:
 		var player: Dictionary = state.entities.players.get(id, {})
 		if player.is_empty():
@@ -1097,13 +1144,14 @@ func _place_cast_bars() -> void:
 		var size := float(player.get("size", 0))
 		var at := state.entities.render_position(player) + Vector2(size, size) * 0.5
 		var render := float(GameConstants.PLAYER_RENDER_SIZE) * size / float(GameConstants.PLAYER_SIZE)
-		# Over the head of the body, which stands south of the centre (see _place_entities).
-		at.y += render * CHARACTER_SOUTH_SHIFT
-		var height := render + CAST_BAR_GAP + EffectRenderer.CAST_BAR.y * 0.5
+		# Over the head of the body, which is drawn centred on its hitbox (_hitbox_stand).
+		var ground := Vector3(at.x, 0.0, at.y)
+		var body := _hitbox_stand(ground, render)
+		var rise := render * _stand_scale(body, ground) * 0.5 + CAST_BAR_GAP + EffectRenderer.CAST_BAR.y * 0.5
 		while _cast_bars.size() < used + 2:
 			_cast_bars.append(_new_cast_bar(_cast_bars.size() % 2 == 1))
 		var back := _cast_bars[used]
-		back.position = Vector3(at.x, height, at.y)
+		back.position = body + up * rise
 		back.visible = true
 		var fill := _cast_bars[used + 1]
 		var width := EffectRenderer.CAST_BAR.x * clampf(abilities.cast_progress(id), 0.0, 1.0)

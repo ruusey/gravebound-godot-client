@@ -51,9 +51,10 @@ var world_aim: Callable = func() -> Variant: return null
 ## How high over its hit a number shows when placed exactly: about a body's middle.
 const NUMBER_LIFT := 24.0
 
-## The 3D view drives these: with project_3d on, the overlay places its tags
-## through world_projector (an affine world->screen fit to the 3D camera at the
-## player) and culls to world_view, instead of the 2D camera's own transform.
+## The 3D view drives these: with project_3d on, the overlay places names and bars
+## through world_point (see _box), the rest through world_projector (an affine
+## world->screen fit to the 3D camera at the player), and culls to world_view,
+## instead of the 2D camera's own transform.
 ## So names, bars, damage numbers, bubbles and loot pin to the 3D bodies without
 ## any of it being re-drawn for 3D.
 var project_3d := false
@@ -131,22 +132,6 @@ static func screen(to_screen: Transform2D, world: Vector2, snap := true) -> Vect
 	return at.round() if snap else at
 
 
-## The top-left screen point to hand a size×size tag so it centres on the entity.
-## In 2D the world top-left projects straight through (the transform is axis
-## aligned). In 3D the projector rotates, so a top-left anchor swings the tag
-## around the body as the view orbits -- instead project the entity's world CENTRE
-## (where the billboard sits) and back off half the tag's screen size.
-## `snap` off (remote players) keeps the tag on the body's sub-pixel position so the
-## two glide together instead of the tag stair-stepping over a smoothly-moving body.
-func _anchor(to_screen: Transform2D, world_topleft: Vector2, world_size: float,
-		screen_size: float, snap := true) -> Vector2:
-	if not project_3d:
-		return screen(to_screen, world_topleft, snap)
-	var centre := world_topleft + Vector2(world_size, world_size) * 0.5
-	var anchored := screen(to_screen, centre, snap) - Vector2(screen_size, screen_size) * 0.5
-	return anchored.round() if snap else anchored
-
-
 func _place_number(world: Vector2) -> Variant:
 	return world_point.call(world, NUMBER_LIFT)
 
@@ -157,16 +142,20 @@ func _place_ground(world: Vector2) -> Variant:
 
 ## The square on screen a body of world_size at world_topleft takes, which its tag
 ## is laid around; null when an exact placement finds it behind the camera.
-func _box(to_screen: Transform2D, world_topleft: Vector2, world_size: float, snap := true) -> Variant:
-	if not exact:
-		var size := world_size * to_screen.get_scale().x
-		return Rect2(_anchor(to_screen, world_topleft, world_size, size, snap), Vector2(size, size))
-	# The 3D body stands up from its feet, so its middle is half its height up.
-	var centre := world_topleft + Vector2(world_size, world_size) * 0.5
-	var on_screen: Variant = world_point.call(centre, world_size * 0.5)
+## In 3D the body is drawn centred on its hit point (`hit_size` square from
+## world_topleft), at its full camera-facing size, so the square is too.
+## `snap` off (remote players) keeps the tag on the body's sub-pixel position so the
+## two glide together instead of the tag stair-stepping over a smoothly-moving body.
+func _box(to_screen: Transform2D, world_topleft: Vector2, world_size: float, snap := true,
+		hit_size := world_size) -> Variant:
+	if not project_3d:
+		var flat := world_size * to_screen.get_scale().x
+		return Rect2(screen(to_screen, world_topleft, snap), Vector2(flat, flat))
+	var centre := world_topleft + Vector2(hit_size, hit_size) * 0.5
+	var on_screen: Variant = world_point.call(centre, 0.0)
 	if not on_screen is Vector2:
 		return null
-	var size: float = world_size * world_scale.call(centre, world_size * 0.5)
+	var size: float = world_size * world_scale.call(centre, 0.0)
 	var at: Vector2 = on_screen - Vector2(size, size) * 0.5
 	return Rect2(at.round() if snap else at, Vector2(size, size))
 
@@ -206,7 +195,7 @@ func _show_players(to_screen: Transform2D, view: Rect2) -> void:
 		var render_world := float(GameConstants.PLAYER_RENDER_SIZE) * (body_size / float(GameConstants.PLAYER_SIZE))
 		# Local player's tag stays snapped (crisp, camera-aligned); a remote player's
 		# glides sub-pixel with its body so the two don't drift apart at low speed.
-		var box: Variant = _box(to_screen, position, render_world, is_local)
+		var box: Variant = _box(to_screen, position, render_world, is_local, body_size)
 		if box == null:
 			continue
 		var size: float = box.size.x

@@ -250,27 +250,71 @@ func test_touching_walls_in_two_chunks_still_hide_the_face_between_them():
 	assert_eq(_wall_vertices(), 8 * 6)
 
 
-func test_a_character_stands_half_its_render_size_south_of_its_body_centre():
+## Orbit, tilt and lower the camera over `at` as the player's own wheel and keys do.
+func _aim_camera(at: Vector2, yaw: float, pitch: float, descent: float) -> void:
+	view._yaw = yaw
+	view._pitch = pitch
+	view._descent = descent
+	view._descent_goal = descent
+	view._cam_follow = at
+	view._follow_camera(at, 0.0)
+
+
+const CAMERAS := [[0.0, 55.0, 0.0], [0.9, 55.0, 0.0], [2.4, 25.0, 0.0], [-1.7, 80.0, 0.0],
+	[0.6, 55.0, 0.3], [3.0, 40.0, 0.7]]
+
+
+func test_a_character_is_drawn_centred_on_its_hitbox_from_every_camera():
 	state.apply_packet("LoadPacket", {"players": [WireHelper.player(2, "them", Vector2(100, 100))]})
-	var used := view._place_entities(Vector2(100, 100))
-	assert_eq(used, 1, "the other player is placed")
-	var render := float(GameConstants.PLAYER_RENDER_SIZE)
-	var at: Vector3 = view._entities[0].position
-	var body := state.entities.render_position(state.entities.players[2])
-	assert_almost_eq(at.x, body.x + render * 0.5, 0.001)
-	assert_almost_eq(at.z, body.y + render, 0.001, "feet at the body's south edge, not its centre")
+	var player: Dictionary = state.entities.players[2]
+	var body := float(player.get("size", GameConstants.PLAYER_SIZE))
+	var hit := state.entities.render_position(player) + Vector2(body, body) * 0.5
+	var ground := Vector3(hit.x, 0.0, hit.y)
+	for camera in CAMERAS:
+		_aim_camera(hit, camera[0], camera[1], camera[2])
+		assert_eq(view._place_entities(hit), 1, "the other player is placed")
+		var sprite: Sprite3D = view._entities[0]
+		assert_eq(sprite.offset.y, 0.0, "the art is centred on the node")
+		var seen := view._camera.unproject_position(sprite.position)
+		assert_almost_eq(seen, view._camera.unproject_position(ground), Vector2.ONE * 0.01,
+			"art centre on the hit centre at %s" % [camera])
+		var pad := OutlinedTextures.PAD if SpriteOutline.enabled else 0
+		var art := sprite.pixel_size * float(sprite.texture.get_height() - pad * 2)
+		var bottom := sprite.position.y - view._camera.global_transform.basis.y.y * art * 0.5
+		assert_almost_eq(bottom, 0.0, 0.01, "the art's bottom row meets the floor at %s" % [camera])
 
 
-func test_a_cast_bar_moves_south_with_the_casters_body():
+func test_a_character_keeps_its_screen_size_when_drawn_nearer_a_low_camera():
+	var hit := Vector2(200, 200)
+	var ground := Vector3(hit.x, 0.0, hit.y)
+	_aim_camera(hit, 1.2, 55.0, 0.6)
+	var height := float(GameConstants.PLAYER_RENDER_SIZE)
+	var stand := view._hitbox_stand(ground, height)
+	var up := view._camera.global_transform.basis.y
+	var at_ground := view._camera.unproject_position(ground).distance_to(view._camera.unproject_position(ground + up * height))
+	var drawn := height * view._stand_scale(stand, ground)
+	var at_stand := view._camera.unproject_position(stand).distance_to(view._camera.unproject_position(stand + up * drawn))
+	assert_almost_eq(at_stand, at_ground, 0.05)
+
+
+func test_a_cast_bar_sits_over_the_head_of_the_body_centred_on_its_hitbox():
 	state.apply_packet("LoadPacket", {"players": [WireHelper.player(2, "them", Vector2(30, 30))]})
 	state.apply_packet("AbilityCastStartPacket", {"playerId": 2, "abilityId": 13006, "slot": 0,
 		"durationMs": 1000, "worldTargetX": 80.0, "worldTargetY": 30.0})
-	view._place_cast_bars()
 	var player: Dictionary = state.entities.players[2]
 	var size := float(player.get("size", 0))
 	var render := float(GameConstants.PLAYER_RENDER_SIZE) * size / float(GameConstants.PLAYER_SIZE)
-	var centre := state.entities.render_position(player).y + size * 0.5
-	assert_almost_eq(view._cast_bars[0].position.z, centre + render * WorldView3D.CHARACTER_SOUTH_SHIFT, 0.001)
+	var hit := state.entities.render_position(player) + Vector2(size, size) * 0.5
+	for camera in CAMERAS:
+		_aim_camera(hit, camera[0], camera[1], camera[2])
+		view._place_cast_bars()
+		var body := view._hitbox_stand(Vector3(hit.x, 0.0, hit.y), render)
+		var rise: Vector3 = view._cast_bars[0].position - body
+		var up := view._camera.global_transform.basis.y
+		assert_almost_eq(rise.normalized(), up, Vector3.ONE * 0.001, "straight up the screen at %s" % [camera])
+		assert_gt(rise.length(), render * view._stand_scale(body, Vector3(hit.x, 0.0, hit.y)) * 0.5,
+			"clear of the head at %s" % [camera])
+
 
 
 static func _foot_only(mesh: ArrayMesh, bottom: float) -> int:

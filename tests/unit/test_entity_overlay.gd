@@ -245,3 +245,17 @@ func test_without_a_state_there_is_nothing():
 	bare.refresh()
 	assert_eq(bare.tag_count(), 0)
 	assert_eq(bare.chips + bare.bubbles + bare.captions + bare.texts, 0)
+
+
+func test_in_2_5d_a_players_tag_is_centred_on_its_hit_point_at_its_full_size():
+	overlay.project_3d = true
+	# A stand-in camera: double scale, shifted, as a turned 3D camera might map it.
+	overlay.world_point = func(world: Vector2, height: float) -> Variant:
+		return world * 2.0 + Vector2(7.0, -3.0) if height == 0.0 else null
+	overlay.world_scale = func(_world: Vector2, _height: float) -> float: return 2.0
+	var render := float(GameConstants.PLAYER_RENDER_SIZE)
+	var body := float(GameConstants.PLAYER_SIZE)
+	var box: Rect2 = overlay._box(Transform2D(), Vector2(40, 60), render, false, body)
+	var hit := Vector2(40, 60) + Vector2(body, body) * 0.5
+	assert_almost_eq(box.get_center(), hit * 2.0 + Vector2(7.0, -3.0), Vector2.ONE * 0.001)
+	assert_almost_eq(box.size, Vector2(render, render) * 2.0, Vector2.ONE * 0.001)
