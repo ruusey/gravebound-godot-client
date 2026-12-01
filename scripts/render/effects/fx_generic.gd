@@ -16,10 +16,11 @@ extends RefCounted
 ## the native's much louder ring: red at 10, green at 11, blue at 12.
 
 const BOSS_TIER := 10
-## Boss sentinel tiers: [fill, edge, second edge] for 10 red, 11 green, 12 blue.
+## Boss sentinel tiers: [fill, edge, second edge] for 10 red, 11 green, 12 blue, 13 gold.
 const BOSS := {
 	11: [Color(0.078, 0.722, 0.235), Color(0.200, 0.878, 0.333), Color(0.451, 1.000, 0.584)],
 	12: [Color(0.078, 0.471, 1.000), Color(0.200, 0.600, 1.000), Color(0.451, 0.753, 1.000)],
+	13: [Color(1.000, 0.741, 0.090), Color(1.000, 0.831, 0.298), Color(1.000, 0.957, 0.761)],
 }
 const BOSS_RED := [Color(1.000, 0.051, 0.051), Color(1.000, 0.200, 0.200), Color(1.000, 0.451, 0.333)]
 

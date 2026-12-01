@@ -12,18 +12,20 @@ extends RefCounted
 const GREEN := 0
 const RED := 1
 const BLUE := 2
+const GOLD := 3
 ## [trail, drip, glow, body, core] per palette, from the web's throw.
 const THROW_COLOURS := [
 	[Color("339920"), Color("2a8818"), Color("30771a"), Color("40cc30"), Color("90ff70")],
 	[Color("e6280f"), Color("c01505"), Color("ff3315"), Color("ff4d0d"), Color("ffd955")],
 	[Color("1e6fe6"), Color("1550c0"), Color("33a0ff"), Color("2d7dff"), Color("90d0ff")],
+	[Color("e6a80f"), Color("c08505"), Color("ffcc33"), Color("ffd44c"), Color("fff4c2")],
 ]
 const BUBBLES := 14
 
 
-## Which throw palette a tier gets: only the 10 and 12 sentinels differ.
+## Which throw palette a tier gets: the 10, 12 and 13 sentinels differ.
 static func palette(tier: int) -> int:
-	return RED if tier == 10 else BLUE if tier == 12 else GREEN
+	return RED if tier == 10 else BLUE if tier == 12 else GOLD if tier == 13 else GREEN
 
 
 static func cloud_radius(radius: float, progress: float) -> float:

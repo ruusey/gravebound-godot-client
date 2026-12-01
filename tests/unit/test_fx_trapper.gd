@@ -95,7 +95,8 @@ func test_the_boss_grenade_takes_the_web_clients_danger_colours():
 	_near(FxCurseRadius.boss_colours(11)[1], Color("33e055"), "green edge")
 	_near(FxCurseRadius.boss_colours(12)[1], Color("3399ff"), "blue edge")
 	_near(FxCurseRadius.boss_colours(12)[2], Color("73c0ff"), "blue second edge")
-	_near(FxCurseRadius.boss_colours(13)[0], Color("ff0d0d"), "any other sentinel is red")
+	_near(FxCurseRadius.boss_colours(13)[1], Color("ffd44c"), "gold edge")
+	_near(FxCurseRadius.boss_colours(14)[0], Color("ff0d0d"), "any other sentinel is red")
 
 
 func test_the_poison_vial_and_its_cloud():

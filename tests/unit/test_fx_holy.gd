@@ -109,3 +109,22 @@ func test_the_aura_shades_green_to_blue():
 	assert_eq(FxFortifyAura.ring_colour(0.0), Color8(0x38, 0xff, 0x66))
 	assert_almost_eq(FxFortifyAura.ring_phase(1, 0), 0.3333, 0.001, "the rings a third apart")
 	assert_almost_eq(FxFortifyAura.ring_phase(0, 1000), 0.9, 0.001)
+
+
+func test_holy_beam_focuses_blasts_holds_and_fades():
+	assert_almost_eq(FxHolyBeam.width_scale(0.05, 0), 0.18, 0.001, "a thin focused beam first")
+	assert_almost_eq(FxHolyBeam.width_scale(FxHolyBeam.BLAST, 0), 1.0, 0.001, "full width once it has blasted out")
+	var widths := []
+	for frame in FxHolyBeam.FLICKER.size():
+		widths.append(FxHolyBeam.width_scale(0.4, frame * FxHolyBeam.FRAME_MS))
+	assert_eq(widths, FxHolyBeam.FLICKER, "it flickers frame by frame while it holds")
+	assert_eq(FxHolyBeam.width_scale(FxHolyBeam.GONE, 0), 0.0, "gone before the effect ends, leaving the aftermath")
+	assert_eq(FxHolyBeam.reach(0.0), 0.0, "it starts in the sky")
+	assert_eq(FxHolyBeam.reach(FxHolyBeam.FOCUS), 1.0, "and reaches the ground while still focused")
+
+
+func test_holy_beam_palette_follows_the_tint_and_falls_back_to_holy():
+	assert_eq(FxHolyBeam.palette(12)[1], Color("4ab8ff"), "azure edge for Tint.BLUE")
+	assert_eq(FxHolyBeam.palette(10)[1], Color("ff4a2a"), "crimson edge for Tint.RED")
+	assert_eq(FxHolyBeam.palette(0), FxHolyBeam.palette(99), "anything else is the holy white and gold")
+	assert_eq(FxHolyBeam.palette(0).size(), 5, "core, edge, glow, spark, accent")
