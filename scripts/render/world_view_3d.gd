@@ -26,6 +26,8 @@ const TILE := GameConstants.TILE_SIZE
 const COLLISION_LAYER := GameConstants.COLLISION_LAYER
 # Walls are perfect cubes, one tile on every edge.
 const WALL_HEIGHT := float(TILE)
+## How far a wall's outline strip floats off the face it lies on.
+const WALL_OUTLINE_LIFT := 0.05
 const ENTITY_RANGE := 900.0
 ## Shots lie just over the effect plane (1.5), so they draw over the effects as the
 ## flat view's bullet layer does, and sit right over their F2 hitboxes.
@@ -209,7 +211,11 @@ var _trails: Array[Sprite3D] = []
 var _cast_bars: Array[Sprite3D] = []
 var _bar_texture: ImageTexture
 var _entity_queue := EntityQueue.new()
+## Outlined copies of character, shot and prop art (the flat view's SpriteOutline).
+var _outlines := OutlinedTextures.new()
 var _grey_wall := StandardMaterial3D.new()
+## The dark edge strips along wall tops and corners (_build_wall_outline).
+var _wall_outline := StandardMaterial3D.new()
 var _wall_materials := {}
 var _shadow: ImageTexture
 var _map_built := false
@@ -352,6 +358,9 @@ func _ready() -> void:
 	_backdrop.mesh = plane
 	add_child(_backdrop)
 
+	_wall_outline.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_wall_outline.albedo_color = Color(0.0, 0.0, 0.0)
+	_wall_outline.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_grey_wall.albedo_color = Color(0.5, 0.48, 0.54)
 	_grey_wall.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 	_grey_wall.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -600,11 +609,19 @@ func _build_chunk(chunk: Vector2i) -> Node3D:
 	# Each texture's walls become one face-culled mesh: a run of touching walls is a
 	# single hollow shell, not a stack of overlapping cubes, so the buried faces
 	# (and their overdraw + z-fighting seams) are gone.
+	var all_walls: Array = []
 	for texture in wall_cells:
 		var instance := MeshInstance3D.new()
 		instance.mesh = _build_wall_chunk(wall_cells[texture], _is_wall_at)
 		instance.material_override = _wall_material_for(texture)
 		root.add_child(instance)
+		all_walls.append_array(wall_cells[texture])
+	if not all_walls.is_empty():
+		var edges := MeshInstance3D.new()
+		edges.mesh = _build_wall_outline(all_walls, _is_wall_at)
+		edges.material_override = _wall_outline
+		edges.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(edges)
 	return root
 
 
@@ -655,8 +672,11 @@ func _add_prop(parent: Node3D, cell: Vector2i, tile_id: int, texture: Texture2D)
 	var height := render * float(texture.get_height()) / float(texture.get_width())
 	var sprite := _new_billboard()
 	parent.add_child(sprite)
-	_configure(sprite, texture, Vector2(cell.x * TILE + TILE * 0.5, cell.y * TILE + TILE * 0.5),
-		height, render, render, false, Color.WHITE)
+	# Ringed like the flat view's BillboardOutlines (not behind the "Sprite outlines"
+	# option, which is about entities and shots), but not where it meets the ground.
+	var outlined := _outlines.of(texture, OutlinedTextures.scale_for(height / float(texture.get_height())), true)
+	_configure(sprite, outlined, Vector2(cell.x * TILE + TILE * 0.5, cell.y * TILE + TILE * 0.5),
+		height, render, render, false, Color.WHITE, NAN, OutlinedTextures.PAD)
 
 
 func _wall_material_for(texture: Texture2D) -> StandardMaterial3D:
@@ -701,6 +721,52 @@ func _build_wall_chunk(cells: Array, is_wall: Callable) -> ArrayMesh:
 			_wall_quad(builder, c + Vector3(-h, h, -h), c + Vector3(-h, h, h), c + Vector3(-h, -h, h), c + Vector3(-h, -h, -h), 0.5, 1.0)
 	builder.generate_normals()
 	return builder.commit()
+
+
+## The flat view's dark stroke round a wall, as strips one SpriteOutline.OFFSET wide
+## laid on the faces of _build_wall_chunk's shell: round the top of every face
+## exposed to open ground, and down every vertical corner of a run -- outer (the
+## run ends) and inner (another wall juts out in front). Never along the foot, where
+## the wall meets the ground. Each strip floats WALL_OUTLINE_LIFT off its face so it
+## never z-fights it.
+func _build_wall_outline(cells: Array, is_wall: Callable) -> ArrayMesh:
+	var builder := SurfaceTool.new()
+	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var width := SpriteOutline.OFFSET
+	var h := TILE * 0.5
+	var lift := WALL_OUTLINE_LIFT
+	var sides := [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]
+	for cell: Vector2i in cells:
+		var c := Vector3(cell.x * TILE + TILE * 0.5, WALL_HEIGHT * 0.5, cell.y * TILE + TILE * 0.5)
+		var top := c.y + h
+		var bottom := c.y - h
+		for side: Vector2i in sides:
+			if is_wall.call(cell + side):
+				continue
+			var out := Vector3(side.x, 0.0, side.y)
+			var along := Vector3(-side.y, 0.0, side.x)
+			var edge := c + out * h
+			# Round the top: on the roof along this edge, and down the face from it.
+			var roof := Vector3(edge.x, top + lift, edge.z)
+			_strip(builder, roof - along * h, roof + along * h, -out * width)
+			var face := Vector3(edge.x, top, edge.z) + out * lift
+			_strip(builder, face - along * h, face + along * h, Vector3.DOWN * width)
+			# Down each end of this face where the run turns.
+			for end: int in [-1, 1]:
+				var next := cell + Vector2i(roundi(along.x) * end, roundi(along.z) * end)
+				if is_wall.call(next) and not is_wall.call(next + side):
+					continue
+				var corner := c + out * (h + lift) + along * (h * end)
+				var foot := Vector3(corner.x, bottom, corner.z)
+				var crown := Vector3(corner.x, top, corner.z)
+				_strip(builder, foot, crown, -along * end * width)
+	return builder.commit()
+
+
+## A strip from `a` to `b`, `across` wide (two triangles).
+static func _strip(builder: SurfaceTool, a: Vector3, b: Vector3, across: Vector3) -> void:
+	builder.add_vertex(a); builder.add_vertex(b); builder.add_vertex(b + across)
+	builder.add_vertex(a); builder.add_vertex(b + across); builder.add_vertex(a + across)
 
 
 ## A quad (top-left, top-right, bottom-right, bottom-left) with u across 0..1 and
@@ -750,21 +816,25 @@ func _place_entities(centre: Vector2) -> int:
 		var size := float(item["size"])
 		var draw: Vector2 = item["draw"]
 		var ground := Vector2(pos.x + size * 0.5, pos.y + size * 0.5)
+		var pad := 0
 		if item["kind"] == "players":
 			ground.y += size * CHARACTER_SOUTH_SHIFT
+			if SpriteOutline.enabled:
+				texture = _outlines.of(texture, OutlinedTextures.scale_for(draw.y / float(texture.get_height())))
+				pad = OutlinedTextures.PAD
 		used = _place(used, texture, ground,
 			draw.y, draw.x, size, bool(item["flip"]), item.get("modulate", Color.WHITE),
-			item.get("rotation", NAN))
+			item.get("rotation", NAN), pad)
 	return used
 
 
 func _place(index: int, texture: Texture2D, xz: Vector2, height: float, width: float,
-		cell: float, flip: bool, modulate: Color, heading: float) -> int:
+		cell: float, flip: bool, modulate: Color, heading: float, pad := 0) -> int:
 	while _entities.size() <= index:
 		var made := _new_billboard()
 		_sprite_root.add_child(made)
 		_entities.append(made)
-	_configure(_entities[index], texture, xz, height, width, cell, flip, modulate, heading)
+	_configure(_entities[index], texture, xz, height, width, cell, flip, modulate, heading, pad)
 	return index + 1
 
 
@@ -783,10 +853,12 @@ func _new_billboard() -> Sprite3D:
 ## wide attack frame's overhang falls on the facing side.
 ## A `heading` (the flat view's rotation; NAN for none) instead turns a body to face
 ## its travel (data.rotateToMotion -- chain bosses, wyrms).
+## `pad` is the clear border an outlined copy adds round the art (OutlinedTextures):
+## the art inside it is what is sized and stood on the ground.
 func _configure(sprite: Sprite3D, texture: Texture2D, xz: Vector2, height: float,
-		width: float, cell: float, flip: bool, modulate: Color, heading := NAN) -> void:
-	var tex_h := float(texture.get_height())
-	var tex_w := float(texture.get_width())
+		width: float, cell: float, flip: bool, modulate: Color, heading := NAN, pad := 0) -> void:
+	var tex_h := float(texture.get_height() - pad * 2)
+	var tex_w := float(texture.get_width() - pad * 2)
 	sprite.texture = texture
 	sprite.pixel_size = height / tex_h if tex_h > 0.0 else 1.0
 	sprite.flip_h = flip
@@ -806,6 +878,8 @@ func _configure(sprite: Sprite3D, texture: Texture2D, xz: Vector2, height: float
 		# Body pixels within the frame; the overhang is the rest, on the facing side.
 		var body_px := tex_w * cell / width if width > 0.0 else tex_w
 		var side := (tex_w - body_px) * 0.5
+		# The quad is centred on the art (the border is even), so this puts the art's
+		# bottom row, not the border under it, on the ground.
 		sprite.offset = Vector2(-side if flip else side, tex_h * 0.5)
 		# Billboarding is render-only, so the node's local axes are world axes.
 		shadow.transform = flat_shadow
@@ -902,10 +976,20 @@ func _emit_projectile(index: int, texture: Texture2D, xz: Vector2, shape: Transf
 		_sprite_root.add_child(shade)
 		_projectile_shadows.append(shade)
 	var sprite := _projectiles[index]
+	var drawn := shape
+	if SpriteOutline.enabled:
+		# The outlined copy is the art plus a border, so the shape grows by the border
+		# to keep the art itself the size the flat view draws it.
+		var art_w := texture.get_width()
+		var art_h := texture.get_height()
+		var scale := OutlinedTextures.scale_for(shape.y.length() / float(art_h))
+		texture = _outlines.of(texture, scale)
+		drawn = Transform2D(shape.x * (float(texture.get_width()) / float(art_w * scale)),
+			shape.y * (float(texture.get_height()) / float(art_h * scale)), shape.origin)
 	sprite.texture = texture
 	sprite.pixel_size = 1.0 / float(texture.get_height())
 	var origin := _projectile_origin(xz, shape, BULLET_LIFT)
-	sprite.transform = Transform3D(_projectile_basis(texture, shape, heading, origin), origin)
+	sprite.transform = Transform3D(_projectile_basis(texture, drawn, heading, origin), origin)
 	sprite.visible = true
 	var shadow := _projectile_shadows[index]
 	shadow.visible = _bullets_upright

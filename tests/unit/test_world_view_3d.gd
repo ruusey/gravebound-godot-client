@@ -209,6 +209,9 @@ func _settle(centre: Vector2) -> void:
 func _wall_vertices() -> int:
 	var total := 0
 	for instance: MeshInstance3D in view._map_root.find_children("*", "MeshInstance3D", true, false):
+		# The shells only, not their outline strips.
+		if instance.material_override == view._wall_outline:
+			continue
 		if not instance.is_queued_for_deletion() and not instance.get_parent().is_queued_for_deletion():
 			total += instance.mesh.surface_get_array_len(0)
 	return total
@@ -268,3 +271,30 @@ func test_a_cast_bar_moves_south_with_the_casters_body():
 	var render := float(GameConstants.PLAYER_RENDER_SIZE) * size / float(GameConstants.PLAYER_SIZE)
 	var centre := state.entities.render_position(player).y + size * 0.5
 	assert_almost_eq(view._cast_bars[0].position.z, centre + render * WorldView3D.CHARACTER_SOUTH_SHIFT, 0.001)
+
+
+static func _foot_only(mesh: ArrayMesh, bottom: float) -> int:
+	var points: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var flat := 0
+	for i in range(0, points.size(), 3):
+		if absf(points[i].y - bottom) < 0.01 and absf(points[i + 1].y - bottom) < 0.01 \
+				and absf(points[i + 2].y - bottom) < 0.01:
+			flat += 1
+	return flat
+
+
+func test_a_wall_is_outlined_round_its_top_and_corners_but_not_its_foot():
+	var lone := view._build_wall_outline([Vector2i(0, 0)], func(cell: Vector2i) -> bool: return cell == Vector2i.ZERO)
+	var points: PackedVector3Array = lone.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	# Per side: a roof strip, a face strip and two corner strips, two triangles each.
+	assert_eq(points.size(), 4 * 4 * 6)
+	assert_eq(_foot_only(lone, 0.0), 0, "no strip lies along the foot")
+
+
+func test_two_walls_in_a_row_have_no_corner_where_they_meet():
+	var run := [Vector2i(0, 0), Vector2i(1, 0)]
+	var mesh := view._build_wall_outline(run, func(cell: Vector2i) -> bool: return cell in run)
+	var points: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	# Six exposed faces (2 north, 2 south, the two ends); the four long faces each
+	# lose the corner at the shared edge.
+	assert_eq(points.size(), (6 * 4 - 4) * 6)
