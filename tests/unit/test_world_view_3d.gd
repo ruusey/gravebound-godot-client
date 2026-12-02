@@ -281,7 +281,7 @@ func test_a_character_is_drawn_centred_on_its_hitbox_from_every_camera():
 		var pad := OutlinedTextures.PAD if SpriteOutline.enabled else 0
 		var art := sprite.pixel_size * float(sprite.texture.get_height() - pad * 2)
 		var bottom := sprite.position.y - view._camera.global_transform.basis.y.y * art * 0.5
-		assert_almost_eq(bottom, 0.0, 0.01, "the art's bottom row meets the floor at %s" % [camera])
+		assert_almost_eq(bottom, WorldView3D.STAND_LIFT, 0.01, "the art's bottom row just over the floor at %s" % [camera])
 
 
 func test_a_character_keeps_its_screen_size_when_drawn_nearer_a_low_camera():
@@ -359,3 +359,16 @@ func test_a_glowing_bag_lights_a_pool_of_its_colour_under_it_in_2_5d():
 		"items": [], "pos": {"x": 100.0, "y": 100.0}}]})
 	view._place_entities(Vector2(100, 100))
 	assert_false(pool.visible, "a brown bag in the same slot shows no glow")
+
+
+func test_a_bags_glow_and_shadow_lie_under_its_bottom_edge_not_across_it():
+	content.library.loot_containers[1] = content.library.loot_containers[0]
+	state.apply_packet("LoadPacket", {"containers": [{"lootContainerId": 7, "tier": 1, "isChest": false,
+		"items": [], "pos": {"x": 100.0, "y": 100.0}}]})
+	view._place_entities(Vector2(100, 100))
+	var bag: Sprite3D = view._entities[0]
+	# The art's bottom row is at the node (bottom-anchored), and the quad only rises.
+	var bottom := bag.global_position.y
+	assert_lt(bag.get_child(0).global_position.y, bottom, "the shadow is under the bag")
+	assert_lt(bag.get_child(1).global_position.y, bottom, "the glow is under the bag")
+	assert_almost_eq(bag.get_child(1).global_position.y, WorldView3D.BAG_GLOW_LIFT, 0.001, "the glow stays on the floor")

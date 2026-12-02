@@ -28,6 +28,11 @@ const COLLISION_LAYER := GameConstants.COLLISION_LAYER
 const WALL_HEIGHT := float(TILE)
 ## A bag's glow pool, just over its shadow so it isn't hidden under it.
 const BAG_GLOW_LIFT := 0.25
+## A ground shadow's height over the floor.
+const SHADOW_LIFT := 0.15
+## A standing sprite's bottom edge sits this far over the floor, above its shadow and
+## glow pool: at the floor, those flat layers lay across its bottom row.
+const STAND_LIFT := 0.3
 ## How far a wall's outline strip floats off the face it lies on.
 const WALL_OUTLINE_LIFT := 0.05
 const ENTITY_RANGE := 900.0
@@ -854,8 +859,9 @@ func _set_glow(sprite: Sprite3D, glow: Color, size: float) -> void:
 		pool.texture = ParticleRenderer.soft_dot()
 		pool.shaded = false
 		pool.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
-		pool.position = Vector3(0.0, BAG_GLOW_LIFT, 0.0)
 		sprite.add_child(pool)
+	# On the floor, under the bag's raised bottom edge (STAND_LIFT).
+	pool.position = Vector3(0.0, BAG_GLOW_LIFT - sprite.position.y, 0.0)
 	pool.modulate = glow
 	pool.pixel_size = size * EntityRenderer.BAG_GLOW_RADIUS_MUL * 2.0 / float(pool.texture.get_width())
 	pool.visible = true
@@ -885,7 +891,7 @@ func _configure(sprite: Sprite3D, texture: Texture2D, xz: Vector2, height: float
 	var tex_h := float(texture.get_height() - pad * 2)
 	var tex_w := float(texture.get_width() - pad * 2)
 	var ground := Vector3(xz.x, 0.0, xz.y)
-	var centre := _hitbox_stand(ground, height) if on_hitbox else ground
+	var centre := _hitbox_stand(ground, height) if on_hitbox else ground + Vector3(0.0, STAND_LIFT, 0.0)
 	var depth_scale := _stand_scale(centre, ground)
 	sprite.texture = texture
 	sprite.pixel_size = height * depth_scale / tex_h if tex_h > 0.0 else 1.0
@@ -898,12 +904,12 @@ func _configure(sprite: Sprite3D, texture: Texture2D, xz: Vector2, height: float
 	# Cast along the sun's ground direction, so the shadow falls to the lit-away side
 	# and shows even from behind the sprite.
 	var cast := _shadow_ground_dir * height * SHADOW_CAST_FACTOR
-	# Under the art's bottom edge, where it meets the floor, relative to the node.
-	var feet := Vector3.ZERO
+	# On the floor under the art's bottom edge, relative to the node.
+	var feet := Vector3(0.0, -centre.y, 0.0)
 	if on_hitbox:
 		var bottom := centre - _camera.global_transform.basis.y * height * depth_scale * 0.5
 		feet = Vector3(bottom.x - centre.x, -centre.y, bottom.z - centre.z)
-	var flat_shadow := Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), feet + Vector3(cast.x, 0.15, cast.y))
+	var flat_shadow := Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), feet + Vector3(cast.x, SHADOW_LIFT, cast.y))
 	if is_nan(heading):
 		if sprite.billboard != BaseMaterial3D.BILLBOARD_ENABLED:
 			sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -936,7 +942,7 @@ func _configure(sprite: Sprite3D, texture: Texture2D, xz: Vector2, height: float
 ## Where a camera-facing body `height` tall goes to be seen centred on its hit
 ## point `ground`, at any orbit, pitch or descent: on the camera's ray through that
 ## point, so both land on the same screen pixel, and just far enough along it that
-## the body's bottom edge meets the floor instead of sinking through it.
+## the body's bottom edge sits at STAND_LIFT instead of sinking through the floor.
 func _hitbox_stand(ground: Vector3, height: float) -> Vector3:
 	var view := _camera.global_transform
 	var back := view.basis.z
@@ -953,7 +959,7 @@ func _hitbox_stand(ground: Vector3, height: float) -> Vector3:
 	var climb := toward.y + half_rise * nearing
 	if climb <= 0.0:
 		return ground
-	return ground + toward * (half_rise / climb)
+	return ground + toward * ((half_rise + STAND_LIFT) / climb)
 
 
 ## The scale that keeps a body moved from `ground` to `stand` the size on screen it
