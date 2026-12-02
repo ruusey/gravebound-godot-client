@@ -59,6 +59,12 @@ static func glow(tier: int, is_chest: bool) -> Color:
 	return Color(colour, GLOW_ALPHA)
 
 
+## Whether it stands in the 2.5D view as a card facing a compass side
+## (loot-containers.json `fixedFacing`): a chest or a grave, not a bag.
+static func fixed_facing(content: GameData, tier: int, is_chest: bool) -> bool:
+	return bool(definition(content.library, tier, is_chest).get("fixedFacing", false))
+
+
 static func texture(content: GameData, tier: int, is_chest: bool) -> AtlasTexture:
 	return content.sprites.atlas_for(definition(content.library, tier, is_chest))
 

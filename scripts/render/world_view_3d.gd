@@ -4,8 +4,9 @@ extends Node3D
 ## A real-3D view of the realm, the Graphics "2.5D view" option: the ground textured
 ## quads (MultiMesh), the walls extruded boxes (MultiMesh), and every prop,
 ## player, enemy, loot, portal and projectile a sprite in 3D -- the same art the
-## 2D renderer draws. Standing things (props, characters) are upright Y-billboards
-## with a ground shadow. Projectiles lie flat on the floor exactly where and as the
+## 2D renderer draws. Standing things (props, characters) are upright billboards
+## with a ground shadow, except fixed-facing props and chests, which are cards
+## facing the compass side nearest the camera (see _turn_cards). Projectiles lie flat on the floor exactly where and as the
 ## flat view draws them, so the camera's orbit only changes how they are seen. The
 ## ability effects, hit chips and particles are the real 2D drawers projected onto
 ## the floor; an effect with no target is turned with the orbit about its anchor, so
@@ -60,6 +61,8 @@ const PITCH_STEP := 6.0
 ## Orthographic vertical extent in world units (the zoom); ~720 base rows.
 const CAM_ORTHO_SIZE := 720.0
 const ORBIT_SPEED := 1.8
+## How fast a fixed-facing card flips its quarter turn, in radians a second (0.15 s).
+const CARD_FLIP_SPEED := PI * 0.5 / 0.15
 ## Shift+wheel lowers the camera from the sky to the player's eye: descent 0 is the
 ## orthographic view above; past 0 the camera turns perspective, closing in while
 ## its field of view widens (so the player keeps its framing) and levelling out,
@@ -235,6 +238,12 @@ var _dirty_chunks := {}
 ## the whole ~150x150 reach box every call.
 var _emitter_cells := {}
 var _yaw := 0.0
+## The yaw fixed-facing cards stand at: the orbit's nearest quarter turn, eased
+## toward it (_turn_cards), and their whole turn with the camera's tilt.
+var _card_yaw := 0.0
+var _card_basis := Basis()
+## The chunks' fixed-facing props, turned together when _card_basis changes.
+var _cards: Array = []
 var _pitch := PITCH_DEFAULT
 var _descent := 0.0
 var _descent_goal := 0.0
@@ -407,6 +416,7 @@ func _process(delta: float) -> void:
 	var centre := state.local.render_centre()
 	_update_map(centre)
 	_follow_camera(centre, delta)
+	_turn_cards(delta)
 	_backdrop.position = Vector3(centre.x, -2.0, centre.y)
 	var used := _place_entities(centre)
 	for i in range(used, _entities.size()):
@@ -688,11 +698,39 @@ func _add_prop(parent: Node3D, cell: Vector2i, tile_id: int, texture: Texture2D)
 	var height := render * float(texture.get_height()) / float(texture.get_width())
 	var sprite := _new_billboard()
 	parent.add_child(sprite)
+	var card := content.tile_fixed_facing(tile_id)
+	if card:
+		_cards.append(sprite)
 	# Ringed like the flat view's BillboardOutlines (not behind the "Sprite outlines"
 	# option, which is about entities and shots), but not where it meets the ground.
 	var outlined := _outlines.of(texture, OutlinedTextures.scale_for(height / float(texture.get_height())), true)
 	_configure(sprite, outlined, Vector2(cell.x * TILE + TILE * 0.5, cell.y * TILE + TILE * 0.5),
-		height, render, render, false, Color.WHITE, NAN, OutlinedTextures.PAD)
+		height, render, render, false, Color.WHITE, NAN, OutlinedTextures.PAD, false, card)
+
+
+## Fixed-facing props and chests stand as cards facing the compass side nearest
+## the camera, so they keep still while it orbits and flip a quarter turn once it
+## has swung more than 45 degrees round. They tilt with its pitch as the billboards
+## do, so at no orbit a card looks just like the billboard it replaces.
+func _turn_cards(delta: float) -> void:
+	_card_yaw = move_toward(_card_yaw, snappedf(_yaw, PI * 0.5), CARD_FLIP_SPEED * delta)
+	var basis := Basis.from_euler(Vector3(_camera.rotation.x, _card_yaw, 0.0))
+	if basis.is_equal_approx(_card_basis):
+		return
+	_card_basis = basis
+	var kept: Array = []
+	for card in _cards:
+		if is_instance_valid(card) and not card.is_queued_for_deletion():
+			_face_card(card)
+			kept.append(card)
+	_cards = kept
+
+
+## Turns card `sprite` to _card_basis, its shadow staying flat where it lay.
+func _face_card(sprite: Sprite3D) -> void:
+	sprite.basis = _card_basis
+	var shadow: Sprite3D = sprite.get_child(0)
+	shadow.transform = Transform3D(_card_basis.inverse(), Vector3.ZERO) * sprite.get_meta(&"flat_shadow")
 
 
 func _wall_material_for(texture: Texture2D) -> StandardMaterial3D:
@@ -850,18 +888,19 @@ func _place_entities(centre: Vector2) -> int:
 				pad = OutlinedTextures.PAD
 		used = _place(used, texture, ground,
 			draw.y, draw.x, size, bool(item["flip"]), item.get("modulate", Color.WHITE),
-			item.get("rotation", NAN), pad, on_hitbox)
+			item.get("rotation", NAN), pad, on_hitbox, item.get("fixed", false))
 		_set_glow(_entities[used - 1], item.get("glow", LootArt.NO_GLOW), size, ground)
 	return used
 
 
 func _place(index: int, texture: Texture2D, xz: Vector2, height: float, width: float,
-		cell: float, flip: bool, modulate: Color, heading: float, pad := 0, on_hitbox := false) -> int:
+		cell: float, flip: bool, modulate: Color, heading: float, pad := 0, on_hitbox := false,
+		card := false) -> int:
 	while _entities.size() <= index:
 		var made := _new_billboard()
 		_sprite_root.add_child(made)
 		_entities.append(made)
-	_configure(_entities[index], texture, xz, height, width, cell, flip, modulate, heading, pad, on_hitbox)
+	_configure(_entities[index], texture, xz, height, width, cell, flip, modulate, heading, pad, on_hitbox, card)
 	return index + 1
 
 
@@ -879,10 +918,11 @@ func _set_glow(sprite: Sprite3D, glow: Color, size: float, ground: Vector2) -> v
 		pool = Sprite3D.new()
 		pool.texture = ParticleRenderer.soft_dot()
 		pool.shaded = false
-		pool.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
 		sprite.add_child(pool)
-	# On the floor at the bag's spot, under its raised bottom edge (STAND_LIFT).
-	pool.position = Vector3(ground.x, BAG_GLOW_LIFT, ground.y) - sprite.position
+	# Flat on the floor at the bag's spot, under its raised bottom edge (STAND_LIFT),
+	# however the sprite is turned.
+	pool.transform = sprite.transform.affine_inverse() * Transform3D(Basis(Vector3.RIGHT, -PI * 0.5),
+		Vector3(ground.x, BAG_GLOW_LIFT, ground.y))
 	pool.modulate = glow
 	pool.pixel_size = size * EntityRenderer.BAG_GLOW_RADIUS_MUL * 2.0 / float(pool.texture.get_width())
 	pool.visible = true
@@ -906,9 +946,10 @@ func _new_billboard() -> Sprite3D:
 ## `pad` is the clear border an outlined copy adds round the art (OutlinedTextures):
 ## the art inside it is what is sized and stood on the ground.
 ## `on_hitbox` draws the art centred on `xz` on screen instead (see _hitbox_stand).
+## A `card` stands as a fixed-facing card (_turn_cards) instead of a billboard.
 func _configure(sprite: Sprite3D, texture: Texture2D, xz: Vector2, height: float,
 		width: float, cell: float, flip: bool, modulate: Color, heading := NAN, pad := 0,
-		on_hitbox := false) -> void:
+		on_hitbox := false, card := false) -> void:
 	var tex_h := float(texture.get_height() - pad * 2)
 	var tex_w := float(texture.get_width() - pad * 2)
 	var ground := Vector3(xz.x, 0.0, xz.y)
@@ -934,9 +975,10 @@ func _configure(sprite: Sprite3D, texture: Texture2D, xz: Vector2, height: float
 		feet = Vector3(bottom.x - centre.x, -centre.y, bottom.z - centre.z)
 	var flat_shadow := Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), feet + Vector3(cast.x, SHADOW_LIFT, cast.y))
 	if is_nan(heading):
-		if sprite.billboard != BaseMaterial3D.BILLBOARD_ENABLED:
-			sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		sprite.transform = Transform3D(Basis(), centre)
+		var mode := BaseMaterial3D.BILLBOARD_DISABLED if card else BaseMaterial3D.BILLBOARD_ENABLED
+		if sprite.billboard != mode:
+			sprite.billboard = mode
+		sprite.transform = Transform3D(_card_basis if card else Basis(), centre)
 		# Body pixels within the frame; the overhang is the rest, on the facing side.
 		var body_px := tex_w * cell / width if width > 0.0 else tex_w
 		var side := (tex_w - body_px) * 0.5
@@ -944,8 +986,13 @@ func _configure(sprite: Sprite3D, texture: Texture2D, xz: Vector2, height: float
 		# height puts the art's bottom row, not the border under it, on the ground;
 		# a hitbox body's node is already where its centre belongs.
 		sprite.offset = Vector2(-side if flip else side, 0.0 if on_hitbox else tex_h * 0.5)
-		# Billboarding is render-only, so the node's local axes are world axes.
-		shadow.transform = flat_shadow
+		# Billboarding is render-only, so the node's local axes are world axes; a card
+		# turns its node, so its shadow undoes that (again on each turn, _face_card).
+		if card:
+			sprite.set_meta(&"flat_shadow", flat_shadow)
+			_face_card(sprite)
+		else:
+			shadow.transform = flat_shadow
 		return
 	# Face the camera, turned about the frame's centre so the art's right edge points
 	# where the heading's world direction lands on screen -- the flat view's turn.
