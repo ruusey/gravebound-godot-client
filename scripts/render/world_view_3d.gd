@@ -821,8 +821,9 @@ func _place_entities(centre: Vector2) -> int:
 		var draw: Vector2 = item["draw"]
 		var ground := Vector2(pos.x + size * 0.5, pos.y + size * 0.5)
 		var pad := 0
-		# A body with a hit circle is drawn centred on it, as the flat view draws it.
-		var on_hitbox: bool = item["kind"] == "players" or item["kind"] == "enemies"
+		# A body with a hit circle, or loot on its spot, is drawn centred on it, as
+		# the flat view draws it.
+		var on_hitbox: bool = item["kind"] == "players" or item["kind"] == "enemies" 			or item["kind"] == "containers"
 		if on_hitbox:
 			var body := float(item.get("body", size))
 			ground = Vector2(pos.x + body * 0.5, pos.y + body * 0.5)
@@ -832,7 +833,7 @@ func _place_entities(centre: Vector2) -> int:
 		used = _place(used, texture, ground,
 			draw.y, draw.x, size, bool(item["flip"]), item.get("modulate", Color.WHITE),
 			item.get("rotation", NAN), pad, on_hitbox)
-		_set_glow(_entities[used - 1], item.get("glow", LootArt.NO_GLOW), size)
+		_set_glow(_entities[used - 1], item.get("glow", LootArt.NO_GLOW), size, ground)
 	return used
 
 
@@ -847,9 +848,10 @@ func _place(index: int, texture: Texture2D, xz: Vector2, height: float, width: f
 
 
 ## A loot bag's glow (LootArt.glow) as a soft pool of its colour on the ground
-## round it -- the flat view's halo behind the bag, laid where it reads from any
-## camera angle. Made on a billboard's first glow (child 1) and hidden after.
-func _set_glow(sprite: Sprite3D, glow: Color, size: float) -> void:
+## round `ground`, its spot -- the flat view's halo behind the bag, laid where it
+## reads from any camera angle. Made on a billboard's first glow (child 1) and
+## hidden after.
+func _set_glow(sprite: Sprite3D, glow: Color, size: float, ground: Vector2) -> void:
 	var pool: Sprite3D = sprite.get_child(1) if sprite.get_child_count() > 1 else null
 	if glow.a <= 0.0:
 		if pool != null:
@@ -861,8 +863,8 @@ func _set_glow(sprite: Sprite3D, glow: Color, size: float) -> void:
 		pool.shaded = false
 		pool.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
 		sprite.add_child(pool)
-	# On the floor, under the bag's raised bottom edge (STAND_LIFT).
-	pool.position = Vector3(0.0, BAG_GLOW_LIFT - sprite.position.y, 0.0)
+	# On the floor at the bag's spot, under its raised bottom edge (STAND_LIFT).
+	pool.position = Vector3(ground.x, BAG_GLOW_LIFT, ground.y) - sprite.position
 	pool.modulate = glow
 	pool.pixel_size = size * EntityRenderer.BAG_GLOW_RADIUS_MUL * 2.0 / float(pool.texture.get_width())
 	pool.visible = true

@@ -259,3 +259,26 @@ func test_in_2_5d_a_players_tag_is_centred_on_its_hit_point_at_its_full_size():
 	var hit := Vector2(40, 60) + Vector2(body, body) * 0.5
 	assert_almost_eq(box.get_center(), hit * 2.0 + Vector2(7.0, -3.0), Vector2.ONE * 0.001)
 	assert_almost_eq(box.size, Vector2(render, render) * 2.0, Vector2.ONE * 0.001)
+
+
+func test_in_2_5d_a_bags_preview_hangs_straight_down_the_screen_from_its_tile_at_any_height():
+	state.apply_packet("LoadPacket", {"containers": [{"lootContainerId": 7, "tier": 0, "isChest": false,
+		"items": [{"itemId": 1}], "pos": {"x": 40.0, "y": 60.0}}]})
+	overlay.project_3d = true
+	overlay.exact = true
+	# A stand-in turned camera: world +x runs down the screen.
+	overlay.world_point = func(world: Vector2, _height: float) -> Variant:
+		return Vector2(-world.y, world.x) * 2.0 + Vector2(300.0, 100.0)
+	overlay.world_scale = func(_world: Vector2, _height: float) -> float: return 2.0
+	overlay.refresh()
+	assert_eq(overlay._loot.shown, 1, "shown with the camera lowered too")
+	var tile := float(GameConstants.TILE_SIZE)
+	var spot := Vector2(40.0, 60.0) + Vector2(tile, tile) * 0.5
+	var expected: Vector2 = (Vector2(-spot.y, spot.x) * 2.0 + Vector2(300.0, 100.0)
+		+ Vector2(0.0, tile * 0.5 * 2.0)).round()
+	var grid := overlay._loot.preview(7)
+	var probe := LootPreview.new()
+	add_child_autofree(probe)
+	probe.show_items([null])
+	probe.place(expected)
+	assert_eq(grid.position, probe.position, "under the bag on screen, not off along the world's y")

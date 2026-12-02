@@ -362,13 +362,15 @@ func test_a_glowing_bag_lights_a_pool_of_its_colour_under_it_in_2_5d():
 
 
 func test_a_bags_glow_and_shadow_lie_under_its_bottom_edge_not_across_it():
+	_aim_camera(Vector2(100, 100), 0.0, WorldView3D.PITCH_DEFAULT, 0.0)
 	content.library.loot_containers[1] = content.library.loot_containers[0]
 	state.apply_packet("LoadPacket", {"containers": [{"lootContainerId": 7, "tier": 1, "isChest": false,
 		"items": [], "pos": {"x": 100.0, "y": 100.0}}]})
 	view._place_entities(Vector2(100, 100))
 	var bag: Sprite3D = view._entities[0]
-	# The art's bottom row is at the node (bottom-anchored), and the quad only rises.
-	var bottom := bag.global_position.y
+	# Centred on its spot: the art's bottom row is half its height under the node.
+	var art := bag.pixel_size * float(bag.texture.get_height())
+	var bottom := bag.global_position.y - view._camera.global_transform.basis.y.y * art * 0.5
 	assert_lt(bag.get_child(0).global_position.y, bottom, "the shadow is under the bag")
 	assert_lt(bag.get_child(1).global_position.y, bottom, "the glow is under the bag")
 	assert_almost_eq(bag.get_child(1).global_position.y, WorldView3D.BAG_GLOW_LIFT, 0.001, "the glow stays on the floor")
@@ -399,3 +401,21 @@ func test_walking_world_left_with_the_camera_turned_round_plays_the_screen_right
 	_aim_camera(Vector2(100, 100), 0.0, 55.0, 0.0)
 	view._place_entities(Vector2(100, 100))
 	assert_true(view._entities[0].flip_h, "and screen-left from the default view")
+
+
+func test_loot_is_drawn_centred_on_its_spot_with_its_glow_there_from_every_camera():
+	content.library.loot_containers[1] = content.library.loot_containers[0]
+	state.apply_packet("LoadPacket", {"containers": [{"lootContainerId": 7, "tier": 1, "isChest": false,
+		"items": [], "pos": {"x": 100.0, "y": 100.0}}]})
+	var tile := float(GameConstants.TILE_SIZE)
+	var spot := Vector3(100.0 + tile * 0.5, 0.0, 100.0 + tile * 0.5)
+	for camera in CAMERAS:
+		_aim_camera(Vector2(spot.x, spot.z), camera[0], camera[1], camera[2])
+		view._place_entities(Vector2(spot.x, spot.z))
+		var bag: Sprite3D = view._entities[0]
+		var on_spot := view._camera.unproject_position(spot)
+		assert_almost_eq(view._camera.unproject_position(bag.global_position), on_spot, Vector2.ONE * 0.01,
+			"the bag's centre on its spot at %s" % [camera])
+		var pool: Sprite3D = bag.get_child(1)
+		assert_almost_eq(pool.global_position, spot + Vector3(0.0, WorldView3D.BAG_GLOW_LIFT, 0.0),
+			Vector3.ONE * 0.001, "its glow on the floor at its spot at %s" % [camera])

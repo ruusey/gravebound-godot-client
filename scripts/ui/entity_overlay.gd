@@ -52,7 +52,8 @@ var world_aim: Callable = func() -> Variant: return null
 const NUMBER_LIFT := 24.0
 
 ## The 3D view drives these: with project_3d on, the overlay places names and bars
-## through world_point (see _box), the rest through world_projector (an affine
+## and loot previews through world_point (see _box, _place_under), the rest
+## through world_projector (an affine
 ## world->screen fit to the 3D camera at the player), and culls to world_view,
 ## instead of the 2D camera's own transform.
 ## So names, bars, damage numbers, bubbles and loot pin to the 3D bodies without
@@ -63,8 +64,8 @@ var world_view := Rect2()
 ## A low 2.5D camera is in perspective, where world_projector drifts off away from
 ## the player: then every tag and number is placed exactly instead. world_point
 ## takes a world point and a height over it to its screen point (null when behind
-## the camera); world_scale gives screen pixels per world unit there. The labels
-## laid on the ground (captions, graves, tile labels, loot) hide meanwhile.
+## the camera); world_scale gives screen pixels per world unit there. The melee
+## reticle hides meanwhile.
 var exact := false
 var world_point: Callable = func(_world: Vector2, _height: float) -> Variant: return null
 var world_scale: Callable = func(_world: Vector2, _height: float) -> float: return 1.0
@@ -121,7 +122,7 @@ func refresh() -> void:
 	_melee.place(grounded, content, to_screen, world_aim.call())
 	_labels.show_all(state, content, to_screen, view,
 		_place_number if exact else Callable(), _place_ground if project_3d else Callable())
-	_loot.show_all(grounded, content, to_screen, _root.size)
+	_loot.show_all(state, content, to_screen, _root.size, _place_under if project_3d else Callable())
 	_vignette.follow(state, to_screen, _root.size)
 
 
@@ -138,6 +139,16 @@ func _place_number(world: Vector2) -> Variant:
 
 func _place_ground(world: Vector2) -> Variant:
 	return world_point.call(world, 0.0)
+
+
+## The whole screen pixel `drop` world units straight down the screen from
+## `world`'s spot, so what hangs under a body standing there stays under it at
+## any orbit; null behind the camera.
+func _place_under(world: Vector2, drop: float) -> Variant:
+	var on_screen: Variant = world_point.call(world, 0.0)
+	if not on_screen is Vector2:
+		return null
+	return (on_screen + Vector2(0.0, drop * world_scale.call(world, 0.0))).round()
 
 
 ## The square on screen a body of world_size at world_topleft takes, which its tag

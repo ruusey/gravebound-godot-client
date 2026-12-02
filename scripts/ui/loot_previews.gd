@@ -11,7 +11,9 @@ extends RefCounted
 ## the one you stand on shows them under it as well as in the bag panel.
 ## The anchor is the bag's tile's bottom-middle (the wire carries no size,
 ## so the web's `loot.size || tileSize` is always the tile), pushed through
-## the camera and rounded. The "lootBagPreview" switch turns the lot off.
+## the camera and rounded. In 2.5D, where the bag stands up centred on its tile,
+## it is that far straight down the screen from the tile's centre instead (see
+## EntityOverlay._place_under). The "lootBagPreview" switch turns the lot off.
 
 const SETTING := "loot_preview"
 ## How far off the screen, in screen pixels, a bag still gets its grid.
@@ -28,12 +30,15 @@ func _init(root: Control) -> void:
 	_pool = ControlPool.new(root, func() -> Control: return LootPreview.new())
 
 
-func show_all(state: RealmState, content: GameData, to_screen: Transform2D, screen_size: Vector2) -> void:
+## `under` (2.5D only) takes a world point and a world distance to the screen
+## point that far straight down the screen from it, or null off camera.
+func show_all(state: RealmState, content: GameData, to_screen: Transform2D, screen_size: Vector2,
+		under := Callable()) -> void:
 	shown = 0
 	if state != null and state.settings.is_on(SETTING):
 		var on_screen := Rect2(Vector2.ZERO, screen_size).grow(MARGIN)
 		for id in state.entities.containers:
-			_show(id, state, content, to_screen, on_screen)
+			_show(id, state, content, to_screen, on_screen, under)
 	_pool.sweep()
 
 
@@ -54,13 +59,21 @@ static func anchor(to_screen: Transform2D, position: Vector2) -> Vector2:
 	return EntityOverlay.screen(to_screen, position + Vector2(tile / 2.0, tile))
 
 
-func _show(id: int, state: RealmState, content: GameData, to_screen: Transform2D, on_screen: Rect2) -> void:
+func _show(id: int, state: RealmState, content: GameData, to_screen: Transform2D, on_screen: Rect2,
+		under: Callable) -> void:
 	var container: Dictionary = state.entities.containers[id]
 	var chest := LootArt.is_chest(container)
 	var items := LootPreview.shown_items(container.get("items", []))
 	if items.is_empty() and not chest:
 		return
-	var at := anchor(to_screen, state.entities.render_position(container))
+	var position := state.entities.render_position(container)
+	var at := anchor(to_screen, position)
+	if under.is_valid():
+		var half := float(GameConstants.TILE_SIZE) / 2.0
+		var placed: Variant = under.call(position + Vector2(half, half), half)
+		if not placed is Vector2:
+			return
+		at = placed
 	if not on_screen.has_point(at):
 		return
 	var grid: LootPreview = _pool.acquire(id)
