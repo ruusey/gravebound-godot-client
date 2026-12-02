@@ -420,13 +420,14 @@ func _on_hitch_report(_report: String) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not event is InputEventKey or not event.pressed or event.echo:
+	if not (event is InputEventKey or event is InputEventMouseButton) or not event.pressed or event.is_echo():
 		return
+	var escape: bool = event is InputEventKey and event.keycode == KEY_ESCAPE
 	# A key typed into the chat line (or being rebound in the options) is text, not
 	# a command; only ESC still gets through, to close the panel it opened.
-	if event.keycode != KEY_ESCAPE and screens.captures_keyboard():
+	if not escape and screens.captures_keyboard():
 		return
-	if event.keycode == KEY_ESCAPE:
+	if escape:
 		if client.is_in_game():
 			screens.options.toggle()
 	elif event.is_action_pressed("debug_packet_mix"):

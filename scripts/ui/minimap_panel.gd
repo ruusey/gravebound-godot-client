@@ -159,5 +159,5 @@ func toggle() -> void:
 ## A key the chat line consumed never arrives here, so no gate is needed
 ## against typing an m. The key is the toggle_minimap action, M by default.
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.is_action_pressed("toggle_minimap"):
+	if event.is_action_pressed("toggle_minimap"):
 		toggle()

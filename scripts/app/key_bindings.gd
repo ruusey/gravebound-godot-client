@@ -12,6 +12,10 @@ extends RefCounted
 ## here: the menu and the chat line must always be reachable. Neither are
 ## the mouse buttons for firing and casting.
 ##
+## A binding is one int: a physical keycode, or a spare mouse button (middle
+## or a side button) as its negated button index (mouse_binding), so a key
+## and a button share one slot, one swap and one saved value.
+##
 ## The bag's quick slots are Shift plus a key (SHIFTED), since a bare digit
 ## casts. They are their own group: Shift+1 and 1 never take each other's key.
 
@@ -46,6 +50,13 @@ const SHIFTED := {
 	"quick_slot_7": "Use bag slot 7", "quick_slot_8": "Use bag slot 8",
 }
 
+## Mouse buttons an action can take; left fires and right casts ability 1.
+const MOUSE_BUTTONS := {
+	MOUSE_BUTTON_MIDDLE: "Middle mouse",
+	MOUSE_BUTTON_XBUTTON1: "Mouse 4",
+	MOUSE_BUTTON_XBUTTON2: "Mouse 5",
+}
+
 
 ## Every rebindable action, in the order the Controls tab lists them.
 static func all_actions() -> Array:
@@ -56,32 +67,47 @@ static func label(action: String) -> String:
 	return String(ACTIONS.get(action, SHIFTED.get(action, action)))
 
 
-## The key as the Controls tab writes it, with Shift for a shifted action.
+## The binding as the Controls tab writes it, with Shift for a shifted action.
 static func binding_name(action: String) -> String:
 	var name := key_name(key_of(action))
 	return "Shift+" + name if action in SHIFTED and key_of(action) != 0 else name
 
 
-## The project's own key for an action.
+static func mouse_binding(button: MouseButton) -> int:
+	return -int(button)
+
+
+static func is_mouse(binding: int) -> bool:
+	return binding < 0
+
+
+## Whether a mouse button can be bound at all.
+static func bindable_button(button: int) -> bool:
+	return MOUSE_BUTTONS.has(button)
+
+
+## The project's own binding for an action.
 static func default_key(action: String) -> int:
 	var setting: Dictionary = ProjectSettings.get_setting("input/" + action, {})
 	for event in setting.get("events", []):
-		if event is InputEventKey:
-			return event.physical_keycode
+		var binding := _binding_of(event)
+		if binding != 0:
+			return binding
 	return 0
 
 
-## The key the action answers to now.
+## The binding the action answers to now.
 static func key_of(action: String) -> int:
 	for event in InputMap.action_get_events(action):
-		if event is InputEventKey:
-			return event.physical_keycode
+		var binding := _binding_of(event)
+		if binding != 0:
+			return binding
 	return 0
 
 
-## Points the action at a key. The key's old action, if another in its group
-## had it, takes this one's old key instead -- a swap, so nothing is left
-## unbound. Returns every action whose key changed.
+## Points the action at a binding. The binding's old action, if another in its
+## group had it, takes this one's old binding instead -- a swap, so nothing is
+## left unbound. Returns every action whose binding changed.
 static func rebind(action: String, key: int) -> Array:
 	var before := key_of(action)
 	if key == before:
@@ -95,7 +121,7 @@ static func rebind(action: String, key: int) -> Array:
 	return changed
 
 
-## Every action to the given keys, and the rest to the project's defaults.
+## Every action to the given bindings, and the rest to the project's defaults.
 static func apply(saved: Dictionary) -> void:
 	for action in all_actions():
 		_assign(action, int(saved.get(action, default_key(action))))
@@ -113,6 +139,8 @@ static func custom() -> Dictionary:
 static func key_name(key: int) -> String:
 	if key == 0:
 		return "(none)"
+	if is_mouse(key):
+		return String(MOUSE_BUTTONS.get(-key, "Mouse %d" % -key))
 	# The layout lookup is the letter this keyboard prints there; headless
 	# (the unit suite) has no keyboard and logs an error for asking.
 	if DisplayServer.get_name() == "headless":
@@ -120,12 +148,26 @@ static func key_name(key: int) -> String:
 	return OS.get_keycode_string(DisplayServer.keyboard_get_keycode_from_physical(key))
 
 
+static func _binding_of(event: InputEvent) -> int:
+	if event is InputEventKey:
+		return event.physical_keycode
+	if event is InputEventMouseButton:
+		return mouse_binding(event.button_index)
+	return 0
+
+
 static func _assign(action: String, key: int) -> void:
 	for event in InputMap.action_get_events(action):
-		if event is InputEventKey:
+		if event is InputEventKey or event is InputEventMouseButton:
 			InputMap.action_erase_event(action, event)
-	if key != 0:
-		var event := InputEventKey.new()
+	if key == 0:
+		return
+	var event: InputEventWithModifiers
+	if is_mouse(key):
+		event = InputEventMouseButton.new()
+		event.button_index = -key
+	else:
+		event = InputEventKey.new()
 		event.physical_keycode = key
-		event.shift_pressed = action in SHIFTED
-		InputMap.action_add_event(action, event)
+	event.shift_pressed = action in SHIFTED
+	InputMap.action_add_event(action, event)

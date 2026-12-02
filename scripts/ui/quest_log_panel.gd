@@ -196,6 +196,5 @@ func is_typing() -> bool:
 
 ## A key the chat line or the Controls tab consumed never arrives here.
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo \
-			and event.is_action_pressed("toggle_quests") and state != null and state.local.is_present():
+	if event.is_action_pressed("toggle_quests") and state != null and state.local.is_present():
 		toggle()

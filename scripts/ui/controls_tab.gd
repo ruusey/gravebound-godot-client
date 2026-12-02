@@ -6,12 +6,12 @@ extends VBoxContainer
 ## its eighteen rows ran off a phone held sideways.
 ##
 ## Click the button and the next key pressed is the new one -- Escape
-## cancels. While it waits it owns the keyboard (OptionsPanel.capturing),
+## cancels. The middle and side mouse buttons bind the same way. While it waits it owns the keyboard (OptionsPanel.capturing),
 ## so pressing W to bind it does not also walk the player forward. A key
 ## another action had moves over to it and that action takes this one's old
 ## key (KeyBindings.rebind). Reset puts every key back to the project's.
 
-const WAITING := "Press a key ..."
+const WAITING := "Key or button ..."
 const LIST_HEIGHT := 300.0
 
 var settings: GameSettings
@@ -65,15 +65,22 @@ func refresh() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if waiting_for == "" or not (event is InputEventKey) or not event.pressed or event.echo:
+	if waiting_for == "" or not event.is_pressed() or event.is_echo():
 		return
-	get_viewport().set_input_as_handled()
-	take(event)
+	if event is InputEventKey or (event is InputEventMouseButton
+			and KeyBindings.bindable_button(event.button_index)):
+		get_viewport().set_input_as_handled()
+		take(event)
 
 
-## A key pressed while waiting: Escape cancels, anything else binds.
-func take(event: InputEventKey) -> void:
+## A key or button pressed while waiting: Escape cancels, anything else binds.
+func take(event: InputEvent) -> void:
 	var action := waiting_for
-	if event.physical_keycode != KEY_ESCAPE and settings != null:
-		settings.rebind(action, event.physical_keycode)
+	var binding := 0
+	if event is InputEventMouseButton:
+		binding = KeyBindings.mouse_binding(event.button_index)
+	elif event is InputEventKey and event.physical_keycode != KEY_ESCAPE:
+		binding = event.physical_keycode
+	if binding != 0 and settings != null:
+		settings.rebind(action, binding)
 	refresh()

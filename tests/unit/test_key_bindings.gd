@@ -131,3 +131,53 @@ func test_every_hard_wired_key_is_an_action_now():
 			"toggle_collision_view", "record_hitches", "screenshot", "toggle_social"]:
 		assert_true(action in KeyBindings.all_actions(), action)
 		assert_ne(KeyBindings.key_of(action), 0, action + " has a key")
+
+
+func _button(index: MouseButton) -> InputEventMouseButton:
+	var event := InputEventMouseButton.new()
+	event.button_index = index
+	event.pressed = true
+	return event
+
+
+func test_a_side_mouse_button_binds_like_a_key():
+	var side := KeyBindings.mouse_binding(MOUSE_BUTTON_XBUTTON1)
+	assert_eq(KeyBindings.rebind("ability_2", side), ["ability_2"])
+	assert_eq(KeyBindings.key_of("ability_2"), side)
+	assert_eq(KeyBindings.binding_name("ability_2"), "Mouse 4")
+	assert_true(_button(MOUSE_BUTTON_XBUTTON1).is_action("ability_2"))
+	assert_false(_key(KEY_2).is_action("ability_2"), "the key is gone, not kept beside the button")
+	assert_eq(KeyBindings.rebind("drink_hp", side), ["drink_hp", "ability_2"], "a taken button swaps too")
+	assert_eq(KeyBindings.key_of("ability_2"), KEY_Z)
+
+
+func test_a_mouse_binding_is_kept_across_sessions():
+	var settings := GameSettings.new()
+	settings.load_from(PATH)
+	settings.rebind("toggle_minimap", KeyBindings.mouse_binding(MOUSE_BUTTON_MIDDLE))
+	KeyBindings.apply({})
+	var second := GameSettings.new()
+	second.load_from(PATH)
+	assert_eq(KeyBindings.binding_name("toggle_minimap"), "Middle mouse")
+
+
+func test_the_controls_tab_takes_a_spare_button_but_not_fire_or_cast():
+	var tab := ControlsTab.new(GameSettings.new())
+	add_child_autofree(tab)
+	await wait_process_frames(1)
+	tab.listen("use_portal")
+	tab._input(_button(MOUSE_BUTTON_LEFT))
+	assert_eq(tab.waiting_for, "use_portal", "left fires; it is not a binding")
+	tab._input(_button(MOUSE_BUTTON_XBUTTON2))
+	assert_eq(KeyBindings.binding_name("use_portal"), "Mouse 5")
+	assert_eq(tab.waiting_for, "")
+
+
+func test_a_panel_toggles_on_its_mouse_button():
+	KeyBindings.rebind("toggle_minimap", KeyBindings.mouse_binding(MOUSE_BUTTON_XBUTTON1))
+	var panel := MinimapPanel.new()
+	add_child_autofree(panel)
+	await wait_process_frames(1)
+	var shown := panel.shown
+	panel._unhandled_input(_button(MOUSE_BUTTON_XBUTTON1))
+	assert_ne(panel.shown, shown)
