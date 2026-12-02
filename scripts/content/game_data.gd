@@ -246,12 +246,6 @@ func tile_anchor_bottom(tile_id: int) -> bool:
 	return bool(library.tiles.get(tile_id, {}).get("anchorBottom", false))
 
 
-## True when the tile stands in the 2.5D view as a card facing a compass side instead
-## of turning with the camera (tiles.json `fixedFacing`): a chair or a shelf, not a tree.
-func tile_fixed_facing(tile_id: int) -> bool:
-	return bool(library.tiles.get(tile_id, {}).get("fixedFacing", false))
-
-
 ## The top `fraction` of a large decoration's sprite -- its canopy -- redrawn over the
 ## entities so a character behind/under it is covered. Null for ordinary tiles.
 func tile_canopy(tile_id: int, fraction: float) -> AtlasTexture:
