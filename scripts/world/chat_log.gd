@@ -22,6 +22,8 @@ const SYSTEM := "SYSTEM"
 const EVENT_MARKER := "EVENT_MARKER"
 ## The `to` a received /tell arrives with; `from` is who sent it.
 const WHISPER_IN := "WHISPER_IN"
+## The `to` the echo of our own /tell arrives with; `from` is who we sent it to.
+const WHISPER_OUT := "WHISPER_OUT"
 ## The `to` a /g guild message arrives with; `from` is the member who said it.
 const GUILD := "GUILD"
 
@@ -30,8 +32,8 @@ var lines: Array = []
 ## the ring is full, so a panel watching size alone would stop seeing new lines
 ## -- watch this instead.
 var revision := 0
-## Who last sent us a /tell, for the reply key; "" until someone has.
-var last_whisper_from := ""
+## Who we last swapped a /tell with, either way, for the reply key; "" until then.
+var last_whisper_with := ""
 
 var _clock: Callable
 
@@ -42,7 +44,7 @@ func _init(clock: Callable = func() -> int: return Time.get_ticks_msec()) -> voi
 
 func clear() -> void:
 	lines.clear()
-	last_whisper_from = ""
+	last_whisper_with = ""
 	revision += 1
 
 
@@ -66,8 +68,9 @@ func apply_text(data: Dictionary) -> void:
 		"message": String(data.get("message", "")),
 		"at_ms": _clock.call(),
 	})
-	if String(data.get("to", "")) == WHISPER_IN:
-		last_whisper_from = String(data.get("from", ""))
+	var role := String(data.get("to", ""))
+	if role == WHISPER_IN or role == WHISPER_OUT:
+		last_whisper_with = String(data.get("from", ""))
 	while lines.size() > MAX_LINES:
 		lines.pop_front()
 	revision += 1

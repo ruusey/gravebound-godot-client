@@ -351,13 +351,14 @@ func test_a_name_that_never_comes_stops_being_waited_for():
 	assert_eq(state.transition.zone, "")
 
 
-func test_the_last_tell_received_is_who_a_reply_goes_to():
+func test_the_last_tell_either_way_is_who_a_reply_goes_to():
 	var log := ChatLog.new()
-	assert_eq(log.last_whisper_from, "", "nobody has messaged us yet")
+	assert_eq(log.last_whisper_with, "", "nobody has messaged us yet")
 	log.apply_text({"from": "Gharr", "to": ChatLog.WHISPER_IN, "message": "hi"})
 	log.apply_text({"from": "Mira", "to": ChatLog.WHISPER_IN, "message": "yo"})
-	log.apply_text({"from": "Tess", "to": "WHISPER_OUT", "message": "our own echo"})
+	assert_eq(log.last_whisper_with, "Mira", "the latest tell received")
+	log.apply_text({"from": "Tess", "to": ChatLog.WHISPER_OUT, "message": "our own echo"})
 	log.apply_text({"from": "Bram", "to": "", "message": "said in the open"})
-	assert_eq(log.last_whisper_from, "Mira", "only a received tell counts, the latest one")
+	assert_eq(log.last_whisper_with, "Tess", "a tell we sent counts too")
 	log.clear()
-	assert_eq(log.last_whisper_from, "", "gone with the session")
+	assert_eq(log.last_whisper_with, "", "gone with the session")

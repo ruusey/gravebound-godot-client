@@ -17,7 +17,7 @@ const PLAYER_COLOUR := Color(0.9, 0.9, 0.95)
 # the `to` (chat-role) field -- IN is received ("From X"), OUT is the sender's echo.
 const WHISPER_COLOUR := Color(0.37, 0.66, 1.0)
 const WHISPER_IN := ChatLog.WHISPER_IN
-const WHISPER_OUT := "WHISPER_OUT"
+const WHISPER_OUT := ChatLog.WHISPER_OUT
 # A /g guild message: whole line in this green.
 const GUILD_COLOUR := Color(0.4, 0.9, 0.4)
 

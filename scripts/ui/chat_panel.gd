@@ -192,9 +192,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_input.open("/")
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("reply_tell") and not event.is_echo() and not _input.is_open() \
-			and state.chat.last_whisper_from != "":
-		# The reply key opens a /tell to whoever last messaged us.
-		_input.open("/tell %s " % state.chat.last_whisper_from)
+			and state.chat.last_whisper_with != "":
+		# The reply key opens a /tell to whoever we last messaged or heard from.
+		_input.open("/tell %s " % state.chat.last_whisper_with)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("guild_chat") and not event.is_echo() and not _input.is_open() \
 			and state.guild.in_guild:
