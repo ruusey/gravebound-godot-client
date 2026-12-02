@@ -394,6 +394,7 @@ func _process(delta: float) -> void:
 			_yaw += turn
 		if Input.is_action_pressed("orbit_right"):
 			_yaw -= turn
+	_outlines.new_frame()
 	if input != null:
 		input.view_yaw = _yaw
 		input.world_mouse = get_ground_point
@@ -827,9 +828,14 @@ func _place_entities(centre: Vector2) -> int:
 		if on_hitbox:
 			var body := float(item.get("body", size))
 			ground = Vector2(pos.x + body * 0.5, pos.y + body * 0.5)
-		if item["kind"] == "players" and SpriteOutline.enabled:
-			texture = _outlines.of(texture, OutlinedTextures.scale_for(draw.y / float(texture.get_height())))
-			pad = OutlinedTextures.PAD
+		# Every body the flat view strokes: players, enemies, loot and portals. One
+		# standing on the ground (a portal) has no ring under it, as props don't.
+		if SpriteOutline.enabled:
+			var outlined := _outlines.of_soon(texture,
+				OutlinedTextures.scale_for(draw.y / float(texture.get_height())), not on_hitbox)
+			if outlined != texture:
+				texture = outlined
+				pad = OutlinedTextures.PAD
 		used = _place(used, texture, ground,
 			draw.y, draw.x, size, bool(item["flip"]), item.get("modulate", Color.WHITE),
 			item.get("rotation", NAN), pad, on_hitbox)
@@ -894,7 +900,9 @@ func _configure(sprite: Sprite3D, texture: Texture2D, xz: Vector2, height: float
 	var tex_h := float(texture.get_height() - pad * 2)
 	var tex_w := float(texture.get_width() - pad * 2)
 	var ground := Vector3(xz.x, 0.0, xz.y)
-	var centre := _hitbox_stand(ground, height) if on_hitbox else ground + Vector3(0.0, STAND_LIFT, 0.0)
+	# A ringed body stands on its ring, so the ring's bottom row clears the floor too.
+	var ringed := height * (tex_h + pad * 2) / tex_h if tex_h > 0.0 else height
+	var centre := _hitbox_stand(ground, ringed) if on_hitbox else ground + Vector3(0.0, STAND_LIFT, 0.0)
 	var depth_scale := _stand_scale(centre, ground)
 	sprite.texture = texture
 	sprite.pixel_size = height * depth_scale / tex_h if tex_h > 0.0 else 1.0
@@ -910,7 +918,7 @@ func _configure(sprite: Sprite3D, texture: Texture2D, xz: Vector2, height: float
 	# On the floor under the art's bottom edge, relative to the node.
 	var feet := Vector3(0.0, -centre.y, 0.0)
 	if on_hitbox:
-		var bottom := centre - _camera.global_transform.basis.y * height * depth_scale * 0.5
+		var bottom := centre - _camera.global_transform.basis.y * ringed * depth_scale * 0.5
 		feet = Vector3(bottom.x - centre.x, -centre.y, bottom.z - centre.z)
 	var flat_shadow := Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), feet + Vector3(cast.x, SHADOW_LIFT, cast.y))
 	if is_nan(heading):
@@ -1069,9 +1077,11 @@ func _emit_projectile(index: int, texture: Texture2D, xz: Vector2, shape: Transf
 		var art_w := texture.get_width()
 		var art_h := texture.get_height()
 		var scale := OutlinedTextures.scale_for(shape.y.length() / float(art_h))
-		texture = _outlines.of(texture, scale)
-		drawn = Transform2D(shape.x * (float(texture.get_width()) / float(art_w * scale)),
-			shape.y * (float(texture.get_height()) / float(art_h * scale)), shape.origin)
+		var outlined := _outlines.of_soon(texture, scale)
+		if outlined != texture:
+			texture = outlined
+			drawn = Transform2D(shape.x * (float(texture.get_width()) / float(art_w * scale)),
+				shape.y * (float(texture.get_height()) / float(art_h * scale)), shape.origin)
 	sprite.texture = texture
 	sprite.pixel_size = 1.0 / float(texture.get_height())
 	var origin := _projectile_origin(xz, shape, BULLET_LIFT)

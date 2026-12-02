@@ -278,10 +278,10 @@ func test_a_character_is_drawn_centred_on_its_hitbox_from_every_camera():
 		var seen := view._camera.unproject_position(sprite.position)
 		assert_almost_eq(seen, view._camera.unproject_position(ground), Vector2.ONE * 0.01,
 			"art centre on the hit centre at %s" % [camera])
-		var pad := OutlinedTextures.PAD if SpriteOutline.enabled else 0
-		var art := sprite.pixel_size * float(sprite.texture.get_height() - pad * 2)
-		var bottom := sprite.position.y - view._camera.global_transform.basis.y.y * art * 0.5
-		assert_almost_eq(bottom, WorldView3D.STAND_LIFT, 0.01, "the art's bottom row just over the floor at %s" % [camera])
+		# The whole quad: the art and, with outlines on, the ring round it.
+		var drawn := sprite.pixel_size * float(sprite.texture.get_height())
+		var bottom := sprite.position.y - view._camera.global_transform.basis.y.y * drawn * 0.5
+		assert_almost_eq(bottom, WorldView3D.STAND_LIFT, 0.01, "its bottom row just over the floor at %s" % [camera])
 
 
 func test_a_character_keeps_its_screen_size_when_drawn_nearer_a_low_camera():
@@ -419,3 +419,22 @@ func test_loot_is_drawn_centred_on_its_spot_with_its_glow_there_from_every_camer
 		var pool: Sprite3D = bag.get_child(1)
 		assert_almost_eq(pool.global_position, spot + Vector3(0.0, WorldView3D.BAG_GLOW_LIFT, 0.0),
 			Vector3.ONE * 0.001, "its glow on the floor at its spot at %s" % [camera])
+
+
+func test_enemies_loot_and_portals_are_outlined_like_players_when_outlines_are_on():
+	state.apply_packet("LoadPacket", {
+		"players": [WireHelper.player(2, "them", Vector2(100, 100))],
+		"enemies": [WireHelper.enemy(10, 1, Vector2(140, 100))],
+		"containers": [{"lootContainerId": 7, "tier": 0, "isChest": false, "items": [],
+			"pos": {"x": 180.0, "y": 100.0}}],
+		"portals": [WireHelper.portal(20, 1, Vector2(220, 100))]})
+	var was := SpriteOutline.enabled
+	for outlined in [true, false]:
+		SpriteOutline.enabled = outlined
+		var placed := view._place_entities(Vector2(160, 100))
+		assert_eq(placed, 4, "a player, an enemy, a bag and a portal")
+		for index in placed:
+			var sprite: Sprite3D = view._entities[index]
+			assert_eq(sprite.texture is ImageTexture, outlined,
+				"billboard %d %s" % [index, "uses the outlined copy" if outlined else "is bare"])
+	SpriteOutline.enabled = was

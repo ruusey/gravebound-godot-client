@@ -62,3 +62,15 @@ func test_one_texture_bakes_once():
 	var first := cache.of(texture, 2)
 	assert_same(cache.of(texture, 2), first)
 	assert_eq(first.get_size(), Vector2(6, 6))
+
+
+func test_art_past_the_frames_bake_budget_shows_bare_then_bakes_next_frame():
+	var cache := OutlinedTextures.new()
+	var texture := ImageTexture.create_from_image(_art(2, 2, [Vector2i(0, 0)]))
+	cache._spent_usec = OutlinedTextures.FRAME_BUDGET_USEC
+	assert_same(cache.of_soon(texture, 2), texture, "bare while the budget is spent")
+	cache.new_frame()
+	var baked := cache.of_soon(texture, 2)
+	assert_ne(baked, texture, "baked on the next frame")
+	cache._spent_usec = OutlinedTextures.FRAME_BUDGET_USEC
+	assert_same(cache.of_soon(texture, 2), baked, "and kept once baked, budget or not")

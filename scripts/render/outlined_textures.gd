@@ -18,15 +18,37 @@ const PAD := 1
 const MAX_ENTRIES := 2048
 const MAX_SCALE := 8
 const ALPHA_SOLID := 0.5
+## Time of_soon may spend baking in one frame: a big boss frame takes several ms.
+const FRAME_BUDGET_USEC := 2000
 
 var _baked := {}    # [texture id, scale, grounded] -> ImageTexture
 var _sheets := {}   # atlas sheet id -> Image (read once; a sheet read is a GPU readback)
+var _spent_usec := 0
 
 
 ## How many times to scale art whose texel spans `world_per_texel` units so one
 ## baked pixel is one world unit.
 static func scale_for(world_per_texel: float) -> int:
 	return clampi(roundi(world_per_texel / SpriteOutline.OFFSET), 1, MAX_SCALE)
+
+
+## Starts a frame's baking budget for of_soon.
+func new_frame() -> void:
+	_spent_usec = 0
+
+
+## Like `of`, but once this frame's budget is spent an unbaked texture comes back
+## bare, to be baked on a later frame -- for art redrawn every frame.
+func of_soon(texture: Texture2D, scale: int, grounded := false) -> Texture2D:
+	var hit: Variant = _baked.get([texture.get_instance_id(), scale, grounded])
+	if hit != null:
+		return hit
+	if _spent_usec >= FRAME_BUDGET_USEC:
+		return texture
+	var started := Time.get_ticks_usec()
+	var baked := of(texture, scale, grounded)
+	_spent_usec += Time.get_ticks_usec() - started
+	return baked
 
 
 ## The outlined copy of `texture` at `scale`, baked on first use.
