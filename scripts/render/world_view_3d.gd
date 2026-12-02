@@ -260,6 +260,8 @@ var _lit := false
 var _lit_applied := false
 ## Whether the ambient/sun are currently dimmed for a dungeon.
 var _dark := false
+## The 2.5D Scene brightness slider the ambient/sun were last set for.
+var _brightness := 1.0
 
 var _fx_viewport: SubViewport
 var _fx_renderer: EffectRenderer
@@ -1586,9 +1588,11 @@ func _build_lights() -> void:
 func _update_lighting(delta: float, centre: Vector2) -> void:
 	var on := state.settings.is_on("lighting")
 	var dark := on and _in_dungeon()
-	if not _lit_applied or on != _lit or dark != _dark:
+	var brightness := state.settings.level("scene_brightness_25d")
+	if not _lit_applied or on != _lit or dark != _dark or brightness != _brightness:
 		_lit = on
 		_dark = dark
+		_brightness = brightness
 		_lit_applied = true
 		_apply_lighting(on, dark)
 	if not on:
@@ -1632,9 +1636,10 @@ func _world_scale(world: Vector2, height: float) -> float:
 
 ## Dark ambient and a low sun when lit; the old full-bright albedo when off. Both
 ## drop to OVERWORLD_DIM in the hub/overworld and further to DUNGEON_DIM inside a
-## dungeon, so torch and candle pools carry contrast in either.
+## dungeon, so torch and candle pools carry contrast in either. The 2.5D Scene
+## brightness slider scales both.
 func _apply_lighting(on: bool, dark: bool) -> void:
-	var dim := DUNGEON_DIM if dark else OVERWORLD_DIM
+	var dim := (DUNGEON_DIM if dark else OVERWORLD_DIM) * _brightness
 	_env.ambient_light_color = AMBIENT_LIT if on else Color.WHITE
 	_env.ambient_light_energy = (AMBIENT_LIT_ENERGY * dim) if on else 1.0
 	_sun.light_energy = (SUN_LIT_ENERGY * dim) if on else 0.0
@@ -1673,6 +1678,7 @@ func _place_lights(centre: Vector2) -> void:
 		for kind in _emitter_cells[cell]:
 			found.append([d, at, kind, cell])
 	found.sort_custom(_nearer)
+	var tile_level := state.settings.level("tile_glow_25d")
 	for i in _lights.size():
 		var light := _lights[i]
 		light.visible = i < found.size()
@@ -1684,7 +1690,7 @@ func _place_lights(centre: Vector2) -> void:
 			light.light_color = kind["color"]
 			light.omni_range = float(kind["radius"]) * tile * LIGHT_REACH_MUL
 			light.set_meta("flickers", kind["flickers"])
-			light.light_energy = _torch_energy * (_lava_energy if kind.get("lava", false) else 1.0)
+			light.light_energy = _torch_energy * tile_level * (_lava_energy if kind.get("lava", false) else 1.0)
 			light.set_meta("energy", light.light_energy)
 
 
@@ -1706,11 +1712,13 @@ func _place_bullet_lights(centre: Vector2) -> void:
 			continue
 		found.append([mid.distance_squared_to(centre), mid, light_def["color"], light_def["radius"]])
 	found.sort_custom(_nearer)
+	var energy := BULLET_LIGHT_ENERGY * _glow_mul * state.settings.level("projectile_glow_25d")
 	for i in _bullet_lights.size():
 		var light := _bullet_lights[i]
 		light.visible = i < found.size()
 		if light.visible:
 			var mid: Vector2 = found[i][1]
+			light.light_energy = energy
 			light.position = Vector3(mid.x, BULLET_LIGHT_HEIGHT, mid.y)
 			light.light_color = found[i][2]
 			light.omni_range = float(found[i][3]) * float(TILE) * LIGHT_REACH_MUL
@@ -1735,7 +1743,7 @@ func _place_enemy_lights(centre: Vector2) -> void:
 		light.position = Vector3(at.x, ENEMY_LIGHT_HEIGHT, at.y)
 		light.light_color = light_def["color"]
 		light.omni_range = float(light_def["radius"]) * float(TILE) * LIGHT_REACH_MUL
-		var energy := ENEMY_LIGHT_ENERGY * _glow_mul
+		var energy := ENEMY_LIGHT_ENERGY * _glow_mul * state.settings.level("enemy_glow_25d")
 		if light_def.get("flickers", false):
 			energy *= 1.0 + 0.12 * sin(_light_time * 9.0 + shown * 1.7) + 0.06 * sin(_light_time * 23.0 + shown)
 		light.light_energy = energy

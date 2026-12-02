@@ -43,6 +43,30 @@ const GRAPHICS := {
 	"show_transition_screen": ["Show the realm transition screen", true],
 	"view_25d": ["2.5D view", false],
 }
+## The lighting sliders on the Graphics tab: key -> [label, default, min, max, hint],
+## each a multiple of the view's own tuned value, so 1 is the game as shipped. The
+## flat view and the 2.5D view light the scene differently, so each has its own set.
+const LEVELS := {
+	"scene_brightness": ["Scene brightness", 1.0, 0.5, 1.5, SCENE_HINT],
+	"tile_glow": ["Tile glow", 1.0, 0.0, 2.0, TILE_HINT],
+	"enemy_glow": ["Enemy glow", 1.0, 0.0, 2.0, ENEMY_HINT],
+	"projectile_glow": ["Projectile glow", 1.0, 0.0, 2.0, PROJECTILE_HINT],
+	"bloom_intensity": ["Bloom intensity", 1.0, 0.0, 2.0,
+		"How far bright lights halo out (with Light bloom on)."],
+	"scene_brightness_25d": ["Scene brightness", 1.0, 0.5, 1.5, SCENE_HINT],
+	"tile_glow_25d": ["Tile glow", 1.0, 0.0, 2.0, TILE_HINT],
+	"enemy_glow_25d": ["Enemy glow", 1.0, 0.0, 2.0, ENEMY_HINT],
+	"projectile_glow_25d": ["Projectile glow", 1.0, 0.0, 2.0, PROJECTILE_HINT],
+}
+const SCENE_HINT := "The light over the whole world; dungeons stay darker than the overworld."
+const TILE_HINT := "Light thrown by glowing tiles: lava, candles, crystals."
+const ENEMY_HINT := "Light thrown by glowing enemies."
+const PROJECTILE_HINT := "Light thrown by glowing shots (with Projectile lighting on)."
+## Which levels each view reads, as the Graphics tab groups them.
+const FLAT_LEVELS := ["scene_brightness", "tile_glow", "enemy_glow", "projectile_glow", "bloom_intensity"]
+const LEVELS_25D := ["scene_brightness_25d", "tile_glow_25d", "enemy_glow_25d", "projectile_glow_25d"]
+## Where the sliders are kept, beside the switches.
+const LEVELS_SECTION := "levels"
 ## The sound switches, each flipping one gate in Sfx. Volume is a float, kept
 ## beside them (sound_volume), not a switch.
 const AUDIO := {
@@ -63,6 +87,7 @@ var world_zoom := 0.0
 ## How fast the 2.5D camera turns, as a multiple of its default rate (OrbitSpeedRow).
 var orbit_speed := 1.0
 var _values := {}
+var _levels := {}
 var _panels := {}
 
 
@@ -70,6 +95,8 @@ func _init() -> void:
 	for table in [DISPLAY, GRAPHICS, AUDIO]:
 		for key in table:
 			_values[key] = table[key][1]
+	for key in LEVELS:
+		_levels[key] = float(LEVELS[key][1])
 	# Mobile GPUs can't afford the dynamic lights (20-30 fps in testing), so the
 	# setting starts off there. A returning player's saved choice still wins, since
 	# load_from overwrites these defaults.
@@ -106,6 +133,8 @@ func load_from(file_path: String) -> void:
 	if path != "" and file.load(path) == OK:
 		for key in _values:
 			_values[key] = bool(file.get_value(SECTION, key, _values[key]))
+		for key in _levels:
+			_levels[key] = _clamp_level(key, float(file.get_value(LEVELS_SECTION, key, _levels[key])))
 		ui_scale = float(file.get_value(SECTION, "ui_scale", 0.0))
 		world_zoom = float(file.get_value(SECTION, "world_zoom", 0.0))
 		sound_volume = float(file.get_value(SECTION, "sound_volume", sound_volume))
@@ -124,6 +153,8 @@ func save() -> void:
 	var file := ConfigFile.new()
 	for key in _values:
 		file.set_value(SECTION, key, _values[key])
+	for key in _levels:
+		file.set_value(LEVELS_SECTION, key, _levels[key])
 	file.set_value(SECTION, "ui_scale", ui_scale)
 	file.set_value(SECTION, "world_zoom", world_zoom)
 	file.set_value(SECTION, "sound_volume", sound_volume)
@@ -146,6 +177,27 @@ func set_panel_folded(key: String, folded: bool) -> void:
 		return
 	_panels[key] = folded
 	save()
+
+
+## A lighting slider's value (LEVELS); 1 for an unknown key.
+func level(key: String) -> float:
+	return float(_levels.get(key, 1.0))
+
+
+## A lighting slider moved, clamped to its range and kept for next time.
+func set_level(key: String, value: float) -> void:
+	if not _levels.has(key):
+		return
+	value = _clamp_level(key, value)
+	if is_equal_approx(value, level(key)):
+		return
+	_levels[key] = value
+	save()
+	changed.emit()
+
+
+static func _clamp_level(key: String, value: float) -> float:
+	return clampf(value, float(LEVELS[key][2]), float(LEVELS[key][3]))
 
 
 ## "ui_scale" or "world_zoom", 0 for automatic.

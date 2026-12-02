@@ -9,7 +9,8 @@ extends Node2D
 ## lantern item may add one later.
 ##
 ## The UI sits on its own CanvasLayers, so none of it is darkened. Governed by
-## the "lighting" graphics setting (Options > Graphics, or F3), on by default.
+## the "lighting" graphics setting (Options > Graphics, or F3), on by default, and
+## scaled by the Graphics tab's Lighting sliders (GameSettings.FLAT_LEVELS).
 
 ## Overworld/hub ambient: a daylit scene reads on its own, so this stays high and
 ## the tile lights are warm ACCENTS over it, not the only illumination. A dark base
@@ -55,6 +56,8 @@ const SHADOW_SMOOTH := 11.0
 ## reads warm and inviting instead of a cold, cut-out silhouette. Lower the alpha
 ## for even gentler shadows; raise it toward 1.0 for deeper ones.
 const SHADOW_COLOR := Color(0.14, 0.11, 0.10, 0.5)
+## The bloom's glow intensity at a Bloom intensity slider of 100%.
+const BLOOM_INTENSITY := 0.7
 ## Lights that cast no shadow are drawn into a screen-sized light layer instead of
 ## going to Godot as Light2Ds, which it hands to every ground chunk separately and
 ## which cut a glow off at a chunk border. The ground, liquids and bodies add the
@@ -126,6 +129,9 @@ var _time := 0.0
 ## Whether the ambient is currently dimmed for a dungeon, so it only re-sets the
 ## CanvasModulate colour when that changes rather than every frame.
 var _dungeon_dark := false
+## The Scene brightness and Bloom intensity levels last applied.
+var _brightness := 1.0
+var _bloom_level := 1.0
 ## Web GL-compat can't afford the 2D shadow passes, so on web every light is
 ## non-casting and no occluders are built (the ambient + additive pools stay).
 ## Native has the headroom, so it keeps shadows AND runs the glows slightly brighter.
@@ -240,9 +246,15 @@ func _process(delta: float) -> void:
 	_set_bloom(_state.settings.is_on("bloom"))
 	# Dungeons (not the vault) read a third darker than the overworld.
 	var dark := _in_dungeon()
-	if dark != _dungeon_dark:
+	var brightness := _state.settings.level("scene_brightness")
+	if dark != _dungeon_dark or brightness != _brightness:
 		_dungeon_dark = dark
+		_brightness = brightness
 		_ambient.color = _ambient_color(dark)
+	var bloom_level := _state.settings.level("bloom_intensity")
+	if bloom_level != _bloom_level:
+		_bloom_level = bloom_level
+		_glow.glow_intensity = BLOOM_INTENSITY * bloom_level
 	_time += delta
 	# Rescan on the fixed cadence OR as soon as the player moves enough that the nearest
 	# lit tiles would change, so the glow flows while walking instead of stepping ~3x/sec.
@@ -252,11 +264,12 @@ func _process(delta: float) -> void:
 		_last_scan_centre = scan_centre
 	_frames += 1
 	var fading := reveal != null and reveal.is_fading()
+	var tile_level := _state.settings.level("tile_glow")
 	for i in _pool.size():
 		var light := _pool[i]
 		if not light.visible:
 			continue
-		var energy := float(light.get_meta("energy_base", _tile_energy))
+		var energy := float(light.get_meta("energy_base", _tile_energy)) * tile_level
 		if light.get_meta("flickers", false):
 			energy *= 1.0 + 0.12 * sin(_time * 9.0 + i * 1.7) + 0.06 * sin(_time * 23.0 + i)
 		if fading:
@@ -382,6 +395,7 @@ func _place_bullet_lights() -> void:
 		_near_light[slot] = light_def
 		_near_id[slot] = bullet.id
 		found = mini(found + 1, limit)
+	var energy := _bullet_energy * _state.settings.level("projectile_glow")
 	for i in limit:
 		var light := _bullet_lights[i]
 		var shown := i < found
@@ -390,6 +404,7 @@ func _place_bullet_lights() -> void:
 		if shown:
 			var light_def: Dictionary = _near_light[i]
 			light.position = _near_at[i]
+			light.energy = energy
 			light.color = light_def["color"]
 			light.texture_scale = _scale_for(light_def["radius"])
 	_bullet_lights_shown = found
@@ -416,6 +431,7 @@ func _follow_bullet_lights() -> void:
 func _place_enemy_lights() -> void:
 	var view := ViewRect.of(self)
 	var limit := _enemy_lights.size()
+	var energy := _enemy_energy * _state.settings.level("enemy_glow")
 	var shown := 0
 	for id in _state.entities.enemies:
 		if shown >= limit:
@@ -439,10 +455,10 @@ func _place_enemy_lights() -> void:
 		light.color = light_def["color"]
 		light.texture_scale = _scale_for(light_def["radius"])
 		if light_def.get("flickers", false):
-			light.energy = _enemy_energy \
+			light.energy = energy \
 				* (1.0 + 0.12 * sin(_time * 9.0 + shown * 1.7) + 0.06 * sin(_time * 23.0 + shown))
 		else:
-			light.energy = _enemy_energy
+			light.energy = energy
 		shown += 1
 	for i in range(shown, _enemy_lights_shown):
 		_enemy_lights[i].visible = false
@@ -531,10 +547,12 @@ func _occludes(tile_id: int) -> bool:
 
 
 ## The CanvasModulate colour: the base ambient (a third darker in a dungeon),
-## scaled by the platform ambient multiplier, alpha kept at 1.
+## scaled by the platform ambient multiplier and the Scene brightness slider, alpha
+## kept at 1.
 func _ambient_color(dark: bool) -> Color:
 	var c := AMBIENT.darkened(DUNGEON_DARKEN) if dark else AMBIENT
-	return Color(c.r * _ambient_mul, c.g * _ambient_mul, c.b * _ambient_mul, 1.0)
+	var mul := _ambient_mul * _brightness
+	return Color(c.r * mul, c.g * mul, c.b * mul, 1.0)
 
 
 ## Off while another view draws the world (the 2.5D view): no ambient, lights or glow.
@@ -568,7 +586,7 @@ func _glow_environment() -> Environment:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_CANVAS
 	env.glow_enabled = true
-	env.glow_intensity = 0.7
+	env.glow_intensity = BLOOM_INTENSITY
 	env.glow_strength = 1.0
 	env.glow_bloom = 0.0
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN

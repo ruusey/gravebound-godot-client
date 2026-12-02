@@ -506,3 +506,24 @@ func test_a_lava_light_burns_at_the_lava_share_of_a_torch_and_flickers_from_it()
 	view._light_frames = 1
 	view._update_lighting(0.37, Vector2(64, 48))
 	assert_almost_eq(by_cell[1].light_energy, view._torch_energy * 0.7, view._torch_energy * 0.7 * 0.18)
+
+
+func test_the_25d_lighting_sliders_scale_the_scene_and_the_tile_lights():
+	const TORCH := 9002
+	state.settings.set_on("lighting", true)
+	view._update_lighting(0.0, Vector2(64, 48))
+	var ambient := view._env.ambient_light_energy
+	var sun := view._sun.light_energy
+	state.settings.set_level("scene_brightness_25d", 1.5)
+	state.settings.set_level("scene_brightness", 0.5)
+	view._update_lighting(0.0, Vector2(64, 48))
+	assert_almost_eq(view._env.ambient_light_energy, ambient * 1.5, 0.001, "its own slider, not the flat view's")
+	assert_almost_eq(view._sun.light_energy, sun * 1.5, 0.001)
+	content.library.tiles[TORCH] = {"tileId": TORCH, "data": {"light": {"strength": 2.0, "color": "#ffc080"}}}
+	content._light_emitters_built = false
+	content._light_emitters.clear()
+	state.tiles.layers[0] = {Vector2i(3, 1): TORCH}
+	view._index_all_emitters()
+	state.settings.set_level("tile_glow_25d", 0.5)
+	view._place_lights(Vector2(64, 48))
+	assert_almost_eq(view._lights[0].light_energy, view._torch_energy * 0.5, 0.001)

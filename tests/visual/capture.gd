@@ -386,6 +386,11 @@ func _capture(scenario: String, output: String, content: GameData) -> bool:
 	if scenario.begins_with("options"):
 		options.set_process(false)
 		options.visible = true
+	# The Graphics tab in the 2.5D view, so both lighting sections show.
+	if scenario == "options_graphics":
+		state.settings.set_on("view_25d", true)
+		options.refresh()
+		options.controls.get_parent().current_tab = 1
 	# The /dev readout, with no client to read: raised by hand on fixed numbers
 	# that land one of each colour.
 	if scenario == "dev_overlay":

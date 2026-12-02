@@ -7,7 +7,9 @@ extends CanvasLayer
 ## phone held sideways: Display (VSync, the UI scale, the world zoom and,
 ## in the 2.5D view, the camera's rotation speed),
 ## Graphics (a checkbox a setting, in two columns), each flipping its
-## GameSettings switch the moment it is clicked (and kept for next time);
+## GameSettings switch the moment it is clicked (and kept for next time), and
+## under them the Lighting sliders (LevelRow), two to a row, and the 2.5D view's
+## own set, shown only while that view is on;
 ## and Controls, a key an action (ControlsTab). Leave game is what Escape used to do on its
 ## own: an accidental Escape now opens a menu instead of dropping the
 ## session. Close, or Escape again, puts it away.
@@ -25,6 +27,8 @@ var controls: ControlsTab
 var scale_row: ScaleRow
 var zoom_row: ScaleRow
 var orbit_row: OrbitSpeedRow
+var level_rows: Array[LevelRow] = []
+var lighting_25d: Container
 var leave_button: Button
 var close_button: Button
 
@@ -69,12 +73,17 @@ func _ready() -> void:
 	display.add_child(zoom_row)
 	orbit_row = OrbitSpeedRow.new(settings)
 	display.add_child(orbit_row)
-	var graphics := GridContainer.new()
+	var graphics := VBoxContainer.new()
 	graphics.name = "Graphics"
-	graphics.columns = 2
-	graphics.add_theme_constant_override("h_separation", 16)
 	tabs.add_child(graphics)
-	_boxes(graphics, GameSettings.GRAPHICS)
+	var switches := GridContainer.new()
+	switches.columns = 2
+	switches.add_theme_constant_override("h_separation", 16)
+	graphics.add_child(switches)
+	_boxes(switches, GameSettings.GRAPHICS)
+	graphics.add_child(_level_section("Lighting", GameSettings.FLAT_LEVELS))
+	lighting_25d = _level_section("2.5D lighting", GameSettings.LEVELS_25D)
+	graphics.add_child(lighting_25d)
 	var audio := VBoxContainer.new()
 	audio.name = "Audio"
 	tabs.add_child(audio)
@@ -96,6 +105,7 @@ func _process(_delta: float) -> void:
 	if visible:
 		# Follows the 2.5D box, which sits on another tab.
 		orbit_row.visible = settings != null and settings.is_on("view_25d")
+		lighting_25d.visible = orbit_row.visible
 		PanelFit.shrink(_root)
 
 
@@ -131,6 +141,10 @@ func refresh() -> void:
 		scale_row.refresh()
 	if orbit_row != null:
 		orbit_row.refresh()
+	for row in level_rows:
+		row.refresh()
+	if lighting_25d != null:
+		lighting_25d.visible = settings.is_on("view_25d")
 	if controls != null and controls.is_inside_tree():
 		controls.refresh()
 
@@ -154,6 +168,23 @@ func _volume_row(into: Container) -> void:
 	slider.value_changed.connect(func(value: float) -> void: if settings != null: settings.set_sound_volume(value))
 	row.add_child(slider)
 	into.add_child(row)
+
+
+## A rule, a heading and a slider for each of `keys`, two to a row.
+func _level_section(heading: String, keys: Array) -> VBoxContainer:
+	var section := VBoxContainer.new()
+	section.add_child(HSeparator.new())
+	section.add_child(HudWidgets.label(heading, 14, HEADING))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 16)
+	section.add_child(grid)
+	for key in keys:
+		var row := LevelRow.new(settings, key)
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(row)
+		level_rows.append(row)
+	return section
 
 
 func _boxes(into: Container, table: Dictionary) -> void:
