@@ -611,14 +611,16 @@ func _build_chunk(chunk: Vector2i) -> Node3D:
 				var tile_id: int = cells.get(cell, 0)
 				if tile_id <= 0:
 					continue
-				if content.tile_is_wall(tile_id):
+				if _is_block(tile_id):
 					var texture := content.tile_texture(tile_id)
 					if not wall_cells.has(texture):
 						wall_cells[texture] = []
 					wall_cells[texture].append(cell)
-				elif layer == COLLISION_LAYER and not FlatProps.lies_flat(content, tile_id):
-					# A collision-layer tile stands up as a 2.5D billboard, unless its art
-					# never reaches the ground; the projected ground paints that one flat.
+				elif (layer == COLLISION_LAYER or content.tile_is_wall(tile_id)) \
+						and not FlatProps.lies_flat(content, tile_id):
+					# A collision-layer tile, or a wall with no top and front art, stands up
+					# as a 2.5D billboard, unless its art never reaches the ground; the
+					# projected ground paints that one flat.
 					_add_prop(root, cell, tile_id, content.tile_texture(tile_id))
 				# Floor tiles are drawn by the projected ground (_build_projected_ground).
 
@@ -641,13 +643,20 @@ func _build_chunk(chunk: Vector2i) -> Node3D:
 	return root
 
 
-## Whether any layer holds a wall at the cell.
+## Whether any layer holds a wall block at the cell.
 func _is_wall_at(cell: Vector2i) -> bool:
 	for layer in state.tiles.layers:
 		var tile_id: int = state.tiles.layers[layer].get(cell, 0)
-		if tile_id > 0 and content.tile_is_wall(tile_id):
+		if tile_id > 0 and _is_block(tile_id):
 			return true
 	return false
+
+
+## A wall stands as a block only when its art has the top and front faces a block
+## is built from (8x16 or taller). A wall drawn as one square, like the potion
+## storage, has neither, so it stands as a billboard like any other prop.
+func _is_block(tile_id: int) -> bool:
+	return content.tile_is_wall(tile_id) and content.tile_render_height(tile_id) > GameData.TILE_RENDER_SIZE
 
 
 ## The light scan's index of glowing cells covers the whole map: it is a handful

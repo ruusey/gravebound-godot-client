@@ -187,7 +187,7 @@ func test_static_liquids_setting_paints_water_into_the_still_ground():
 	state.settings.set_on("animated_liquids", true)
 
 
-const WALL := 2
+const WALL := 6  # TallWall: 8x16 top-and-front art, so it stands as a block
 
 
 func _load_walls(cells: Array) -> void:
@@ -485,3 +485,23 @@ func test_the_25d_lighting_sliders_scale_the_scene_and_the_tile_lights():
 	state.settings.set_level("tile_glow_25d", 0.5)
 	view._place_lights(Vector2(64, 48))
 	assert_almost_eq(view._lights[0].light_energy, view._torch_energy * 0.5, 0.001)
+
+
+func test_a_wall_drawn_as_one_square_stands_as_a_billboard_not_a_block():
+	# Tile 2 is a wall with square art (like the potion storage): no top and front.
+	state.apply_packet("LoadMapPacket", {"realmId": 1,
+		"tiles": [WireHelper.tile(2, GameConstants.COLLISION_LAYER, 2, 2)]})
+	_settle(Vector2(64, 64))
+	var chunk: Node3D = view._chunks[WorldView3D._chunk_of(Vector2i(2, 2))]
+	assert_eq(chunk.find_children("*", "MeshInstance3D", true, false).size(), 0, "no block")
+	var props := chunk.get_children().filter(func(node: Node) -> bool: return node is Sprite3D)
+	assert_eq(props.size(), 1)
+	assert_eq((props[0] as Sprite3D).billboard, BaseMaterial3D.BILLBOARD_ENABLED)
+	assert_false(view._is_wall_at(Vector2i(2, 2)), "a neighbouring block keeps its face against it")
+
+
+func test_a_wall_with_top_and_front_art_is_a_block():
+	_load_walls([Vector2i(2, 2)])
+	_settle(Vector2(64, 64))
+	assert_true(view._is_wall_at(Vector2i(2, 2)))
+	assert_gt(_wall_vertices(), 0)
