@@ -335,6 +335,48 @@ func test_a_wall_is_outlined_round_its_top_and_corners_but_not_its_foot():
 	assert_eq(_foot_only(lone, 0.0), 0, "no strip lies along the foot")
 
 
+func test_a_fixed_facing_wall_shows_its_front_only_to_the_south():
+	var lone := func(cell: Vector2i) -> bool: return cell == Vector2i.ZERO
+	var mesh := view._build_wall_chunk([Vector2i.ZERO], lone, true)
+	var arrays := mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var south := float(GameConstants.TILE_SIZE)
+	for i in points.size():
+		var on_south := absf(points[i].z - south) < 0.01 and points[i].y < WorldView3D.WALL_HEIGHT - 0.01
+		if on_south:
+			assert_gte(uvs[i].y, 0.5, "the front art faces south")
+		elif points[i].y < WorldView3D.WALL_HEIGHT - 0.01:
+			assert_lte(uvs[i].y, 0.5, "the other sides take the top art")
+
+
+func test_a_fixed_facing_prop_is_a_solid_not_a_billboard():
+	content.library.tiles[9]["fixedFacing"] = true
+	state.apply_packet("LoadMapPacket", {"realmId": 1,
+		"tiles": [WireHelper.tile(9, GameConstants.COLLISION_LAYER, 2, 2)]})
+	_settle(Vector2(64, 64))
+	var chunk: Node3D = view._chunks[WorldView3D._chunk_of(Vector2i(2, 2))]
+	assert_eq(chunk.find_children("*", "Sprite3D", true, false).size(), 0, "no billboard")
+	var solids := chunk.find_children("*", "MeshInstance3D", true, false)
+	assert_eq(solids.size(), 1)
+	var at := float(GameConstants.TILE_SIZE) * 2.5
+	assert_almost_eq((solids[0] as MeshInstance3D).position, Vector3(at, 0.0, at), Vector3.ONE * 0.001,
+		"on its cell's centre, fixed to the world")
+
+
+func test_a_fixed_facing_chest_stands_as_a_solid_and_its_billboard_is_not_used():
+	content.library.loot_containers[-1]["fixedFacing"] = true
+	state.apply_packet("LoadPacket", {"containers": [{"lootContainerId": 7, "tier": -1, "isChest": true,
+		"items": [], "pos": {"x": 100.0, "y": 100.0}}]})
+	assert_eq(view._place_entities(Vector2(100, 100)), 0, "no billboard")
+	assert_eq(view._solid_entities.size(), 1)
+	assert_true(view._solid_entities[0].visible)
+	state.apply_packet("LoadPacket", {"containers": []})
+	state.entities.containers.clear()
+	view._place_entities(Vector2(100, 100))
+	assert_false(view._solid_entities[0].visible, "hidden once the chest is gone")
+
+
 func test_two_walls_in_a_row_have_no_corner_where_they_meet():
 	var run := [Vector2i(0, 0), Vector2i(1, 0)]
 	var mesh := view._build_wall_outline(run, func(cell: Vector2i) -> bool: return cell in run)

@@ -246,6 +246,19 @@ func tile_anchor_bottom(tile_id: int) -> bool:
 	return bool(library.tiles.get(tile_id, {}).get("anchorBottom", false))
 
 
+## True when the tile keeps facing south in the 2.5D view as the camera turns
+## (tiles.json `fixedFacing`): a chair or a shelf, not a tree. See SolidSprites.
+func tile_fixed_facing(tile_id: int) -> bool:
+	return bool(library.tiles.get(tile_id, {}).get("fixedFacing", false))
+
+
+## How deep a fixed-facing prop stands, in world pixels (tiles.json `solidDepth`);
+## a whole cell unless set.
+func tile_solid_depth(tile_id: int) -> float:
+	var depth := float(library.tiles.get(tile_id, {}).get("solidDepth", 0))
+	return depth if depth > 0.0 else float(TILE_RENDER_SIZE)
+
+
 ## The top `fraction` of a large decoration's sprite -- its canopy -- redrawn over the
 ## entities so a character behind/under it is covered. Null for ordinary tiles.
 func tile_canopy(tile_id: int, fraction: float) -> AtlasTexture:

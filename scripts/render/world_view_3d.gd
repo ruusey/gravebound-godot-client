@@ -5,7 +5,8 @@ extends Node3D
 ## quads (MultiMesh), the walls extruded boxes (MultiMesh), and every prop,
 ## player, enemy, loot, portal and projectile a sprite in 3D -- the same art the
 ## 2D renderer draws. Standing things (props, characters) are upright Y-billboards
-## with a ground shadow. Projectiles lie flat on the floor exactly where and as the
+## with a ground shadow, except fixed-facing props and chests, which are solids that
+## stay put as the camera turns (SolidSprites). Projectiles lie flat on the floor exactly where and as the
 ## flat view draws them, so the camera's orbit only changes how they are seen. The
 ## ability effects, hit chips and particles are the real 2D drawers projected onto
 ## the floor; an effect with no target is turned with the orbit about its anchor, so
@@ -219,6 +220,9 @@ var _bar_texture: ImageTexture
 var _entity_queue := EntityQueue.new()
 ## Outlined copies of character, shot and prop art (the flat view's SpriteOutline).
 var _outlines := OutlinedTextures.new()
+## Fixed-facing props and chests, extruded from the same art (SolidSprites).
+var _solids: SolidSprites
+var _solid_entities: Array[MeshInstance3D] = []
 var _grey_wall := StandardMaterial3D.new()
 ## The dark edge strips along wall tops and corners (_build_wall_outline).
 var _wall_outline := StandardMaterial3D.new()
@@ -372,6 +376,7 @@ func _ready() -> void:
 	_grey_wall.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
 	_grey_wall.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_shadow = _make_shadow()
+	_solids = SolidSprites.new(_outlines)
 
 	_map_root = Node3D.new()
 	add_child(_map_root)
@@ -600,6 +605,7 @@ func _build_chunk(chunk: Vector2i) -> Node3D:
 	var layers := tiles.layers.keys()
 	layers.sort()
 	var wall_cells := {}   # texture -> Array[Vector2i]
+	var fixed_walls := {}  # texture -> keeps its face to the south only
 	var origin := chunk * MAP_CHUNK
 	for layer in layers:
 		var cells: Dictionary = tiles.layers[layer]
@@ -613,7 +619,10 @@ func _build_chunk(chunk: Vector2i) -> Node3D:
 					var texture := content.tile_texture(tile_id)
 					if not wall_cells.has(texture):
 						wall_cells[texture] = []
+						fixed_walls[texture] = content.tile_fixed_facing(tile_id)
 					wall_cells[texture].append(cell)
+				elif layer == COLLISION_LAYER and content.tile_fixed_facing(tile_id):
+					_add_solid(root, cell, tile_id, content.tile_texture(tile_id))
 				elif layer == COLLISION_LAYER and not FlatProps.lies_flat(content, tile_id):
 					# A collision-layer tile stands up as a 2.5D billboard, unless its art
 					# never reaches the ground; the projected ground paints that one flat.
@@ -626,7 +635,7 @@ func _build_chunk(chunk: Vector2i) -> Node3D:
 	var all_walls: Array = []
 	for texture in wall_cells:
 		var instance := MeshInstance3D.new()
-		instance.mesh = _build_wall_chunk(wall_cells[texture], _is_wall_at)
+		instance.mesh = _build_wall_chunk(wall_cells[texture], _is_wall_at, fixed_walls[texture])
 		instance.material_override = _wall_material_for(texture)
 		root.add_child(instance)
 		all_walls.append_array(wall_cells[texture])
@@ -693,6 +702,22 @@ func _add_prop(parent: Node3D, cell: Vector2i, tile_id: int, texture: Texture2D)
 		height, render, render, false, Color.WHITE, NAN, OutlinedTextures.PAD)
 
 
+## A fixed-facing prop: its art as a solid on the cell's centre, front to the south.
+func _add_solid(parent: Node3D, cell: Vector2i, tile_id: int, texture: Texture2D) -> void:
+	if texture == null or texture.get_width() <= 0:
+		return
+	var render := content.tile_render_size(tile_id)
+	var height := render * float(texture.get_height()) / float(texture.get_width())
+	var solid := _solids.mesh(texture, height, content.tile_solid_depth(tile_id))
+	if solid == null:
+		_add_prop(parent, cell, tile_id, texture)
+		return
+	var instance := MeshInstance3D.new()
+	instance.mesh = solid
+	instance.position = Vector3(cell.x * TILE + TILE * 0.5, 0.0, cell.y * TILE + TILE * 0.5)
+	parent.add_child(instance)
+
+
 func _wall_material_for(texture: Texture2D) -> StandardMaterial3D:
 	if texture == null:
 		return _grey_wall
@@ -715,9 +740,14 @@ func _wall_material_for(texture: Texture2D) -> StandardMaterial3D:
 ## is never seen, so dropping it removes that overdraw and the seam the
 ## overlapping cubes used to show. UVs split the 8x16 art the way the sprite is
 ## authored: top face v 0..0.5, the four sides v 0.5..1; the material's atlas
-## offset/scale then maps that onto the tile's region.
-func _build_wall_chunk(cells: Array, is_wall: Callable) -> ArrayMesh:
+## offset/scale then maps that onto the tile's region. A `fixed` wall (a shelf, a
+## banner) shows its front only on the south face, the way it faces in the flat
+## view, and its top art on the other three, so it doesn't seem to turn with the
+## orbit.
+func _build_wall_chunk(cells: Array, is_wall: Callable, fixed := false) -> ArrayMesh:
 	var h := TILE * 0.5
+	var back := 0.0 if fixed else 0.5
+	var back_end := 0.5 if fixed else 1.0
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for cell in cells:
@@ -728,11 +758,11 @@ func _build_wall_chunk(cells: Array, is_wall: Callable) -> ArrayMesh:
 		if not is_wall.call(Vector2i(cell.x, cell.y + 1)):
 			_wall_quad(builder, c + Vector3(-h, h, h), c + Vector3(h, h, h), c + Vector3(h, -h, h), c + Vector3(-h, -h, h), 0.5, 1.0)
 		if not is_wall.call(Vector2i(cell.x, cell.y - 1)):
-			_wall_quad(builder, c + Vector3(h, h, -h), c + Vector3(-h, h, -h), c + Vector3(-h, -h, -h), c + Vector3(h, -h, -h), 0.5, 1.0)
+			_wall_quad(builder, c + Vector3(h, h, -h), c + Vector3(-h, h, -h), c + Vector3(-h, -h, -h), c + Vector3(h, -h, -h), back, back_end)
 		if not is_wall.call(Vector2i(cell.x + 1, cell.y)):
-			_wall_quad(builder, c + Vector3(h, h, h), c + Vector3(h, h, -h), c + Vector3(h, -h, -h), c + Vector3(h, -h, h), 0.5, 1.0)
+			_wall_quad(builder, c + Vector3(h, h, h), c + Vector3(h, h, -h), c + Vector3(h, -h, -h), c + Vector3(h, -h, h), back, back_end)
 		if not is_wall.call(Vector2i(cell.x - 1, cell.y)):
-			_wall_quad(builder, c + Vector3(-h, h, -h), c + Vector3(-h, h, h), c + Vector3(-h, -h, h), c + Vector3(-h, -h, -h), 0.5, 1.0)
+			_wall_quad(builder, c + Vector3(-h, h, -h), c + Vector3(-h, h, h), c + Vector3(-h, -h, h), c + Vector3(-h, -h, -h), back, back_end)
 	builder.generate_normals()
 	return builder.commit()
 
@@ -819,6 +849,7 @@ func _place_entities(centre: Vector2) -> int:
 	var view := Rect2(centre - Vector2(ENTITY_RANGE, ENTITY_RANGE),
 		Vector2(ENTITY_RANGE, ENTITY_RANGE) * 2.0)
 	var used := 0
+	var solids := 0
 	var hide_self := _camera_distance < HIDE_SELF_DISTANCE
 	_entity_queue.screen = _screen_turn()
 	for item in _entity_queue.build(state, content, view):
@@ -838,6 +869,9 @@ func _place_entities(centre: Vector2) -> int:
 		if on_hitbox:
 			var body := float(item.get("body", size))
 			ground = Vector2(pos.x + body * 0.5, pos.y + body * 0.5)
+		if item.get("fixed", false) and _place_solid(solids, texture, ground, draw, float(item.get("depth", 0.0))):
+			solids += 1
+			continue
 		# Every body the flat view strokes: players, enemies, loot and portals. One
 		# standing on the ground (a portal) has no ring under it, as props don't.
 		if SpriteOutline.enabled:
@@ -850,7 +884,27 @@ func _place_entities(centre: Vector2) -> int:
 			draw.y, draw.x, size, bool(item["flip"]), item.get("modulate", Color.WHITE),
 			item.get("rotation", NAN), pad, on_hitbox)
 		_set_glow(_entities[used - 1], item.get("glow", LootArt.NO_GLOW), size, ground)
+	for i in range(solids, _solid_entities.size()):
+		_solid_entities[i].visible = false
 	return used
+
+
+## A fixed-facing body (a vault chest) as a solid standing on `ground`, `draw` its
+## art's size and `depth` deep (its width when 0). False when it can't be built,
+## for a billboard instead.
+func _place_solid(index: int, texture: Texture2D, ground: Vector2, draw: Vector2, depth: float) -> bool:
+	var solid := _solids.mesh(texture, draw.y, depth if depth > 0.0 else draw.x, SpriteOutline.enabled)
+	if solid == null:
+		return false
+	while _solid_entities.size() <= index:
+		var made := MeshInstance3D.new()
+		_sprite_root.add_child(made)
+		_solid_entities.append(made)
+	var instance := _solid_entities[index]
+	instance.mesh = solid
+	instance.position = Vector3(ground.x, 0.0, ground.y)
+	instance.visible = true
+	return true
 
 
 func _place(index: int, texture: Texture2D, xz: Vector2, height: float, width: float,
