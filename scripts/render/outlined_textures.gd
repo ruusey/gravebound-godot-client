@@ -59,7 +59,7 @@ func of(texture: Texture2D, scale: int, grounded := false) -> Texture2D:
 		return hit
 	if _baked.size() >= MAX_ENTRIES:
 		_baked.clear()
-	var image := image_of(texture)
+	var image := _image_of(texture)
 	var baked := ImageTexture.create_from_image(bake(image, scale, grounded)) if image != null else texture
 	_baked[key] = baked
 	return baked
@@ -102,8 +102,7 @@ static func bake(art: Image, scale: int, grounded := false) -> Image:
 	return out
 
 
-## The texture's pixels as a readable RGBA8 image; an atlas sheet is read back once.
-func image_of(texture: Texture2D) -> Image:
+func _image_of(texture: Texture2D) -> Image:
 	var image: Image
 	if texture is AtlasTexture:
 		var atlas: AtlasTexture = texture

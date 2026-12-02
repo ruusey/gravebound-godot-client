@@ -59,18 +59,6 @@ static func glow(tier: int, is_chest: bool) -> Color:
 	return Color(colour, GLOW_ALPHA)
 
 
-## Whether it keeps facing south in the 2.5D view (loot-containers.json
-## `fixedFacing`): a chest or a grave, not a bag.
-static func fixed_facing(content: GameData, tier: int, is_chest: bool) -> bool:
-	return bool(definition(content.library, tier, is_chest).get("fixedFacing", false))
-
-
-## How deep a fixed-facing container stands (loot-containers.json `solidDepth`),
-## 0 for as deep as it is wide.
-static func solid_depth(content: GameData, tier: int, is_chest: bool) -> float:
-	return maxf(float(definition(content.library, tier, is_chest).get("solidDepth", 0)), 0.0)
-
-
 static func texture(content: GameData, tier: int, is_chest: bool) -> AtlasTexture:
 	return content.sprites.atlas_for(definition(content.library, tier, is_chest))
 
