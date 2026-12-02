@@ -168,7 +168,7 @@ func upsert(table: Dictionary, id: int, kind: int) -> Dictionary:
 	if not table.has(id):
 		table[id] = {"id": id, "kind": kind, "snaps": [], "attacking": false,
 			"walk": WalkCycle.new(), "attack": AttackPose.new(),
-			"facing": "front", "facing_left": false}
+			"facing": "front", "facing_left": false, "facing_toward": Vector2.DOWN}
 	return table[id]
 
 

@@ -372,3 +372,30 @@ func test_a_bags_glow_and_shadow_lie_under_its_bottom_edge_not_across_it():
 	assert_lt(bag.get_child(0).global_position.y, bottom, "the shadow is under the bag")
 	assert_lt(bag.get_child(1).global_position.y, bottom, "the glow is under the bag")
 	assert_almost_eq(bag.get_child(1).global_position.y, WorldView3D.BAG_GLOW_LIFT, 0.001, "the glow stays on the floor")
+
+
+func test_the_screen_turn_maps_a_world_direction_where_the_camera_shows_it():
+	var at := Vector2(300, 300)
+	for camera in CAMERAS:
+		_aim_camera(at, camera[0], camera[1], 0.0)
+		var turn := view._screen_turn()
+		var origin := view._camera.unproject_position(Vector3(at.x, 0.0, at.y))
+		for direction in [Vector2.RIGHT, Vector2.DOWN, Vector2(0.6, -0.8)]:
+			var seen: Vector2 = view._camera.unproject_position(Vector3(at.x + direction.x * 50.0, 0.0,
+				at.y + direction.y * 50.0)) - origin
+			var mapped := turn.basis_xform(direction)
+			assert_almost_eq(mapped.normalized(), seen.normalized(), Vector2.ONE * 0.001,
+				"%s at %s" % [direction, camera])
+
+
+func test_walking_world_left_with_the_camera_turned_round_plays_the_screen_right_clip():
+	state.apply_packet("LoadPacket", {"players": [WireHelper.player(2, "them", Vector2(100, 100))]})
+	state.entities.players[2]["facing_toward"] = Vector2.LEFT
+	state.entities.players[2]["facing"] = "side"
+	state.entities.players[2]["facing_left"] = true
+	_aim_camera(Vector2(100, 100), PI, 55.0, 0.0)
+	view._place_entities(Vector2(100, 100))
+	assert_false(view._entities[0].flip_h, "world-left is screen-right with the view turned round")
+	_aim_camera(Vector2(100, 100), 0.0, 55.0, 0.0)
+	view._place_entities(Vector2(100, 100))
+	assert_true(view._entities[0].flip_h, "and screen-left from the default view")

@@ -29,6 +29,8 @@ var facing := ""
 ## Counts up without bound; the content layer decides where the clip ends.
 var frame := 0
 var facing_left := false
+## The world direction of the swing.
+var facing_toward := Vector2.DOWN
 
 var _remaining := 0.0
 var _frame_timer := 0.0
@@ -36,6 +38,7 @@ var _frame_timer := 0.0
 
 ## Starts, or restarts, a swing aimed along `direction` in world space.
 func begin(direction: Vector2) -> void:
+	facing_toward = direction
 	facing = clip_for(direction)
 	if facing == "side":
 		facing_left = direction.x < 0.0

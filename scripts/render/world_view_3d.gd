@@ -809,6 +809,7 @@ func _place_entities(centre: Vector2) -> int:
 		Vector2(ENTITY_RANGE, ENTITY_RANGE) * 2.0)
 	var used := 0
 	var hide_self := _camera_distance < HIDE_SELF_DISTANCE
+	_entity_queue.screen = _screen_turn()
 	for item in _entity_queue.build(state, content, view):
 		if hide_self and item.get("local", false):
 			continue
@@ -937,6 +938,13 @@ func _configure(sprite: Sprite3D, texture: Texture2D, xz: Vector2, height: float
 	# The node turns now, so the shadow undoes that to lie flat where it would.
 	flat_shadow.origin -= lift
 	shadow.transform = Transform3D(basis.inverse(), Vector3.ZERO) * flat_shadow
+
+
+## How world directions on the ground run on screen (y down), from the camera's
+## own axes, so a body walking screen-left plays its screen-left clip at any orbit.
+func _screen_turn() -> Transform2D:
+	var view := _camera.global_transform.basis
+	return Transform2D(Vector2(view.x.x, -view.y.x), Vector2(view.x.z, -view.y.z), Vector2.ZERO)
 
 
 ## Where a camera-facing body `height` tall goes to be seen centred on its hit

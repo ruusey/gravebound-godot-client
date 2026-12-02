@@ -25,6 +25,17 @@ static func of(direction: Vector2, previous := "front") -> String:
 	return "front" if direction.y > 0.0 else "back"
 
 
+## The clip and mirror for a world `heading` as the view shows it: `screen`
+## maps world directions to screen ones (identity in the flat view; the 2.5D
+## view's orbit turns it), so walking screen-left always plays screen-left.
+static func clip_on_screen(heading: Vector2, screen: Transform2D, previous: String) -> String:
+	return of(screen.basis_xform(heading), previous)
+
+
+static func mirrored_on_screen(heading: Vector2, screen: Transform2D, previous: bool) -> bool:
+	return mirrored(screen.basis_xform(heading), previous)
+
+
 ## Whether a side-facing clip is mirrored. Only horizontal movement changes
 ## it, so walking up after walking left stays mirrored.
 static func mirrored(direction: Vector2, previous := false) -> bool:

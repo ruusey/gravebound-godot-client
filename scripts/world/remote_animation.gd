@@ -32,5 +32,7 @@ static func advance(players: Dictionary, delta: float) -> void:
 		player["attack"].tick(delta)
 		# Remote players face where they are going, exactly as the local one
 		# does -- both reference clients derive it from velocity.
+		if velocity.length_squared() > Facing.MOVING_EPSILON:
+			player["facing_toward"] = velocity
 		player["facing_left"] = Facing.mirrored(velocity, player["facing_left"])
 		player["facing"] = Facing.of(velocity, player["facing"])

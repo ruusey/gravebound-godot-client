@@ -56,3 +56,33 @@ func test_standing_still_keeps_the_last_facing():
 	_walk(Vector2.ZERO)
 	assert_eq(state.local.facing, "side", "facing is not reset by stopping")
 	assert_false(state.local.moving)
+
+
+func _drawn(screen: Transform2D) -> Dictionary:
+	var queue := EntityQueue.new()
+	queue.screen = screen
+	for item in queue.build(state, data, Rect2(0, 0, 400, 400)):
+		if item.get("local", false):
+			return item
+	return {}
+
+
+func test_with_the_view_turned_round_walking_up_shows_the_front_clip():
+	_walk(Vector2(0, -1))
+	var turned := Transform2D(PI, Vector2.ZERO)
+	assert_eq(Facing.clip_on_screen(state.local.facing_toward, turned, state.local.facing), "front",
+		"world-up runs down the screen")
+	assert_eq(Facing.clip_on_screen(state.local.facing_toward, Transform2D.IDENTITY, state.local.facing), "back")
+
+
+func test_with_the_view_turned_round_walking_left_is_drawn_unmirrored():
+	_walk(Vector2(-1, 0))
+	assert_true(_drawn(Transform2D.IDENTITY)["flip"], "screen-left in the flat view")
+	assert_false(_drawn(Transform2D(PI, Vector2.ZERO))["flip"], "screen-right with the view turned round")
+
+
+func test_a_quarter_turn_makes_a_sideways_walk_a_front_or_back_clip():
+	_walk(Vector2(1, 0))
+	# World +x runs down the screen after this quarter turn.
+	var quarter := Transform2D(Vector2(0, 1), Vector2(-1, 0), Vector2.ZERO)
+	assert_eq(Facing.clip_on_screen(state.local.facing_toward, quarter, state.local.facing), "front")

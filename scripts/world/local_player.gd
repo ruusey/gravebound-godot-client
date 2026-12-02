@@ -46,6 +46,8 @@ var maxed_stats := 0
 ## the panel and the item actions read it.
 var inventory := Inventory.new()
 var facing := "front"
+## The world direction last walked or aimed, which the facing is read from.
+var facing_toward := Vector2.DOWN
 ## Which way a side-facing sprite is mirrored. The sheet only has a
 ## right-facing side clip, so walking left is that clip flipped. Kept here
 ## rather than read from live Input so a scripted render can reproduce it.
@@ -155,5 +157,6 @@ func equipped_weapon() -> Dictionary:
 func face_toward(direction: Vector2) -> void:
 	if direction.length_squared() <= 0.0001:
 		return
+	facing_toward = direction
 	facing_left = Facing.mirrored(direction, facing_left)
 	facing = Facing.of(direction, facing)

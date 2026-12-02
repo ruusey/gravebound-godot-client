@@ -22,6 +22,10 @@ const FEET_BIAS := 1 << 24
 const LAYER_STEP := 1 << 25
 const NO_EFFECTS: Array = []
 
+## World directions to screen directions, which pick the clips: the 2.5D view
+## sets its orbit here each frame; the flat view leaves it the identity.
+var screen := Transform2D.IDENTITY
+
 
 ## Everything the ground pass would draw this frame, in draw order.
 func build(state: RealmState, content: GameData, view: Rect2) -> Array:
@@ -91,10 +95,13 @@ func _queue_players(queue: Array, state: RealmState, content: GameData,
 			continue
 
 		var class_id: int = state.local.class_id if is_local else player.get("class_id", 0)
-		var facing: String = state.local.facing if is_local else player["facing"]
+		var heading: Vector2 = state.local.facing_toward if is_local else player.get("facing_toward", Vector2.DOWN)
+		var facing := Facing.clip_on_screen(heading,
+			screen, state.local.facing if is_local else player["facing"])
 		var action := "walk" if _is_moving(state, player, is_local) else "idle"
 		var frame: int = (state.local.walk if is_local else player["walk"]).frame
-		var mirrored: bool = state.local.facing_left if is_local else player["facing_left"]
+		var mirrored := Facing.mirrored_on_screen(heading,
+			screen, state.local.facing_left if is_local else player["facing_left"])
 
 		# A swing overrides all three: it names its own clip, it counts its own
 		# frames, and it faces where the shot went rather than where the feet
@@ -102,9 +109,11 @@ func _queue_players(queue: Array, state: RealmState, content: GameData,
 		var pose: AttackPose = state.local.attack if is_local else player["attack"]
 		if pose.is_active():
 			action = "attack"
-			facing = pose.facing
+			var aim := screen.basis_xform(pose.facing_toward)
+			facing = AttackPose.clip_for(aim)
 			frame = pose.frame
-			mirrored = pose.facing_left
+			if facing == "side":
+				mirrored = aim.x < 0.0
 		var texture := content.classes_art.frame(class_id, action, facing, frame, int(player.get("dye_id", 0)))
 		# Scale the sprite by the body size so /size visibly resizes the player;
 		# default size renders at the usual PLAYER_RENDER_SIZE.
@@ -167,7 +176,7 @@ func _queue_enemies(queue: Array, state: RealmState, content: GameData, view: Re
 				frame = pose.frame
 			texture = content.classes_art.frame(enemy_id, action, "side", frame)
 			if texture != null:
-				flip = enemy["facing_left"]
+				flip = Facing.mirrored_on_screen(enemy.get("facing_toward", Vector2.DOWN), screen, enemy["facing_left"])
 				draw = frame_size(texture, content.classes_art.cell_size(enemy_id), size)
 		if texture == null:
 			texture = content.enemy_texture(enemy_id)
