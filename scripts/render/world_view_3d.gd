@@ -473,6 +473,12 @@ func _follow_camera(centre: Vector2, delta: float) -> void:
 		# The distance at which this field of view frames what the orthographic view
 		# shows, closing to zero at the eye.
 		_camera_distance = CAM_ORTHO_SIZE / (2.0 * tan(deg_to_rad(fov) * 0.5)) * (1.0 - _descent)
+		# A perspective camera cuts the sun's shadows off at its max distance (an
+		# orthographic one ignores it), and Godot's default ends them long before the
+		# ground. They reach the fog's end, fading out where the fog begins.
+		var shadow_reach := _camera_distance + FOG_END
+		_sun.directional_shadow_max_distance = shadow_reach
+		_sun.directional_shadow_fade_start = (_camera_distance + FOG_BEGIN) / shadow_reach
 	_camera.far = _camera_distance + 5000.0
 	var target := Vector3(_cam_follow.x, EYE_HEIGHT * _descent, _cam_follow.y)
 	var basis := Basis.from_euler(Vector3(-pitch, _yaw, 0.0))
