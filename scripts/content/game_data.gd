@@ -379,7 +379,7 @@ func tile_light(tile_id: int) -> Dictionary:
 
 
 ## Every light-emitting tile id -> {color: Color, radius: reach in tiles,
-## flickers: bool}, parsed once from data.light. The one source of truth both
+## flickers: bool, lava: bool}, parsed once from data.light. The one source of truth both
 ## the 2D and 3D lighting scan against.
 func light_emitters() -> Dictionary:
 	if _light_emitters_built:
@@ -399,6 +399,7 @@ func light_emitters() -> Dictionary:
 			"color": Color.html(hex) if Color.html_is_valid(hex) else Color.WHITE,
 			"radius": strength,
 			"flickers": str(light.get("style", "steady")) == "flicker",
+			"lava": tile_is_lava(id),
 		}
 	return _light_emitters
 

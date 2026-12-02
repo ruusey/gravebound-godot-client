@@ -438,3 +438,29 @@ func test_enemies_loot_and_portals_are_outlined_like_players_when_outlines_are_o
 			assert_eq(sprite.texture is ImageTexture, outlined,
 				"billboard %d %s" % [index, "uses the outlined copy" if outlined else "is bare"])
 	SpriteOutline.enabled = was
+
+
+func test_a_lava_light_burns_at_the_lava_share_of_a_torch_and_flickers_from_it():
+	const LAVA := 9001
+	const TORCH := 9002
+	content.library.tiles[LAVA] = {"tileId": LAVA, "data": {"liquid": "lava",
+		"light": {"strength": 2.0, "color": "#ff6020", "style": "flicker"}}}
+	content.library.tiles[TORCH] = {"tileId": TORCH, "data": {"light": {"strength": 2.0, "color": "#ffc080"}}}
+	content._liquid_built = false
+	content._light_emitters_built = false
+	content._light_emitters.clear()
+	state.tiles.layers[0] = {Vector2i(1, 1): LAVA, Vector2i(3, 1): TORCH}
+	view._lava_energy = 0.7
+	view._index_all_emitters()
+	view._place_lights(Vector2(64, 48))
+	var by_cell := {}
+	for light in view._lights:
+		if light.visible:
+			by_cell[floori(light.position.x / 32.0)] = light
+	assert_almost_eq(by_cell[3].light_energy, view._torch_energy, 0.001, "a torch keeps the full energy")
+	assert_almost_eq(by_cell[1].light_energy, view._torch_energy * 0.7, 0.001, "lava burns at its share")
+	# Its flicker swings about that share (at most 18% either way), not a torch's.
+	state.settings.set_on("lighting", true)
+	view._light_frames = 1
+	view._update_lighting(0.37, Vector2(64, 48))
+	assert_almost_eq(by_cell[1].light_energy, view._torch_energy * 0.7, view._torch_energy * 0.7 * 0.18)

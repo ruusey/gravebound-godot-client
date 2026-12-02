@@ -156,6 +156,9 @@ const TORCH_ENERGY := 80.0
 ## clustered emitters (lava) overlap and blow out, so tightening it both makes a
 ## single candle glow and shrinks the bright-lava-vs-dim-candle gap.
 const LIGHT_REACH_MUL := 1.6
+## Native lights every lava cell in view, so a pool's overlapping lights glare;
+## there each lava light runs at this share of a torch's energy.
+const NATIVE_LAVA_ENERGY := 0.7
 ## Overworld/hub ambient reads like daylight -- the scene stands on its own and the
 ## torches/lava are warm accents over it, not the only light. A dark base with bright
 ## pools reads as a cave, wrong for a town; the drama lives in dungeons (DUNGEON_DIM).
@@ -285,6 +288,7 @@ var _max_lights := 12 if OS.has_feature("web") else 48
 var _light_range := LIGHT_RANGE if OS.has_feature("web") else 2400.0
 var _ground_px := 1024 if OS.has_feature("web") else GROUND_VIEWPORT_PX
 var _torch_energy := TORCH_ENERGY * (1.0 if OS.has_feature("web") else 1.5)
+var _lava_energy := 1.0 if OS.has_feature("web") else NATIVE_LAVA_ENERGY
 ## Effect target: native renders the cast animations at 2048, web at 1024.
 var _fx_px := 1024 if OS.has_feature("web") else 2048
 var _max_standing := 4 if OS.has_feature("web") else MAX_STANDING
@@ -1544,7 +1548,7 @@ func _update_lighting(delta: float, centre: Vector2) -> void:
 	for i in _lights.size():
 		var light := _lights[i]
 		if light.visible and light.get_meta("flickers", false):
-			light.light_energy = _torch_energy \
+			light.light_energy = float(light.get_meta("energy", _torch_energy)) \
 				* (1.0 + 0.12 * sin(_light_time * 9.0 + i * 1.7) + 0.06 * sin(_light_time * 23.0 + i))
 
 
@@ -1626,7 +1630,8 @@ func _place_lights(centre: Vector2) -> void:
 			light.light_color = kind["color"]
 			light.omni_range = float(kind["radius"]) * tile * LIGHT_REACH_MUL
 			light.set_meta("flickers", kind["flickers"])
-			light.light_energy = _torch_energy
+			light.light_energy = _torch_energy * (_lava_energy if kind.get("lava", false) else 1.0)
+			light.set_meta("energy", light.light_energy)
 
 
 ## The nearest wand/staff/tome bullets in flight, one travelling omni each.
