@@ -85,8 +85,13 @@ func apply_text_effect(data: Dictionary, entities: EntityRegistry,
 	if _merged_into_a_neighbour(label, at, colour):
 		return
 	_next_id += 1
-	texts.append({"id": _next_id, "base": label, "text": label, "pos": at - Vector2(0.0, _lane(at, info)),
-		"colour": colour, "life": LIFE, "count": 1, "info": info, "rise": 0.0})
+	var lane := _lane(at, info)
+	# The 2.5D view stands the number over its target's head (EntityOverlay), so it
+	# keeps who it is about, its anchor and its lane apart from the flat "pos".
+	texts.append({"id": _next_id, "base": label, "text": label, "pos": at - Vector2(0.0, lane),
+		"colour": colour, "life": LIFE, "count": 1, "info": info, "rise": 0.0,
+		"anchor": at, "lane": lane, "target_type": int(data.get("entityType", 0)),
+		"target_id": int(data.get("targetEntityId", 0))})
 
 
 func advance(delta: float) -> void:

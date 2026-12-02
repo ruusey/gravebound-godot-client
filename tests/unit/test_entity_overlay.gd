@@ -282,3 +282,71 @@ func test_in_2_5d_a_bags_preview_hangs_straight_down_the_screen_from_its_tile_at
 	probe.show_items([null])
 	probe.place(expected)
 	assert_eq(grid.position, probe.position, "under the bag on screen, not off along the world's y")
+
+
+## A stand-in turned 3D camera for the 2.5D number tests: world +x runs down the
+## screen and world -y (the flat view's up) runs right, at twice the scale.
+func _turned_camera() -> void:
+	overlay.project_3d = true
+	overlay.world_view = Rect2(-1000.0, -1000.0, 2000.0, 2000.0)
+	overlay.world_point = func(world: Vector2, height: float) -> Variant:
+		return Vector2(-world.y, world.x) * 2.0 + Vector2(300.0, 100.0) - Vector2(0.0, height * 2.0)
+	overlay.world_scale = func(_world: Vector2, _height: float) -> float: return 2.0
+
+
+func _number_centre() -> Vector2:
+	var label: Label = overlay._labels._numbers._live.values()[0]
+	return label.position + label.size * 0.5
+
+
+func test_in_2_5d_a_number_shows_over_its_targets_head_at_any_orbit():
+	state.apply_packet("LoadPacket", {"enemies": [WireHelper.enemy(5, 1, Vector2(40, 60))]})
+	# A shot that landed on the enemy's side: the number still goes over its head.
+	state.apply_packet("TextEffectPacket", {"textEffectId": 0, "entityType": GameConstants.ENTITY_ENEMY,
+		"targetEntityId": 5, "text": "42", "posX": 30.0, "posY": 70.0})
+	_turned_camera()
+	overlay.refresh()
+	assert_eq(overlay.texts, 1)
+	var enemy: Dictionary = state.entities.enemies[5]
+	var box: Rect2 = overlay._box(Transform2D(), state.entities.render_position(enemy), float(enemy.get("size", 16)))
+	var over_head := Vector2(box.get_center().x, box.position.y - EntityOverlay.NUMBER_CLEAR)
+	assert_almost_eq(_number_centre(), over_head, Vector2.ONE * 1.0, "centred over its body, clear of its bar")
+
+
+func test_in_2_5d_a_number_floats_straight_up_the_screen():
+	state.apply_packet("LoadPacket", {"enemies": [WireHelper.enemy(5, 1, Vector2(40, 60))]})
+	state.apply_packet("TextEffectPacket", {"textEffectId": 0, "entityType": GameConstants.ENTITY_ENEMY,
+		"targetEntityId": 5, "text": "42", "posX": 0.0, "posY": 0.0})
+	_turned_camera()
+	overlay.refresh()
+	var before := _number_centre()
+	state.advance(0.5, Vector2.ZERO, 0.0)
+	overlay.refresh()
+	var moved := _number_centre() - before
+	assert_almost_eq(moved.x, 0.0, 1.0, "not off along the world's y")
+	assert_almost_eq(moved.y, -DamageText.RISE_PX_PER_SEC * 0.5 * 2.0, 1.0, "up the screen at the view's scale")
+
+
+func test_in_2_5d_numbers_on_one_target_stack_up_the_screen():
+	state.apply_packet("LoadPacket", {"enemies": [WireHelper.enemy(5, 1, Vector2(40, 60))]})
+	for text in ["42", "17"]:
+		state.apply_packet("TextEffectPacket", {"textEffectId": 0, "entityType": GameConstants.ENTITY_ENEMY,
+			"targetEntityId": 5, "text": text, "posX": 0.0, "posY": 0.0})
+	_turned_camera()
+	overlay.refresh()
+	var first: Label = overlay._labels._numbers._live[1]
+	var second: Label = overlay._labels._numbers._live[2]
+	var first_centre := first.position + first.size * 0.5
+	var second_centre := second.position + second.size * 0.5
+	assert_almost_eq(second_centre.x, first_centre.x, 1.0)
+	assert_almost_eq(first_centre.y - second_centre.y, DamageText.STACK_STEP * 2.0, 1.0,
+		"the later one a step higher on screen")
+
+
+func test_in_2_5d_a_number_whose_target_is_gone_shows_over_its_spot():
+	state.apply_packet("TextEffectPacket", {"textEffectId": 0, "entityType": GameConstants.ENTITY_ENEMY,
+		"targetEntityId": 99, "text": "42", "posX": 30.0, "posY": 70.0})
+	_turned_camera()
+	overlay.refresh()
+	var spot: Vector2 = overlay.world_point.call(Vector2(30.0, 70.0), EntityOverlay.NUMBER_LIFT)
+	assert_almost_eq(_number_centre(), spot, Vector2.ONE * 1.0)

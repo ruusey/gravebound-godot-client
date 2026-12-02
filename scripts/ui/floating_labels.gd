@@ -33,11 +33,11 @@ func _init(root: Control) -> void:
 	_numbers = ControlPool.new(root, func() -> Control: return _label(TagStyles.damage_label()), true)
 
 
-## `exact` places the numbers (world point -> screen point, or null behind the
-## camera) and `ground` the captions under portals, graves and tiles the same way,
-## each in place of to_screen when given (the 2.5D view).
+## `over` places a number (its text entry -> screen point, or null behind the
+## camera) and `ground` the captions under portals, graves and tiles (world point ->
+## screen point), each in place of to_screen when given (the 2.5D view).
 func show_all(state: RealmState, content: GameData, to_screen: Transform2D, view: Rect2,
-		exact := Callable(), ground := Callable()) -> void:
+		over := Callable(), ground := Callable()) -> void:
 	captions = 0
 	texts = 0
 	tile_captions = 0
@@ -45,7 +45,7 @@ func show_all(state: RealmState, content: GameData, to_screen: Transform2D, view
 		_show_captions(state, to_screen, view, ground)
 		_show_graves(state, content, to_screen, view, ground)
 		_show_tile_labels(state, to_screen, view, ground)
-		_show_numbers(state, to_screen, view, exact)
+		_show_numbers(state, to_screen, view, over)
 	_captions.sweep()
 	_graves.sweep()
 	_tile_captions.sweep()
@@ -161,14 +161,14 @@ static func _under(to_screen: Transform2D, ground: Callable, world_topleft: Vect
 	return feet + Vector2(0.0, CAPTION_GAP)
 
 
-func _show_numbers(state: RealmState, to_screen: Transform2D, view: Rect2, exact: Callable) -> void:
+func _show_numbers(state: RealmState, to_screen: Transform2D, view: Rect2, over: Callable) -> void:
 	if not state.settings.is_on("show_damage_numbers"):
 		return
 	for text in state.texts.texts:
 		var at := DamageText.render_position(text)
 		if not view.has_point(at):
 			continue
-		var on_screen: Variant = exact.call(at) if exact.is_valid() else EntityOverlay.screen(to_screen, at)
+		var on_screen: Variant = over.call(text) if over.is_valid() else EntityOverlay.screen(to_screen, at)
 		if not on_screen is Vector2:
 			continue
 		# Pooled by the number's own id, so a label keeps its text (and its shaped

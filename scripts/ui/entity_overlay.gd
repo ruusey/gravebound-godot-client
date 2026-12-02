@@ -48,8 +48,12 @@ var _melee: MeleeReticle
 ## 2D camera's global mouse. Returns a Vector2, or anything else for "no aim".
 ## Wired by Main; only the melee reticle reads it.
 var world_aim: Callable = func() -> Variant: return null
-## How high over its hit a number shows when placed exactly: about a body's middle.
+## In the 2.5D view, how high over its spot a number shows when its target is gone:
+## about a body's middle.
 const NUMBER_LIFT := 24.0
+## How far over the top of a body, in screen pixels, its numbers start: clear of an
+## enemy's health bar (EntityTag.ENEMY_BAR_LIFT) with a 24 px number's lower half.
+const NUMBER_CLEAR := 28.0
 
 ## The 3D view drives these: with project_3d on, the overlay places names and bars
 ## and loot previews through world_point (see _box, _place_under), the rest
@@ -114,14 +118,14 @@ func refresh() -> void:
 	var grounded := null if exact else state
 	_bars.begin()
 	if state != null:
-		_show_players(to_screen, view)
+		_show_players(view)
 		_show_enemies(to_screen, view)
 	_player_tags.sweep()
 	_enemy_tags.sweep()
 	_bars.finish()
 	_melee.place(grounded, content, to_screen, world_aim.call())
 	_labels.show_all(state, content, to_screen, view,
-		_place_number if exact else Callable(), _place_ground if project_3d else Callable())
+		_place_text if project_3d else Callable(), _place_ground if project_3d else Callable())
 	_loot.show_all(state, content, to_screen, _root.size, _place_under if project_3d else Callable())
 	_vignette.follow(state, to_screen, _root.size)
 
@@ -133,8 +137,45 @@ static func screen(to_screen: Transform2D, world: Vector2, snap := true) -> Vect
 	return at.round() if snap else at
 
 
-func _place_number(world: Vector2) -> Variant:
-	return world_point.call(world, NUMBER_LIFT)
+## Where a number (a DamageText entry) shows in the 2.5D view: over the top of its
+## target's body as drawn on screen -- the square its name tag is laid around -- then
+## stacked and floated straight up the screen, as the flat view floats it up the map.
+## A world offset would only point up the screen with no orbit, and a number on the
+## ground spot would sit inside the standing body. With its target gone, it shows
+## over its spot instead. Null behind the camera.
+func _place_text(text: Dictionary) -> Variant:
+	var anchor: Vector2 = text.get("anchor", text["pos"])
+	var box: Variant = _target_box(int(text.get("target_type", 0)), int(text.get("target_id", 0)))
+	var at: Variant = Vector2(box.get_center().x, box.position.y - NUMBER_CLEAR) if box is Rect2 		else world_point.call(anchor, NUMBER_LIFT)
+	if not at is Vector2:
+		return null
+	var lift := float(text.get("lane", 0.0)) + float(text["rise"])
+	return at - Vector2(0.0, lift * world_scale.call(anchor, 0.0))
+
+
+## The square on screen a player or enemy is drawn in (see _box), or null when it is
+## not loaded or is behind the camera.
+func _target_box(entity_type: int, id: int) -> Variant:
+	if state == null:
+		return null
+	var local := state.local
+	if entity_type == GameConstants.ENTITY_PLAYER and local != null and local.is_present() and id == local.id:
+		return _player_box(local.render_position(), local.size, true)
+	var entity := state.entities.find(entity_type, id)
+	if entity.is_empty():
+		return null
+	var position := state.entities.render_position(entity)
+	if entity_type == GameConstants.ENTITY_PLAYER:
+		return _player_box(position, float(entity.get("size", GameConstants.PLAYER_SIZE)), false)
+	return _box(world_projector, position, float(entity.get("size", 16)))
+
+
+## A player's square: drawn at the render size scaled to its body (/size), like
+## EntityQueue draws it, centred on its `body_size` hit square.
+func _player_box(position: Vector2, body_size: float, snap: bool) -> Variant:
+	var render_world := float(GameConstants.PLAYER_RENDER_SIZE) * (body_size / float(GameConstants.PLAYER_SIZE))
+	var to_screen := world_projector if project_3d else get_viewport().get_canvas_transform()
+	return _box(to_screen, position, render_world, snap, body_size)
 
 
 func _place_ground(world: Vector2) -> Variant:
@@ -180,7 +221,7 @@ func bar_count() -> int:
 	return _bars.count()
 
 
-func _show_players(to_screen: Transform2D, view: Rect2) -> void:
+func _show_players(view: Rect2) -> void:
 	var local := state.local
 	var on: GameSettings = state.settings
 	# Settings read once a frame, not once a player.
@@ -203,10 +244,9 @@ func _show_players(to_screen: Transform2D, view: Rect2) -> void:
 		# Scale the tag to the player's body (/size), matching EntityQueue's render
 		# size, so the name/bars stay pinned below a resized player.
 		var body_size: float = local.size if is_local else float(player.get("size", GameConstants.PLAYER_SIZE))
-		var render_world := float(GameConstants.PLAYER_RENDER_SIZE) * (body_size / float(GameConstants.PLAYER_SIZE))
 		# Local player's tag stays snapped (crisp, camera-aligned); a remote player's
 		# glides sub-pixel with its body so the two don't drift apart at low speed.
-		var box: Variant = _box(to_screen, position, render_world, is_local, body_size)
+		var box: Variant = _player_box(position, body_size, is_local)
 		if box == null:
 			continue
 		var size: float = box.size.x
