@@ -16,7 +16,7 @@ extends Node2D
 ## the tile lights are warm ACCENTS over it, not the only illumination. A dark base
 ## with bright pools reads as a cave -- wrong for a town. Dungeons get the drama via
 ## DUNGEON_DARKEN. Slight cool tint so the warm candles pop against it.
-const AMBIENT := Color(0.78, 0.79, 0.85)
+const AMBIENT := Color(0.86, 0.87, 0.94)
 ## How much a (non-vault) dungeon drops the ambient below the overworld -- this is
 ## where real darkness and light-pool contrast belong, not the hub.
 const DUNGEON_DARKEN := 0.375
