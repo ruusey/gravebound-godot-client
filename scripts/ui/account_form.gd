@@ -16,6 +16,9 @@ signal status_changed(text: String, is_error: bool)
 
 var data_service: DataService
 var guest := GuestAccount.new()
+## Set by a registration until its sign-in is sent, so the screen can ask for
+## the welcome email's code.
+var just_registered := false
 
 var email: LineEdit
 var password: LineEdit
@@ -122,6 +125,7 @@ func _on_reset_done(reset_email: String) -> void:
 func _on_registered(new_email: String, new_password: String) -> void:
 	show_sign_in()
 	prefill(new_email, new_password)
+	just_registered = true
 	submitted.emit()
 
 

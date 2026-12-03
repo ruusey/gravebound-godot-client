@@ -438,13 +438,45 @@ func test_both_picker_tabs_show_when_the_screen_has_room():
 func test_an_unconfirmed_email_gets_a_reminder_after_signing_in():
 	await _sign_in([{"characterUuid": "c1", "characterClass": 2, "stats": {"classId": 2}}])
 	backend.push_json(200, {"email": "me@example.com", "verified": false, "available": true})
-	await screen._remind_unconfirmed_email()
+	await screen._check_email(false)
 	assert_string_contains(screen._status.text, "Change email")
+	assert_false(screen._confirm_email.visible, "only a new account is asked for the code")
 
 
 func test_no_reminder_while_email_cannot_be_sent():
 	await _sign_in([{"characterUuid": "c1", "characterClass": 2, "stats": {"classId": 2}}])
 	screen.set_status("")
 	backend.push_json(200, {"email": "me@example.com", "verified": false, "available": false})
-	await screen._remind_unconfirmed_email()
+	await screen._check_email(false)
 	assert_eq(screen._status.text, "")
+
+
+func test_a_guest_is_not_asked_to_confirm_its_made_up_email():
+	await _sign_in([])
+	screen.set_status("")
+	backend.push_json(200, {"email": "guest_1@grave-bound.com", "verified": false, "guest": true, "available": true})
+	await screen._check_email(false)
+	assert_eq(screen._status.text, "")
+
+
+func test_a_new_account_is_asked_for_the_welcome_emails_code():
+	screen._form.show_register()
+	var form: RegisterForm = screen._form.register
+	form.account_name.text = "Newbie"
+	form.email.text = "new@example.com"
+	form.password.text = "hunter2"
+	backend.push_json(200, {"accountGuid": "g"})
+	backend.push_json(200, {"accountGuid": "g", "token": "t"})
+	backend.push_json(200, ACCEPTED)
+	backend.push_json(200, {"characters": []})
+	backend.push_json(200, {"email": "new@example.com", "verified": false, "available": true})
+	form.button.pressed.emit()
+	await wait_process_frames(2)
+	assert_true(screen._confirm_email.visible)
+	assert_string_contains(screen._confirm_email.message.text, "new@example.com")
+	assert_false(screen._form.just_registered, "asked once")
+	screen._confirm_email.code.text = "123456"
+	backend.push_json(200, {"email": "new@example.com"})
+	await screen._confirm_email.confirm()
+	assert_false(screen._confirm_email.visible)
+	assert_string_contains(screen._status.text, "Email confirmed")

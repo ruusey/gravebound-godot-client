@@ -162,6 +162,16 @@ func change_email(current_password: String, new_email: String) -> Dictionary:
 	return {"success": true, "result": response["body"]}
 
 
+## A new code for the account's own unconfirmed address. {success, result}.
+func resend_email_code() -> Dictionary:
+	if token == "":
+		return {"success": false, "result": "Not signed in."}
+	var response := await send(HTTPClient.METHOD_POST, "/admin/account/email/resend", "", true)
+	if not response["ok"]:
+		return {"success": false, "result": response["error"]}
+	return {"success": true, "result": response["body"]}
+
+
 ## Change email, step two: the code from the new address. {success, result};
 ## result is the account's email once it has changed.
 func confirm_email(code: String) -> Dictionary:

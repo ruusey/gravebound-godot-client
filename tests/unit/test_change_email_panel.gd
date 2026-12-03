@@ -31,6 +31,13 @@ func test_open_shows_a_confirmed_email_and_leaves_the_field_empty():
 	assert_eq(panel.new_email.text, "")
 
 
+func test_a_guests_made_up_address_is_not_put_in_the_field():
+	backend.push_json(200, {"email": "guest_1@grave-bound.com", "verified": false, "guest": true, "available": true})
+	await panel.open()
+	assert_string_contains(panel.current_label.text, "guest account")
+	assert_eq(panel.new_email.text, "")
+
+
 func test_send_code_needs_the_password_first():
 	panel.visible = true
 	panel.new_email.text = "new@example.com"

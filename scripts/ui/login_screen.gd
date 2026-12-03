@@ -58,6 +58,7 @@ var _stage: CharacterStage
 var _terms: TermsGate
 var _change_password: ChangePasswordPanel
 var _change_email: ChangeEmailPanel
+var _confirm_email: ConfirmEmailPanel
 
 
 func _init(service: DataService = null, content: GameData = null) -> void:
@@ -158,6 +159,9 @@ func _ready() -> void:
 	_change_email = ChangeEmailPanel.new(data_service)
 	_change_email.changed.connect(_on_email_changed)
 	add_child(_change_email)
+	_confirm_email = ConfirmEmailPanel.new(data_service)
+	_confirm_email.confirmed.connect(func(_email: String) -> void: set_status("Email confirmed. Welcome to GraveBound!"))
+	add_child(_confirm_email)
 	# Every field and button a thumb's height: a phone signs in here too.
 	for part in [_form, _account, _terms]:
 		TouchSize.grow_all(part)
@@ -303,13 +307,15 @@ func _on_login_pressed() -> void:
 	if _form.email_text() == "":
 		set_status("Enter an email address.", true)
 		return
+	var registered := _form.just_registered
+	_form.just_registered = false
 	_form.set_busy(true)
 	set_status("Signing in to %s ..." % data_service.base_url)
 	var got: Dictionary = await AccountSignIn.sign_in(data_service, _form.email_text(),
 		_form.password_text(), _terms.ask)
 	_listed(got)
 	if got["success"]:
-		_remind_unconfirmed_email()
+		_check_email(registered)
 
 
 ## Desktop auto-login: list the account's characters with the saved session token,
@@ -324,7 +330,7 @@ func resume(email: String) -> void:
 	if got["success"]:
 		last_email.save(email)
 		_listed(got)
-		_remind_unconfirmed_email()
+		_check_email(false)
 	else:
 		saved_session.forget()
 		data_service.sign_out()
@@ -372,10 +378,16 @@ func _on_email_changed(email: String) -> void:
 	set_status("Your email is now %s and confirmed." % email)
 
 
-## An account without a confirmed email can't get a reset code, so say so after
-## a sign-in (not after a death). Quiet while the service can't send email at all.
-func _remind_unconfirmed_email() -> void:
+## After a sign-in (not after a death): a new account is asked for the welcome
+## email's code; any other account without a confirmed email gets a reminder,
+## since it can't get a reset code. Quiet for guests, and while the service
+## can't send email at all.
+func _check_email(registered: bool) -> void:
 	var account: Dictionary = await data_service.account_email()
-	if account.is_empty() or not account.get("available", false) or account.get("verified", false):
+	if account.is_empty() or not account.get("available", false) or account.get("verified", false) \
+			or account.get("guest", false):
+		return
+	if registered:
+		_confirm_email.open(str(account.get("email", "")))
 		return
 	set_status("Your email isn't confirmed, so a forgotten password can't be reset. Use Change email to confirm it.")

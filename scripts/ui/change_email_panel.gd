@@ -96,14 +96,18 @@ func open() -> void:
 	var account: Dictionary = await data_service.account_email()
 	if account.is_empty():
 		return
-	show_account(str(account.get("email", "")), bool(account.get("verified", false)))
+	show_account(str(account.get("email", "")), bool(account.get("verified", false)),
+		bool(account.get("guest", false)))
 
 
 ## The account's email and whether it is confirmed. An unconfirmed one is
-## put in the field, so confirming it is just the password and Send code.
-func show_account(email: String, verified: bool) -> void:
+## put in the field, so confirming it is just the password and Send code; a
+## guest's made-up address is not.
+func show_account(email: String, verified: bool, guest := false) -> void:
 	if verified:
 		current_label.text = "Your email: %s (confirmed)" % email
+	elif guest:
+		current_label.text = "Your email: %s (guest account). Enter a real one to confirm it." % email
 	else:
 		current_label.text = ("Your email: %s (not confirmed). Confirm it, or enter a real one, "
 			+ "so a forgotten password can be reset by email.") % email
