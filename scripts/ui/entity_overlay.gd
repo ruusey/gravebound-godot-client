@@ -125,7 +125,8 @@ func refresh() -> void:
 	_bars.finish()
 	_melee.place(grounded, content, to_screen, world_aim.call())
 	_labels.show_all(state, content, to_screen, view,
-		_place_text if project_3d else Callable(), _place_ground if project_3d else Callable())
+		_place_text if project_3d else Callable(), _place_ground if project_3d else Callable(),
+		_place_under if project_3d else Callable())
 	_loot.show_all(state, content, to_screen, _root.size, _place_under if project_3d else Callable())
 	_vignette.follow(state, to_screen, _root.size)
 

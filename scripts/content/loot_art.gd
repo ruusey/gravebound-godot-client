@@ -64,6 +64,16 @@ static func texture(content: GameData, tier: int, is_chest: bool) -> AtlasTextur
 	return content.sprites.atlas_for(definition(content.library, tier, is_chest))
 
 
+## How far below its tile's centre a container's art ends, in world pixels:
+## where whatever hangs under it (caption, item grid) starts. Never less than
+## half a tile, so a small bag's grid still starts at the tile's bottom edge.
+static func drop(content: GameData, container: Dictionary) -> float:
+	if content == null:
+		return float(GameConstants.TILE_SIZE) / 2.0
+	var art := rect(content, Vector2.ZERO, int(container.get("tier", 0)), is_chest(container))
+	return maxf(float(GameConstants.TILE_SIZE) / 2.0, art.size.y / 2.0)
+
+
 ## The rect it is drawn in: its drawSize in pixels when the table sets one,
 ## else the whole tile or half of it -- always centred on the tile.
 static func rect(content: GameData, position: Vector2, tier: int, is_chest: bool) -> Rect2:

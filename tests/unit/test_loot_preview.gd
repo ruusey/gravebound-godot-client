@@ -59,6 +59,39 @@ func test_a_bag_gets_its_grid_centred_under_it_with_each_items_icon():
 	assert_eq(grid._icons[0].mouse_filter, Control.MOUSE_FILTER_IGNORE)
 
 
+func test_a_graves_name_hangs_under_its_art_and_its_items_under_the_name():
+	content.library.loot_containers[5] = {"spriteKey": "gravebound-misc.png", "row": 4, "col": 6,
+		"fullSize": false, "drawSize": 48}
+	state.apply_packet("LoadPacket", {"containers": [{"lootContainerId": 7, "tier": 5, "isChest": false,
+		"items": _items([100]), "pos": {"x": 64.0, "y": 64.0},
+		"grave": [{"name": "Ruu", "classId": 0, "level": 17}]}]})
+	overlay.refresh()
+	# The 48 px grave is centred on the tile's middle (80, 80), so it ends at y 104.
+	var caption: Label = overlay._labels._graves._live[7]
+	assert_eq(caption.text, "Ruu lvl 17")
+	assert_eq(caption.position.y, 104.0 + FloatingLabels.CAPTION_GAP, "just under the grave, not inside it")
+	var grid := overlay._loot.preview(7)
+	assert_eq(grid.position.y, roundf(104.0 + FloatingLabels.caption_room() + LootPreview.DROP),
+		"the items under the name")
+	assert_gte(grid.position.y, caption.position.y + caption.size.y - 1.0, "clear of the caption")
+
+
+func test_in_the_3d_view_a_graves_name_hangs_its_art_s_half_height_under_its_middle():
+	content.library.loot_containers[5] = {"spriteKey": "gravebound-misc.png", "row": 4, "col": 6,
+		"fullSize": false, "drawSize": 48}
+	state.apply_packet("LoadPacket", {"containers": [{"lootContainerId": 7, "tier": 5, "isChest": false,
+		"items": [], "pos": {"x": 64.0, "y": 64.0}, "grave": [{"name": "Ruu", "level": 3}]}]})
+	var asked := []
+	var hang := func(world: Vector2, drop: float) -> Variant:
+		asked.append([world, drop])
+		return Vector2(world.x, world.y + drop * 2.0)
+	overlay._labels.show_all(state, content, Transform2D.IDENTITY, Rect2(-1000, -1000, 2000, 2000),
+		Callable(), Callable(), hang)
+	assert_eq(asked, [[Vector2(80, 80), 24.0]], "from the tile's middle, half the 48 px art down")
+	var caption: Label = overlay._labels._graves._live[7]
+	assert_eq(caption.position.y, 80.0 + 48.0 + FloatingLabels.CAPTION_GAP)
+
+
 func test_every_bag_on_screen_gets_one_not_only_the_one_underfoot():
 	state.local.position = Vector2.ZERO
 	_drop(1, Vector2.ZERO, _items([100]))

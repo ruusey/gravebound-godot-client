@@ -54,9 +54,11 @@ func preview_parent() -> Control:
 	return _root
 
 
-static func anchor(to_screen: Transform2D, position: Vector2) -> Vector2:
-	var tile := float(GameConstants.TILE_SIZE)
-	return EntityOverlay.screen(to_screen, position + Vector2(tile / 2.0, tile))
+## Under the container's art: `drop` world pixels below its tile's centre.
+static func anchor(to_screen: Transform2D, position: Vector2,
+		drop := float(GameConstants.TILE_SIZE) / 2.0) -> Vector2:
+	var half := float(GameConstants.TILE_SIZE) / 2.0
+	return EntityOverlay.screen(to_screen, position + Vector2(half, half + drop))
 
 
 func _show(id: int, state: RealmState, content: GameData, to_screen: Transform2D, on_screen: Rect2,
@@ -67,13 +69,17 @@ func _show(id: int, state: RealmState, content: GameData, to_screen: Transform2D
 	if items.is_empty() and not chest:
 		return
 	var position := state.entities.render_position(container)
-	var at := anchor(to_screen, position)
+	var drop := LootArt.drop(content, container)
+	var at := anchor(to_screen, position, drop)
 	if under.is_valid():
 		var half := float(GameConstants.TILE_SIZE) / 2.0
-		var placed: Variant = under.call(position + Vector2(half, half), half)
+		var placed: Variant = under.call(position + Vector2(half, half), drop)
 		if not placed is Vector2:
 			return
 		at = placed
+	# A grave's name hangs right under it; its items go under the name.
+	if not (container.get("grave", {}) as Dictionary).is_empty():
+		at += Vector2(0.0, FloatingLabels.caption_room())
 	if not on_screen.has_point(at):
 		return
 	var grid: LootPreview = _pool.acquire(id)

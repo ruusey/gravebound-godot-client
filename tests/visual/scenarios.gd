@@ -964,7 +964,7 @@ static func _grave(state: RealmState) -> void:
 	_entities(state)
 	state.apply_packet("LoadPacket", {"containers": [
 		{"lootContainerId": 20, "tier": 5, "isChest": false, "items": [_item(51)],
-			"pos": {"x": 48.0, "y": 104.0}},
+			"pos": {"x": 48.0, "y": 104.0}, "grave": [{"name": "Mingau", "classId": 2, "level": 17}]},
 		{"lootContainerId": 21, "tier": 1, "isChest": false, "items": [_item(846)],
 			"pos": {"x": 112.0, "y": 104.0}}]})
 
