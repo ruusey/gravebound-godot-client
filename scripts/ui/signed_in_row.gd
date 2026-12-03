@@ -5,13 +5,14 @@ extends HBoxContainer
 ## who is signed in, and a way out. Both references leave the sign-in
 ## behind at this point; keeping the form under the characters ran the
 ## Enter realm button off the bottom of a phone's rows. Buy Fame sits
-## beside Sign out while the data service is selling fame.
+## beside Sign out while the data service is selling fame, and Change
+## password beside it whenever a handler is given.
 
 var _name: Label
 var _buy_fame: Button
 
 
-func _init(on_sign_out: Callable, on_buy_fame := Callable()) -> void:
+func _init(on_sign_out: Callable, on_buy_fame := Callable(), on_change_password := Callable()) -> void:
 	visible = false
 	_name = Label.new()
 	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -20,6 +21,8 @@ func _init(on_sign_out: Callable, on_buy_fame := Callable()) -> void:
 	if on_buy_fame.is_valid():
 		_buy_fame = InventoryLayout.button(self, "Buy Fame", on_buy_fame)
 		_buy_fame.visible = false
+	if on_change_password.is_valid():
+		InventoryLayout.button(self, "Change password", on_change_password)
 	InventoryLayout.button(self, "Sign out", on_sign_out)
 
 

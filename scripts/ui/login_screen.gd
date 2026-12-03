@@ -56,6 +56,7 @@ var _panel: PanelContainer
 var _status: Label
 var _stage: CharacterStage
 var _terms: TermsGate
+var _change_password: ChangePasswordPanel
 
 
 func _init(service: DataService = null, content: GameData = null) -> void:
@@ -129,7 +130,7 @@ func _ready() -> void:
 		saved_session.forget()
 		forget_characters("Signed out."), func() -> void:
 			if buy_fame.is_valid():
-				buy_fame.call())
+				buy_fame.call(), func() -> void: _change_password.open())
 	column.add_child(_account)
 
 	if PhoneLayout.on:
@@ -149,6 +150,9 @@ func _ready() -> void:
 
 	_terms = TermsGate.new()
 	add_child(_terms)
+	_change_password = ChangePasswordPanel.new(data_service)
+	_change_password.changed.connect(func() -> void: set_status("Password changed.", false))
+	add_child(_change_password)
 	# Every field and button a thumb's height: a phone signs in here too.
 	for part in [_form, _account, _terms]:
 		TouchSize.grow_all(part)

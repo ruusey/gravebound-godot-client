@@ -128,6 +128,18 @@ func register(email: String, password: String, account_name: String, guest: bool
 	return {"success": true, "result": response["body"]}
 
 
+## Changes the signed-in account's password; the session stays signed in.
+## Returns {success, result}, the reason on failure.
+func change_password(current: String, new_password: String) -> Dictionary:
+	if token == "":
+		return {"success": false, "result": "Not signed in."}
+	var body := JSON.stringify({"currentPassword": current, "newPassword": new_password})
+	var response := await send(HTTPClient.METHOD_POST, "/admin/account/password", body, true)
+	if not response["ok"]:
+		return {"success": false, "result": response["error"]}
+	return {"success": true, "result": response["body"]}
+
+
 ## The fame packages on sale, {enabled, currency, packages}; {} on failure.
 func fame_packages() -> Dictionary:
 	if token == "":

@@ -26,3 +26,13 @@ func test_no_buy_fame_without_a_handler():
 	var row: SignedInRow = autofree(SignedInRow.new(func() -> void: pass))
 	row.show_buy_fame(true)
 	assert_eq(_buttons(row).map(func(button: Button) -> String: return button.text), ["Sign out"])
+
+
+func test_change_password_sits_before_sign_out():
+	var opened := [0]
+	var row: SignedInRow = autofree(SignedInRow.new(func() -> void: pass, Callable(),
+		func() -> void: opened[0] += 1))
+	var texts: Array = _buttons(row).map(func(button: Button) -> String: return button.text)
+	assert_eq(texts, ["Change password", "Sign out"])
+	_buttons(row)[0].pressed.emit()
+	assert_eq(opened[0], 1)
