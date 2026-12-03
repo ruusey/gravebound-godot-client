@@ -76,7 +76,20 @@ static func _damage_lines(definition: Dictionary, invested: int, stats: Dictiona
 	var out: Array = [[header, PIERCE_COLOUR if pierces else DAMAGE_COLOUR]]
 	if not parts.is_empty():
 		out.append(["= " + " ".join(parts), MUTED])
+	var max_hp_text := _max_hp_damage_text(definition, total)
+	if max_hp_text != "":
+		out.append([max_hp_text, DAMAGE_COLOUR])
 	return out
+
+
+## "+2% of enemy max HP (up to 1380)": the max-health bonus each hit adds, capped at a multiple of its damage.
+static func _max_hp_damage_text(definition: Dictionary, damage: float) -> String:
+	var percent := float(definition.get("maxHpDamagePct", 0))
+	if percent <= 0.0:
+		return ""
+	var cap := float(definition.get("maxHpDamageCap", 0))
+	var text := "+%s%% of enemy max HP" % _number(percent)
+	return text + (" (up to %d)" % int(damage * cap) if cap > 0.0 else "")
 
 
 ## MP, cooldown, cast time and reach on one line, all point-adjusted.
