@@ -33,8 +33,8 @@ func _init(net_client: GraveBoundClient, ability_caster: AbilityCaster,
 	skills = skills_panel
 
 
-func tick(_delta: float) -> void:
-	caster.track_shield_aim()
+func tick(delta: float) -> void:
+	caster.track_shield_aim(delta)
 	if not client.is_in_game() or keyboard_captured.call():
 		_held.clear()
 		return

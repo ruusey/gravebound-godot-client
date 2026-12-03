@@ -261,6 +261,8 @@ var _brightness := 1.0
 
 var _fx_viewport: SubViewport
 var _fx_renderer: EffectRenderer
+## Raised arc shields, standing on billboards.
+var _shield_boards: ArcShieldBoards
 ## One canvas item per effect, so each can turn about its own anchor.
 var _fx_slot_root: Node2D
 var _fx_slots: Array[EffectSlot] = []
@@ -1281,7 +1283,11 @@ func _build_effect_ground() -> void:
 	_fx_renderer.state = state
 	_fx_renderer.include_effects = false
 	_fx_renderer.cast_bars = false
+	_fx_renderer.shield_footprint = true
 	_fx_viewport.add_child(_fx_renderer)
+	_shield_boards = ArcShieldBoards.new()
+	_shield_boards.setup(_sprite_root, _fx_viewport.msaa_2d)
+	add_child(_shield_boards)
 	_collision = CollisionOverlay.new()
 	_collision.state = state
 	_collision.content = content
@@ -1308,6 +1314,8 @@ func _build_effect_ground() -> void:
 
 func _update_effects(centre: Vector2) -> void:
 	_place_cast_bars()
+	var right := _camera.global_transform.basis.x
+	_shield_boards.update(state, Vector2(right.x, right.z).normalized())
 	if state.abilities.effects.is_empty():
 		_hide_standing_from(0)
 	# The 16 MB ground viewport is re-rendered only while there is something to show;

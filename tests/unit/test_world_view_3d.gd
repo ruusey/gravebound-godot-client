@@ -505,3 +505,22 @@ func test_a_wall_with_top_and_front_art_is_a_block():
 	_settle(Vector2(64, 64))
 	assert_true(view._is_wall_at(Vector2i(2, 2)))
 	assert_gt(_wall_vertices(), 0)
+
+
+func test_a_raised_arc_shield_stands_as_a_billboard_at_its_middle_over_a_floor_line():
+	state.abilities.local_shield = {"ability": 13025, "aim": Vector2(0, -100), "angle": -PI / 2.0, "distance": 100.0,
+		"shape": {"arc": 20.0, "thickness": 10.0, "range": 160.0, "follow": 250.0}}
+	assert_true(view._fx_renderer.shield_footprint, "the floor draws only the shield's line")
+	view._shield_boards.update(state, Vector2.RIGHT)
+	var sprite: Sprite3D = view._shield_boards._sprites[0]
+	var middle := state.local.render_centre() + Vector2(0, -100)
+	assert_true(sprite.visible)
+	assert_eq(sprite.billboard, BaseMaterial3D.BILLBOARD_ENABLED, "facing the camera like the props")
+	assert_almost_eq(sprite.position, Vector3(middle.x, 0.0, middle.y), Vector3.ONE * 0.01)
+	var size := Vector2(view._shield_boards._viewports[0].size)
+	var bottom := sprite.offset.y - size.y * 0.5
+	var ground_row: float = view._shield_boards._boards[0].transform.origin.y
+	assert_almost_eq(bottom + (size.y - ground_row), 0.0, 1.0, "the curtain's foot sits on the floor")
+	state.abilities.local_shield = {}
+	view._shield_boards.update(state, Vector2.RIGHT)
+	assert_false(sprite.visible, "it goes when the shield drops")

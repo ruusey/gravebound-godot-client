@@ -35,7 +35,8 @@ var global_until := 0
 ## filled in by AbilityCaster}, from ArcShieldPacket.
 var shields := {}
 ## The local player's raised shield, drawn from the cursor rather than the
-## server's echo: {"ability": id, "aim": world point, "shape": its arc}, or empty.
+## server's echo: {"ability": id, "aim": world point, "shape": its arc, "angle" and
+## "distance": where it has drifted to round the player}, or empty.
 var local_shield := {}
 ## playerId -> the cast in progress.
 var casts := {}

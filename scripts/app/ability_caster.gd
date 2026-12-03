@@ -59,8 +59,9 @@ func cursor() -> Vector2:
 
 
 ## Each frame: while an arc shield is raised, tell the server where the cursor
-## is (only when it moved, at most every AIM_SEND_MS) and keep it for drawing.
-func track_shield_aim() -> void:
+## is (only when it moved, at most every AIM_SEND_MS) and drift the drawn arc
+## after it at the shield's own pace, as the server does.
+func track_shield_aim(delta: float) -> void:
 	var abilities := state.abilities
 	# The renderer has no game data, so each shown shield carries its arc's shape.
 	for shown in abilities.shields.values():
@@ -72,7 +73,10 @@ func track_shield_aim() -> void:
 		_aim_sent = Vector2.INF
 		return
 	var at := cursor()
-	abilities.local_shield = {"ability": shield_id, "aim": at, "shape": content.abilities.arc_shield(shield_id)}
+	if int(abilities.local_shield.get("ability", 0)) != shield_id:
+		abilities.local_shield = {"ability": shield_id, "shape": content.abilities.arc_shield(shield_id)}
+	abilities.local_shield["aim"] = at
+	ArcShield.follow(abilities.local_shield, state.local.centre(), at, abilities.local_shield["shape"], delta * 1000.0)
 	var now := abilities.now()
 	if now - _aim_sent_at < AIM_SEND_MS or at.distance_to(_aim_sent) < AIM_SEND_PX:
 		return

@@ -34,6 +34,8 @@ var drawn := 0
 var include_effects := true
 ## Off when the cast bars stand over the heads instead (the 2.5D view).
 var cast_bars := true
+## Shields as a faint line on the floor only: the 2.5D view stands them up on billboards.
+var shield_footprint := false
 var _own := SortedEffects.new()
 
 
@@ -90,7 +92,7 @@ func paint(canvas: CanvasItem, realm: RealmState, view: Rect2) -> int:
 		var alpha := 1.0 - clampf(float(now - ring["started"]) / float(AbilityState.RING_MS), 0.0, 1.0)
 		CircleStamp.ring(canvas, ring["pos"], ring["radius"], 2.0, Color(RING_COLOUR, alpha * 0.75), 64)
 		count += 1
-	count += _paint_shields(canvas, realm)
+	count += _paint_shields(canvas, realm, now, shield_footprint)
 	for id in (abilities.casts if cast_bars else []):
 		var player: Dictionary = realm.entities.players.get(id, {})
 		if player.is_empty():
@@ -103,26 +105,16 @@ func paint(canvas: CanvasItem, realm: RealmState, view: Rect2) -> int:
 	return count
 
 
-## Every raised arc shield; the local player's follows the cursor, not the server's echo.
-static func _paint_shields(canvas: CanvasItem, realm: RealmState) -> int:
-	var abilities := realm.abilities
-	var count := 0
-	var own: Dictionary = abilities.local_shield
-	if not own.is_empty() and not own["shape"].is_empty() and realm.local.is_present():
-		var caster := realm.local.render_centre()
-		ArcShield.draw(canvas, caster, ArcShield.centre(caster, own["aim"], float(own["shape"]["range"])), own["shape"])
-		count += 1
-	for id in abilities.shields:
-		var shown: Dictionary = abilities.shields[id]
-		if id == realm.local.id or shown.get("shape", {}).is_empty():
+## Every raised arc shield; the local player's follows its own eased aim, not the server's echo.
+static func _paint_shields(canvas: CanvasItem, realm: RealmState, now: int, footprint: bool) -> int:
+	var shields := ArcShield.shown(realm)
+	for shield: Dictionary in shields:
+		if footprint:
+			ArcShield.footprint(canvas, shield["caster"], shield["middle"], shield["shape"])
 			continue
-		var player: Dictionary = realm.entities.players.get(id, {})
-		if player.is_empty():
-			continue
-		var caster := realm.entities.render_position(player) + Vector2.ONE * float(player.get("size", 0)) * 0.5
-		ArcShield.draw(canvas, caster, shown["pos"], shown["shape"])
-		count += 1
-	return count
+		var trail := ArcShield.remember(shield["holder"], shield["caster"], shield["middle"], now)
+		ArcShield.draw(canvas, shield["caster"], shield["middle"], shield["shape"], now, trail)
+	return shields.size()
 
 
 ## Draws one effect at its age `now`, by its type's drawer, or by `drawer` when
