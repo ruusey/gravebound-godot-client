@@ -158,6 +158,21 @@ static func _effect_text(effect: Dictionary, definition: Dictionary, invested: i
 				_kill_refund_text(effect)]
 		"ABSORB":
 			return "Armored guard: burst for %dx the damage you take" % int(effect.get("baseMagnitude", 0))
+		"LIFESTEAL":
+			return "Heals you for %d%% of the damage dealt" % int(effect.get("baseMagnitude", 0))
+		"DOT":
+			var index: int = definition.get("effects", []).find(effect)
+			var per_second := float(effect.get("baseMagnitude", 0)) + _indexed_bonus(definition, index,
+				"STATUS_MAGNITUDE", invested, stats)
+			var seconds := (float(effect.get("baseDurationMs", 0)) + _indexed_bonus(definition, index,
+				"STATUS_DURATION_MS", invested, stats)) / 1000.0
+			if per_second <= 0.0:
+				return ""
+			return "%s %d per second for %.1fs%s" % [_status_name(effect.get("statusId", "")), int(per_second),
+				seconds, target]
+		"COUNTER":
+			return "Dome banks deleted shots; bursts for x%s their damage when it drops" % _number(
+				effect.get("damageMul", 1))
 		"DUEL":
 			var refund := float(effect.get("killRefund", 0))
 			return "Duel %.1fs: +%d%% damage from you%s" % [float(effect.get("baseDurationMs", 0)) / 1000.0,
@@ -221,6 +236,16 @@ static func _status_duration_bonus(effect: Dictionary, definition: Dictionary, i
 		if is_self and target == "DURATION":
 			bonus += _scaling_contribution(scaling, invested, stats)
 		elif target == "STATUS_DURATION_MS" and int(scaling.get("effectIndex", -1)) == index:
+			bonus += _scaling_contribution(scaling, invested, stats)
+	return bonus
+
+
+## The scalings of `target` keyed to effect `index`, summed at the current rank.
+static func _indexed_bonus(definition: Dictionary, index: int, target: String, invested: int,
+		stats: Dictionary) -> float:
+	var bonus := 0.0
+	for scaling in definition.get("scalings", []):
+		if str(scaling.get("target", "")).to_upper() == target and int(scaling.get("effectIndex", -1)) == index:
 			bonus += _scaling_contribution(scaling, invested, stats)
 	return bonus
 
