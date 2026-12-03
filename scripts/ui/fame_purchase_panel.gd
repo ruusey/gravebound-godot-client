@@ -33,6 +33,8 @@ const SUPPORTER_PITCH := "Pay what you like, from $5. You get a heart beside you
 const SUPPORTER_THANKS := "Thank you for supporting GraveBound! Your heart shows beside your name the next time you log in."
 
 var data_service: DataService
+## For the supporter badge image; the drawn heart stands in without it.
+var game_data: GameData
 ## Opens a checkout page and answers whether it opened; tests replace it.
 var open_url: Callable = FamePurchasePanel.open_external
 
@@ -410,8 +412,16 @@ func _supporter_card() -> PanelContainer:
 	heading.add_theme_constant_override("separation", 6)
 	stack.add_child(heading)
 	var heart := TextureRect.new()
-	heart.texture = HudWidgets.heart_icon(14)
-	heart.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	var badge: Texture2D = game_data.supporter_badge() if game_data != null else null
+	if badge != null:
+		heart.texture = badge
+		heart.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		heart.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		heart.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		heart.custom_minimum_size = Vector2(24, 24)
+	else:
+		heart.texture = HudWidgets.heart_icon(14)
+		heart.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	heart.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	heading.add_child(heart)
 	heading.add_child(HudWidgets.label("Support GraveBound", 17, Color.WHITE))

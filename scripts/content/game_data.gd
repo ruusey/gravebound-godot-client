@@ -265,6 +265,11 @@ func tile_top_face(tile_id: int) -> AtlasTexture:
 
 
 ## A breakable wall's crack overlay for `stage` (1-3), the full 8x16 cell.
+## The supporter badge drawn beside a supporter's name, or null if its image is missing.
+func supporter_badge() -> Texture2D:
+	return sprites.texture(ContentLibrary.SUPPORTER_SHEET)
+
+
 func crack_overlay(stage: int) -> AtlasTexture:
 	return sprites.atlas(ContentLibrary.CRACK_SHEET, 0, stage - 1, DEFAULT_TILE_SPRITE_SIZE,
 		DEFAULT_TILE_SPRITE_SIZE, CRACK_CELL_HEIGHT)

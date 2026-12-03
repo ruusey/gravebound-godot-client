@@ -164,6 +164,7 @@ func build(state: RealmState, game_data: GameData, client: GraveBoundClient,
 				companions.toggle())
 	buy_fame = FamePurchasePanel.new()
 	buy_fame.data_service = data_service
+	buy_fame.game_data = game_data
 	add_child(buy_fame)
 	touch.set_buy_fame(buy_fame.open, buy_fame.available)
 	touch.link(menu_buttons, chat.toggle_line)

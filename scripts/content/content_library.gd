@@ -11,6 +11,8 @@ extends RefCounted
 ## filename -> destination dictionary key, keyed by the id field in each entry.
 ## Shared crack overlay for breakable walls: one 8x16 cell per stage (75/50/25% HP).
 const CRACK_SHEET := "gravebound-wall-cracks.png"
+## The supporter badge: a gravestone with a heart, one image.
+const SUPPORTER_SHEET := "gravebound-supporter.png"
 const SOURCES := {
 	"tiles.json": ["tiles", "tileId"],
 	"enemies.json": ["enemies", "enemyId"],
@@ -122,6 +124,7 @@ func sheet_keys() -> Array:
 			if key != "":
 				keys[key] = true
 	keys[CRACK_SHEET] = true
+	keys[SUPPORTER_SHEET] = true
 	return keys.keys()
 
 
