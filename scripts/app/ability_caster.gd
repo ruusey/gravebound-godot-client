@@ -16,6 +16,9 @@ extends RefCounted
 ## The shortest gap between any two casts: just enough to swallow a doubled
 ## key press, short enough to chain abilities (Lunge into Riposte).
 const GLOBAL_COOLDOWN_MS := 75
+## How often a raised arc shield may send the cursor, and how far it must move.
+const AIM_SEND_MS := 33
+const AIM_SEND_PX := 1.0
 
 var state: RealmState
 var client: GraveBoundClient
@@ -30,6 +33,9 @@ var aim_point: Callable = Callable()
 ## null to fall back to the 2D mouse. Mirrors PlayerInput.world_mouse.
 var world_mouse: Callable = func() -> Variant: return null
 
+var _aim_sent := Vector2.INF
+var _aim_sent_at := 0
+
 
 func _init(realm_state: RealmState, net_client: GraveBoundClient, game_data: GameData,
 		source: Node2D) -> void:
@@ -40,11 +46,52 @@ func _init(realm_state: RealmState, net_client: GraveBoundClient, game_data: Gam
 
 
 func cast_at_cursor(slot: int) -> bool:
+	return cast(slot, cursor())
+
+
+## The world point the player is aiming at: touch, 3D ground, or 2D mouse.
+func cursor() -> Vector2:
 	var at: Vector2 = aim_point.call() if aim_point.is_valid() else Vector2.INF
 	if at == Vector2.INF:
 		var world: Variant = world_mouse.call()
 		at = world if world is Vector2 else aim_source.get_global_mouse_position()
-	return cast(slot, at)
+	return at
+
+
+## Each frame: while an arc shield is raised, tell the server where the cursor
+## is (only when it moved, at most every AIM_SEND_MS) and keep it for drawing.
+func track_shield_aim() -> void:
+	var abilities := state.abilities
+	# The renderer has no game data, so each shown shield carries its arc's shape.
+	for shown in abilities.shields.values():
+		if not shown.has("shape") and content != null:
+			shown["shape"] = content.abilities.arc_shield(int(shown["ability"]))
+	var shield_id := _raised_shield()
+	if shield_id == 0:
+		abilities.local_shield = {}
+		_aim_sent = Vector2.INF
+		return
+	var at := cursor()
+	abilities.local_shield = {"ability": shield_id, "aim": at, "shape": content.abilities.arc_shield(shield_id)}
+	var now := abilities.now()
+	if now - _aim_sent_at < AIM_SEND_MS or at.distance_to(_aim_sent) < AIM_SEND_PX:
+		return
+	client.send("AbilityAimPacket", {"posX": at.x, "posY": at.y})
+	_aim_sent = at
+	_aim_sent_at = now
+
+
+## The switched-on toggle in the local hotbar with an ARC_SHIELD, or 0.
+func _raised_shield() -> int:
+	if content == null or not client.is_in_game():
+		return 0
+	for slot in AbilityCatalog.SLOTS:
+		if not state.abilities.toggled[slot]:
+			continue
+		var id := content.abilities.hotbar_id(state.local.class_id, slot)
+		if not content.abilities.arc_shield(id).is_empty():
+			return id
+	return 0
 
 
 func cast(slot: int, target: Vector2) -> bool:

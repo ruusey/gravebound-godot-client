@@ -4,8 +4,8 @@
 #   python3 tools/gen_schema.py <java-src-root>
 #
 # Source tree : C:\Users\ruuse\Documents\GitHub\gravebound\src
-# Generated   : 2026-12-01 16:14:10Z
-# Packets     : 60
+# Generated   : 2026-12-03 14:30:42Z
+# Packets     : 62
 # Entities    : 24
 #
 # Field tuples are [name, wire_type, is_collection]; list order is wire order.
@@ -80,15 +80,19 @@ const PACKET_NAMES := {
 	60: "AbilityCooldownPacket",
 	61: "SocialStatusPacket",
 	62: "AbilityTogglePacket",
+	63: "AbilityAimPacket",
+	64: "ArcShieldPacket",
 	101: "TestPacket",
 }
 
 # class name -> packet id
 const PACKET_IDS := {
+	"AbilityAimPacket": 63,
 	"AbilityCastStartPacket": 38,
 	"AbilityCooldownPacket": 60,
 	"AbilityTogglePacket": 62,
 	"AcceptTradeRequestPacket": 17,
+	"ArcShieldPacket": 64,
 	"ArenaResultsPacket": 59,
 	"BuyFameItemPacket": 33,
 	"CommandPacket": 7,
@@ -149,6 +153,10 @@ const PACKET_IDS := {
 
 # packet class name -> ordered field list
 const PACKETS := {
+	"AbilityAimPacket": [
+		["posX", "float", false],
+		["posY", "float", false],
+	],
 	"AbilityCastStartPacket": [
 		["playerId", "long", false],
 		["abilityId", "int", false],
@@ -171,6 +179,13 @@ const PACKETS := {
 		["player1", "NetPlayer", false],
 		["player0Inv", "NetGameItem", true],
 		["player1Inv", "NetGameItem", true],
+	],
+	"ArcShieldPacket": [
+		["playerId", "long", false],
+		["abilityId", "int", false],
+		["posX", "float", false],
+		["posY", "float", false],
+		["active", "bool", false],
 	],
 	"ArenaResultsPacket": [
 		["wavesCompleted", "int", false],

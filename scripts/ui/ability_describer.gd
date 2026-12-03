@@ -170,6 +170,8 @@ static func _effect_text(effect: Dictionary, definition: Dictionary, invested: i
 				return ""
 			return "%s %d per second for %.1fs%s" % [_status_name(effect.get("statusId", "")), int(per_second),
 				seconds, target]
+		"ARC_SHIELD":
+			return "Aimed arc (%s deg) blocks enemy shots from both sides" % _number(effect.get("arcDegrees", 0))
 		"COUNTER":
 			return "Dome banks deleted shots; bursts for x%s their damage when it drops" % _number(
 				effect.get("damageMul", 1))

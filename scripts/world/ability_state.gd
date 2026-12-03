@@ -31,6 +31,12 @@ var cooldown_total: Array = [0, 0, 0, 0]
 ## Which slots hold a toggle ability that is switched on, from AbilityTogglePacket.
 var toggled: Array = [false, false, false, false]
 var global_until := 0
+## playerId -> {"ability": id, "pos": the arc's middle, "shape": AbilityCatalog.arc_shield,
+## filled in by AbilityCaster}, from ArcShieldPacket.
+var shields := {}
+## The local player's raised shield, drawn from the cursor rather than the
+## server's echo: {"ability": id, "aim": world point, "shape": its arc}, or empty.
+var local_shield := {}
 ## playerId -> the cast in progress.
 var casts := {}
 var effects: Array = []
@@ -54,6 +60,8 @@ func clear() -> void:
 	cooldown_total = [0, 0, 0, 0]
 	toggled = [false, false, false, false]
 	global_until = 0
+	shields.clear()
+	local_shield = {}
 	casts.clear()
 	effects.clear()
 	rings.clear()
@@ -181,6 +189,15 @@ func apply_toggle(data: Dictionary) -> void:
 	if slot < 0 or slot >= toggled.size():
 		return
 	toggled[slot] = bool(data.get("active", false))
+
+
+func apply_arc_shield(data: Dictionary) -> void:
+	var player_id := int(data.get("playerId", 0))
+	if not bool(data.get("active", false)):
+		shields.erase(player_id)
+		return
+	shields[player_id] = {"ability": int(data.get("abilityId", 0)),
+		"pos": Vector2(float(data.get("posX", 0.0)), float(data.get("posY", 0.0)))}
 
 
 func on_cooldown(slot: int) -> bool:

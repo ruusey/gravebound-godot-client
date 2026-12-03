@@ -147,6 +147,8 @@ func apply_packet(name: String, data: Dictionary) -> void:
 			abilities.apply_cooldown(data)
 		"AbilityTogglePacket":
 			abilities.apply_toggle(data)
+		"ArcShieldPacket":
+			abilities.apply_arc_shield(data)
 		"CreateEffectPacket":
 			abilities.apply_effect(data, entities, local)
 		"OpenItemStorePacket":

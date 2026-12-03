@@ -90,6 +90,7 @@ func paint(canvas: CanvasItem, realm: RealmState, view: Rect2) -> int:
 		var alpha := 1.0 - clampf(float(now - ring["started"]) / float(AbilityState.RING_MS), 0.0, 1.0)
 		CircleStamp.ring(canvas, ring["pos"], ring["radius"], 2.0, Color(RING_COLOUR, alpha * 0.75), 64)
 		count += 1
+	count += _paint_shields(canvas, realm)
 	for id in (abilities.casts if cast_bars else []):
 		var player: Dictionary = realm.entities.players.get(id, {})
 		if player.is_empty():
@@ -98,6 +99,28 @@ func paint(canvas: CanvasItem, realm: RealmState, view: Rect2) -> int:
 		var origin := top - Vector2(CAST_BAR.x * 0.5, 0.0)
 		canvas.draw_rect(Rect2(origin, CAST_BAR), CAST_BACK)
 		canvas.draw_rect(Rect2(origin, Vector2(CAST_BAR.x * abilities.cast_progress(id), CAST_BAR.y)), CAST_FILL)
+		count += 1
+	return count
+
+
+## Every raised arc shield; the local player's follows the cursor, not the server's echo.
+static func _paint_shields(canvas: CanvasItem, realm: RealmState) -> int:
+	var abilities := realm.abilities
+	var count := 0
+	var own: Dictionary = abilities.local_shield
+	if not own.is_empty() and not own["shape"].is_empty() and realm.local.is_present():
+		var caster := realm.local.render_centre()
+		ArcShield.draw(canvas, caster, ArcShield.centre(caster, own["aim"], float(own["shape"]["range"])), own["shape"])
+		count += 1
+	for id in abilities.shields:
+		var shown: Dictionary = abilities.shields[id]
+		if id == realm.local.id or shown.get("shape", {}).is_empty():
+			continue
+		var player: Dictionary = realm.entities.players.get(id, {})
+		if player.is_empty():
+			continue
+		var caster := realm.entities.render_position(player) + Vector2.ONE * float(player.get("size", 0)) * 0.5
+		ArcShield.draw(canvas, caster, shown["pos"], shown["shape"])
 		count += 1
 	return count
 

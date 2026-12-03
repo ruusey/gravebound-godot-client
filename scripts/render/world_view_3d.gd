@@ -1314,7 +1314,7 @@ func _update_effects(centre: Vector2) -> void:
 	# most frames have no ground effect, so this skips the whole pass then.
 	var abilities := state.abilities
 	var has_fx := _collision.show_collision or not (abilities.effects.is_empty()
-		and abilities.rings.is_empty()) or state.particles.count > 0 or state.hit_burst.chips.count > 0
+		and abilities.rings.is_empty() and abilities.shields.is_empty() and abilities.local_shield.is_empty()) or state.particles.count > 0 or state.hit_burst.chips.count > 0
 	if has_fx:
 		_fx_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		_fx_camera.position = centre

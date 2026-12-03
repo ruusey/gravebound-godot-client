@@ -96,6 +96,18 @@ func projectile_group(ability_id: int) -> int:
 	return 0
 
 
+## An ARC_SHIELD toggle's arc, {"arc": degrees, "thickness": px, "range": px},
+## or empty for an ability without one. The server's default range is 160.
+func arc_shield(ability_id: int) -> Dictionary:
+	var definition := ability(ability_id)
+	for effect in definition.get("effects", []):
+		if str(effect.get("type", "")).to_upper() == "ARC_SHIELD":
+			var reach := float(definition.get("maxCastRange", 0))
+			return {"arc": float(effect.get("arcDegrees", 0)), "thickness": float(effect.get("thickness", 0)),
+				"range": reach if reach > 0.0 else 160.0}
+	return {}
+
+
 ## Where a cast lands: pulled in to the ability's reach, or onto the caster
 ## for a self-cast. The server does the same before it reads the point, so
 ## predicting from the clamped one is what keeps a projectile on its line.

@@ -167,3 +167,15 @@ func test_leaving_the_realm_switches_every_toggle_off():
 	state.apply_packet("AbilityTogglePacket", {"slot": 0, "active": true})
 	state.reset_world()
 	assert_false(state.abilities.toggled[0], "the server ends toggles in the realm they were cast in")
+
+
+# --- arc shields ---------------------------------------------------------------
+
+func test_an_arc_shield_is_kept_until_it_drops():
+	state.apply_packet("ArcShieldPacket", {"playerId": 42, "abilityId": 13025, "posX": 10.0, "posY": 20.0,
+		"active": true})
+	assert_eq(state.abilities.shields[42]["pos"], Vector2(10, 20))
+	assert_eq(state.abilities.shields[42]["ability"], 13025)
+	state.apply_packet("ArcShieldPacket", {"playerId": 42, "abilityId": 13025, "posX": 10.0, "posY": 20.0,
+		"active": false})
+	assert_false(state.abilities.shields.has(42))
