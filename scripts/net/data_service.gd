@@ -14,7 +14,8 @@ extends Node
 ##   GET  /data/stats/top?count=N  -> [LeaderboardEntryDto]  (LeaderboardRequest)
 ##   GET  /admin/account/terms, POST /admin/account/terms/accept  (AccountTerms)
 ##   GET  /data/fame/packages, POST /data/account/{guid}/fame/checkout,
-##   GET  /data/account/{guid}/fame/purchases/{sessionId}  (FamePurchasePanel)
+##   GET  /data/account/{guid}/fame/purchases/{sessionId},
+##   POST /data/account/{guid}/supporter/checkout  (FamePurchasePanel)
 ##
 ## The Authorization header carries the raw token, with no Bearer prefix.
 
@@ -223,6 +224,19 @@ func fame_checkout(package_id: String) -> Dictionary:
 	var body := JSON.stringify({"packageId": package_id})
 	var response := await send(HTTPClient.METHOD_POST,
 		"/data/account/%s/fame/checkout" % account_guid, body, true)
+	if not response["ok"]:
+		return {"success": false, "result": response["error"]}
+	if not response["body"] is Dictionary:
+		return {"success": false, "result": "unexpected checkout response: %s" % str(response["body"])}
+	return {"success": true, "result": response["body"]}
+
+
+## Starts a pay-what-you-want supporter checkout. Returns {success, result} like fame_checkout.
+func supporter_checkout() -> Dictionary:
+	if token == "" or account_guid == "":
+		return {"success": false, "result": "not signed in"}
+	var response := await send(HTTPClient.METHOD_POST,
+		"/data/account/%s/supporter/checkout" % account_guid, "{}", true)
 	if not response["ok"]:
 		return {"success": false, "result": response["error"]}
 	if not response["body"] is Dictionary:

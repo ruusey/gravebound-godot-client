@@ -4,7 +4,7 @@
 #   python3 tools/gen_schema.py <java-src-root>
 #
 # Source tree : C:\Users\ruuse\Documents\GitHub\gravebound\src
-# Generated   : 2026-12-03 14:30:42Z
+# Generated   : 2026-12-03 20:22:14Z
 # Packets     : 62
 # Entities    : 24
 #
@@ -697,6 +697,7 @@ const ENTITIES := {
 		["shortId", "short", false],
 		["chatRole", "string", false],
 		["dyeId", "int", false],
+		["supporter", "bool", false],
 	],
 	"NetPlayerPosition": [
 		["playerId", "long", false],

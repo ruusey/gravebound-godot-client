@@ -9,6 +9,9 @@ extends CanvasLayer
 ## until the service has credited the fame, the checkout expires, or ten
 ## minutes pass. The client never credits anything itself. The Buy Fame
 ## entries show only while the service says purchases are on.
+##
+## Under the fame packages, Support GraveBound: pay what you like from $5 for a
+## supporter heart beside your name (no fame), through the same checkout.
 
 enum Phase { BROWSING, STARTING, WAITING, FINISHED }
 
@@ -24,6 +27,10 @@ const PANEL_WIDTH := 360.0
 const GOLD := Color("f0d890")
 const TAG_COLOUR := Color("ffb347")
 const BORDER := Color("8a6d3b")
+## The checkout id that asks for a supporter checkout rather than a fame package.
+const SUPPORTER := "supporter"
+const SUPPORTER_PITCH := "Pay what you like, from $5. You get a heart beside your name, and a Supporter role on our Discord if you leave your username at checkout. No fame or items."
+const SUPPORTER_THANKS := "Thank you for supporting GraveBound! Your heart shows beside your name the next time you log in."
 
 var data_service: DataService
 ## Opens a checkout page and answers whether it opened; tests replace it.
@@ -40,6 +47,8 @@ var _root: PanelContainer
 var _balance: Label
 var _cards: GridContainer
 var _buy_buttons: Array[Button] = []
+var _support_card: PanelContainer
+var _support_button: Button
 var _status: Label
 var _continue: Button
 var _cancel: Button
@@ -116,6 +125,8 @@ func _ready() -> void:
 	_cards.add_theme_constant_override("h_separation", 10)
 	_cards.add_theme_constant_override("v_separation", 10)
 	column.add_child(_cards)
+	_support_card = _supporter_card()
+	column.add_child(_support_card)
 	_status = HudWidgets.label("", 14, Color.WHITE)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -210,7 +221,11 @@ func buy(package_id: String) -> void:
 	message = "Opening checkout..."
 	_attempt += 1
 	var attempt := _attempt
-	var result: Dictionary = await data_service.fame_checkout(package_id)
+	var result: Dictionary
+	if package_id == SUPPORTER:
+		result = await data_service.supporter_checkout()
+	else:
+		result = await data_service.fame_checkout(package_id)
 	if phase != Phase.STARTING or attempt != _attempt:
 		return
 	if not result["success"]:
@@ -267,6 +282,10 @@ func poll() -> void:
 func apply_status(purchase: Dictionary) -> void:
 	match str(purchase.get("status", "")):
 		"CREDITED":
+			if str(purchase.get("packageId", "")) == SUPPORTER:
+				finish(SUPPORTER_THANKS)
+				Sfx.event("loot_untiered")
+				return
 			var fame := int(purchase.get("fame", 0))
 			if purchase.has("accountFame") and data_service != null:
 				data_service.account["accountFame"] = int(purchase["accountFame"])
@@ -340,6 +359,8 @@ func _show() -> void:
 	var busy := phase == Phase.STARTING or phase == Phase.WAITING
 	for button in _buy_buttons:
 		button.disabled = busy
+	_support_button.disabled = busy
+	_support_card.visible = available()
 	var text := message
 	if text == "" and not available():
 		text = "Fame purchases are unavailable right now."
@@ -375,6 +396,33 @@ func _build_cards() -> void:
 			func() -> void: buy(package_id))
 		stack.add_child(button)
 		_buy_buttons.append(button)
+
+
+## Support GraveBound: a heart, the pitch and a button, across the panel under the packages.
+func _supporter_card() -> PanelContainer:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _box(Color("261a22"), HudWidgets.SUPPORTER_PINK.darkened(0.35), 1, 6, 10))
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 6)
+	card.add_child(stack)
+	var heading := HBoxContainer.new()
+	heading.alignment = BoxContainer.ALIGNMENT_CENTER
+	heading.add_theme_constant_override("separation", 6)
+	stack.add_child(heading)
+	var heart := TextureRect.new()
+	heart.texture = HudWidgets.heart_icon(14)
+	heart.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	heart.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	heading.add_child(heart)
+	heading.add_child(HudWidgets.label("Support GraveBound", 17, Color.WHITE))
+	var pitch := HudWidgets.label(SUPPORTER_PITCH, 12, InventoryLayout.HEADING_COLOUR)
+	pitch.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pitch.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pitch.custom_minimum_size.x = PANEL_WIDTH - 48.0
+	stack.add_child(pitch)
+	_support_button = _buy_button("Support  from $5.00", func() -> void: buy(SUPPORTER))
+	stack.add_child(_support_button)
+	return card
 
 
 func _buy_button(text: String, on_press: Callable) -> Button:

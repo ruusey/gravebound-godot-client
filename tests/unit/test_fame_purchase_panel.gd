@@ -252,3 +252,26 @@ func test_the_desktop_row_has_buy_fame_only_while_on_sale():
 	cluster.buy_fame.connect(func() -> void: pressed[0] = true)
 	cluster._buy_fame.pressed.emit()
 	assert_true(pressed[0])
+
+
+func test_support_starts_a_supporter_checkout_and_thanks_once_credited():
+	panel.show_catalogue(CATALOGUE)
+	panel.open()
+	panel._show()
+	assert_true(panel._support_card.visible, "offered while purchases are on")
+	backend.requests.clear()
+	backend.push_json(200, CHECKOUT)
+	await panel.buy(FamePurchasePanel.SUPPORTER)
+	assert_eq(backend.requests[0]["url"], "http://data.test/data/account/guid-1/supporter/checkout")
+	assert_eq(opened, [CHECKOUT["url"]])
+	panel._show()
+	assert_true(panel._support_button.disabled, "one checkout at a time")
+	panel.apply_status({"sessionId": "cs_test_1", "status": "CREDITED", "fame": 0, "packageId": "supporter"})
+	assert_eq(panel.phase, FamePurchasePanel.Phase.FINISHED)
+	assert_eq(panel.message, FamePurchasePanel.SUPPORTER_THANKS)
+
+
+func test_support_hides_while_purchases_are_off():
+	panel.show_catalogue({"enabled": false, "packages": []})
+	panel._show()
+	assert_false(panel._support_card.visible)

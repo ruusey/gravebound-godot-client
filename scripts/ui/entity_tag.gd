@@ -25,6 +25,10 @@ const ENEMY_BAR_LIFT := 12.0
 const STAR_ICON := 14
 const STAR_OUTLINE := 18
 const STAR_GAP := 3.0
+## The supporter heart left of the name, and its dark outline.
+const HEART_ICON := 12
+const HEART_OUTLINE := 16
+const HEART_GAP := 3.0
 ## Enemy chips sit this far above the sprite top — clear of the damage numbers,
 ## which anchor at the hit point / sprite top and float ~30px up (fading as they
 ## go). Was -2 (right in the rise path), so numbers drew over the status pills.
@@ -49,6 +53,8 @@ var _guild: Label
 var _stars: Label
 var _star_back: TextureRect
 var _star: TextureRect
+var _heart_back: TextureRect
+var _heart: TextureRect
 var _head: HeadStack
 
 ## The payload last drawn into the tag's children. They are positioned relative
@@ -67,6 +73,7 @@ var _drawn_mana := -1
 var _drawn_max_mana := -1
 var _drawn_stars := -1
 var _drawn_guild := ""
+var _drawn_supporter := false
 
 
 func _ready() -> void:
@@ -85,6 +92,8 @@ func _ready() -> void:
 	add_child(_guild)
 	_star_back = _icon(HudWidgets.star_icon(STAR_OUTLINE, Color.BLACK))
 	_star = _icon(HudWidgets.star_icon(STAR_ICON))
+	_heart_back = _icon(HudWidgets.heart_icon(HEART_OUTLINE, Color.BLACK))
+	_heart = _icon(HudWidgets.heart_icon(HEART_ICON))
 	_stars = Label.new()
 	_stars.label_settings = star_style
 	_stars.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -96,12 +105,12 @@ func _ready() -> void:
 ## A player at `at` (the sprite's screen top-left), `size` pixels square.
 func show_player(at: Vector2, size: float, label: String, colour: Color, health: int,
 		max_health: int, mana: int, max_mana: int, effects: Array, stacks: Array,
-		bubble: Dictionary, stars := 0, guild := "") -> void:
+		bubble: Dictionary, stars := 0, guild := "", supporter := false) -> void:
 	position = at
 	if not _drawn or size != _drawn_size or label != _drawn_label or colour != _drawn_colour \
 			or health != _drawn_health or max_health != _drawn_max_health \
 			or mana != _drawn_mana or max_mana != _drawn_max_mana or stars != _drawn_stars \
-			or guild != _drawn_guild:
+			or guild != _drawn_guild or supporter != _drawn_supporter:
 		_drawn = true
 		_drawn_size = size
 		_drawn_label = label
@@ -112,6 +121,7 @@ func show_player(at: Vector2, size: float, label: String, colour: Color, health:
 		_drawn_max_mana = max_mana
 		_drawn_stars = stars
 		_drawn_guild = guild
+		_drawn_supporter = supporter
 		self.size = Vector2(size, size)
 		var top := size + BAR_DROP
 		_name.visible = label != ""
@@ -121,6 +131,13 @@ func show_player(at: Vector2, size: float, label: String, colour: Color, health:
 			_name.label_settings = style
 		_name.reset_size()
 		_name.position = Vector2(size * 0.5 - _name.size.x * 0.5, top - NAME_GAP - _name.size.y).round()
+		# A supporter's heart sits just left of the name, centred on it.
+		_heart.visible = label != "" and supporter
+		_heart_back.visible = _heart.visible
+		if _heart.visible:
+			_heart.position = Vector2(_name.position.x - HEART_GAP - HEART_ICON,
+				_name.position.y + (_name.size.y - HEART_ICON) * 0.5).round()
+			_heart_back.position = _heart.position - Vector2.ONE * (HEART_OUTLINE - HEART_ICON) * 0.5
 		# The guild sits just under the name, and the bars drop below it.
 		_guild.visible = label != "" and guild != ""
 		if _guild.visible:

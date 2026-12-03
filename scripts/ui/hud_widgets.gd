@@ -13,11 +13,14 @@ const BAR_BACK := Color(0.08, 0.08, 0.1, 0.9)
 const TEXT_SIZE := 12
 const CAPTION := Color(0.7, 0.7, 0.75)
 const STAR_GOLD := Color("ffd34d")
+## A supporter's heart.
+const SUPPORTER_PINK := Color("ff6fa8")
 ## The plain font, for prose and anything typed: the game font has ASCII only.
 const TEXT_FONT := preload("res://assets/fonts/open-sans-semibold.woff2")
 
 ## Cached star textures, keyed by size and colour.
 static var _star_icons := {}
+static var _heart_icons := {}
 
 ## Cached game logo. Built from the raw PNG bytes (res://logo.bin), NOT the
 ## imported res://icon.png: the texture import's .ctex isn't loadable in the
@@ -75,6 +78,29 @@ static func star_icon(size := 16, colour := STAR_GOLD) -> ImageTexture:
 			image.set_pixel(x, y, colour if solid else Color(0, 0, 0, 0))
 	var texture := ImageTexture.create_from_image(image)
 	_star_icons[key] = texture
+	return texture
+
+
+## A filled heart, `size` pixels square: the supporter badge. Cached per size and colour.
+static func heart_icon(size := 12, colour := SUPPORTER_PINK) -> ImageTexture:
+	var key := "%d:%s" % [size, colour.to_html()]
+	if _heart_icons.has(key):
+		return _heart_icons[key]
+	# The classic heart curve, scaled from its 32 x 28 unit box into the square.
+	var points := PackedVector2Array()
+	var scale := size / 34.0
+	for i in 48:
+		var t := TAU * float(i) / 48.0
+		var x := 16.0 * pow(sin(t), 3)
+		var y := 13.0 * cos(t) - 5.0 * cos(2.0 * t) - 2.0 * cos(3.0 * t) - cos(4.0 * t)
+		points.append(Vector2(size * 0.5 + x * scale, size * 0.46 - y * scale))
+	var image := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	for y in size:
+		for x in size:
+			var solid := Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5), points)
+			image.set_pixel(x, y, colour if solid else Color(0, 0, 0, 0))
+	var texture := ImageTexture.create_from_image(image)
+	_heart_icons[key] = texture
 	return texture
 
 
