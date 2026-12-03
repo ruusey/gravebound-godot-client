@@ -380,6 +380,13 @@ func test_the_supporter_badge_shows_only_beside_a_supporters_name_never_on_an_en
 	assert_same(tag._badge.texture, badge)
 	assert_eq(tag._badge.size, Vector2(EntityTag.BADGE_SIZE, EntityTag.BADGE_SIZE), "drawn 16 px")
 	assert_lt(tag._badge.position.x + EntityTag.BADGE_SIZE, tag._name.position.x, "left of the name")
+	var group_left := tag._badge.position.x
+	var group_right := tag._name.position.x + tag._name.size.x
+	assert_almost_eq((group_left + group_right) * 0.5, 16.0, 1.0, "badge and name centred under the sprite together")
+	assert_almost_eq(tag._badge.position.y + EntityTag.BADGE_SIZE * 0.5,
+		tag._name.position.y + EntityTag.letter_middle(tag._name), 1.0, "level with the letters")
+	assert_gt(tag._badge.position.y + EntityTag.BADGE_SIZE * 0.5, tag._name.position.y + tag._name.size.y * 0.5,
+		"lower than the label box's middle, which sits above the lowercase letters")
 	tag.show_enemy(Vector2.ZERO, 30.0, 40, 100, [], [])
 	assert_false(tag._badge.visible, "gone when the pooled tag turns into an enemy's")
 	tag.show_player(Vector2.ZERO, 32.0, "Other", Color.WHITE, 1, 1, 1, 1, [], [], {}, 0, "", null)

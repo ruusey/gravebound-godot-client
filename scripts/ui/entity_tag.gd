@@ -42,6 +42,8 @@ static var star_style: LabelSettings = TagStyles.star_label()
 static var guild_style: LabelSettings = TagStyles.guild_label()
 ## The name style in each colour asked for, shared by every tag.
 static var _name_styles := {}
+## Rows down the name label where its lowercase letters are centred; -1 until measured.
+static var _letter_middle := -1.0
 
 var _hp_back: ColorRect
 var _hp: ColorRect
@@ -133,13 +135,15 @@ func show_player(at: Vector2, size: float, label: String, colour: Color, health:
 		if _name.label_settings != style:
 			_name.label_settings = style
 		_name.reset_size()
-		_name.position = Vector2(size * 0.5 - _name.size.x * 0.5, top - NAME_GAP - _name.size.y).round()
-		# A supporter's badge sits just left of the name, centred on it.
+		# A supporter's badge sits left of the name, and the two are centred under
+		# the sprite together; the badge lines up with the letters, not the label box.
 		_badge.visible = label != "" and badge != null
+		var lead := BADGE_SIZE + BADGE_GAP if _badge.visible else 0.0
+		var name_left := size * 0.5 - (lead + _name.size.x) * 0.5
+		_name.position = Vector2(name_left + lead, top - NAME_GAP - _name.size.y).round()
 		if _badge.visible:
 			_badge.texture = badge
-			_badge.position = Vector2(_name.position.x - BADGE_GAP - BADGE_SIZE,
-				_name.position.y + (_name.size.y - BADGE_SIZE) * 0.5).round()
+			_badge.position = Vector2(name_left, _name.position.y + letter_middle(_name) - BADGE_SIZE * 0.5).round()
 		# The guild sits just under the name, and the bars drop below it.
 		_guild.visible = label != "" and guild != ""
 		if _guild.visible:
@@ -168,6 +172,24 @@ func show_player(at: Vector2, size: float, label: String, colour: Color, health:
 ## The name style in `colour`. Its own LabelSettings, because a
 ## LabelSettings colour wins over a theme override -- set that way, the local
 ## player's green never showed and every name drew white.
+## Rows down `label` to the middle of its lowercase letters (an "x"), from the
+## font's own glyph metrics; half the label's height if they can't be read.
+static func letter_middle(label: Label) -> float:
+	if _letter_middle < 0.0:
+		_letter_middle = label.size.y * 0.5
+		var font: Font = name_style.font if name_style.font != null else ThemeDB.fallback_font
+		var font_size := name_style.font_size
+		var server := TextServerManager.get_primary_interface()
+		var rids := font.get_rids() if font != null else []
+		if not rids.is_empty():
+			var glyph := server.font_get_glyph_index(rids[0], font_size, "x".unicode_at(0), 0)
+			var offset := server.font_get_glyph_offset(rids[0], Vector2i(font_size, 0), glyph)
+			var extent := server.font_get_glyph_size(rids[0], Vector2i(font_size, 0), glyph)
+			if extent.y > 0.0:
+				_letter_middle = font.get_ascent(font_size) + offset.y + extent.y * 0.5
+	return _letter_middle
+
+
 static func name_settings(colour: Color) -> LabelSettings:
 	if not _name_styles.has(colour):
 		var style := name_style.duplicate() as LabelSettings
