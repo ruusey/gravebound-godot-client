@@ -173,6 +173,31 @@ func test_no_shot_is_sent_without_a_weapon():
 	assert_eq(state.projectiles.bullets.size(), 0, "and nothing is predicted either")
 
 
+func test_auto_fire_shoots_at_the_cursor_without_the_button():
+	_release_mouse()
+	assert_true(input.toggle_auto_fire())
+	input.tick(RealmState.TICK_DELTA)
+	assert_eq(_shots_sent(), 1, "fires with no button held")
+	now += 10000
+	transport.clear_sent()
+	input.mouse_captured = func() -> bool: return true
+	input.keyboard_captured = func() -> bool: return true
+	input.tick(RealmState.TICK_DELTA)
+	assert_eq(_shots_sent(), 1, "and keeps firing over a panel or while chatting")
+	now += 10000
+	transport.clear_sent()
+	assert_false(input.toggle_auto_fire())
+	input.tick(RealmState.TICK_DELTA)
+	assert_eq(_shots_sent(), 0, "off again, a free button fires nothing")
+
+
+func test_auto_fire_keeps_the_weapons_fire_rate():
+	input.toggle_auto_fire()
+	input.tick(RealmState.TICK_DELTA)
+	input.tick(RealmState.TICK_DELTA)
+	assert_eq(_shots_sent(), 1, "the next shot waits for the weapon's interval")
+
+
 func test_releasing_the_mouse_stops_firing():
 	_release_mouse()
 	input.tick(RealmState.TICK_DELTA)

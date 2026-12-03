@@ -36,6 +36,10 @@ var view_yaw := 0.0
 var world_mouse: Callable = func() -> Variant: return null
 ## A stick in place of the keys (Autopilot); returns a Vector2, or null for the keys.
 var movement_override: Callable = func() -> Variant: return null
+## Keeps shooting at the cursor without the button held (the auto-fire key). It
+## still aims where the mouse points; it fires through open panels and the chat
+## line, which is what a held-down auto-fire is for.
+var auto_fire := false
 
 var _next_shot_ms := 0
 ## The stick made digital, as the keys are: eight directions, full speed.
@@ -75,8 +79,14 @@ func tick(delta: float) -> void:
 	_fire(delta)
 
 
+## Flips auto-fire; returns whether it is now on.
+func toggle_auto_fire() -> bool:
+	auto_fire = not auto_fire
+	return auto_fire
+
+
 func _fire(_delta: float) -> void:
-	if keyboard_captured.call():
+	if keyboard_captured.call() and not auto_fire:
 		return
 	var target: Vector2 = touch_aim.call()
 	if target == Vector2.ZERO:
@@ -84,7 +94,7 @@ func _fire(_delta: float) -> void:
 	# Only a mouse shot defers to the UI: a touch is also an emulated mouse, and
 	# with no thumb on the stick it sits on the Attack button itself.
 	if target == Vector2.INF:
-		if mouse_captured.call() or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		if not auto_fire and (mouse_captured.call() or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)):
 			return
 		var world: Variant = world_mouse.call()
 		target = world if world is Vector2 else aim_source.get_global_mouse_position()

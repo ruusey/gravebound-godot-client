@@ -24,6 +24,7 @@ const ACTIONS := {
 	"move_up": "Move up", "move_down": "Move down",
 	"move_left": "Move left", "move_right": "Move right",
 	"ability_1": "Ability 1", "ability_2": "Ability 2", "ability_3": "Ability 3",
+	"toggle_auto_fire": "Auto-fire on/off",
 	"use_portal": "Use portal", "go_nexus": "Go to the nexus", "go_vault": "Go to the vault",
 	"pick_up": "Pick up / interact", "drink_hp": "Drink HP potion", "drink_mp": "Drink MP potion",
 	"summon_companion": "Summon / recall companion",

@@ -438,6 +438,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_view_3d.show_collision = _world.show_collision
 	elif event.is_action_pressed("toggle_lighting"):
 		state.settings.set_on("lighting", not state.settings.is_on("lighting"))
+	elif event.is_action_pressed("toggle_auto_fire") and client.is_in_game():
+		var on := input.toggle_auto_fire()
+		state.chat.apply_text({"from": ChatLog.SYSTEM, "to": state.local.name,
+			"message": "Auto-fire %s (%s to toggle)." % ["on" if on else "off", KeyBindings.binding_name("toggle_auto_fire")]})
 	elif event.is_action_pressed("record_hitches"):
 		_toggle_hitch_recording()
 	elif event.is_action_pressed("screenshot"):
