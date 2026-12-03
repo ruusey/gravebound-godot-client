@@ -263,9 +263,9 @@ func _capture(scenario: String, output: String, content: GameData) -> bool:
 		service.backend = http
 		stage.add_child(service)
 		login = LoginScreen.new(service, content)
-		# The torchlit hall is the pinned default; login_dungeon captures the
-		# scrolling-dungeon backdrop instead.
-		login.backdrop_mode = "dungeon" if scenario == "login_dungeon" else "torches"
+		# The torchlit hall is the pinned default; login_dungeon and
+		# login_overworld capture the scrolling backdrop instead.
+		login.backdrop_mode = "dungeon" if scenario in ["login_dungeon", "login_overworld"] else "torches"
 		stage.add_child(login)
 
 	# The Menu's leaderboard over a realm, its entries scripted.
@@ -343,10 +343,12 @@ func _capture(scenario: String, output: String, content: GameData) -> bool:
 		for frame in 90:
 			login._backdrop.step(1.0 / 60.0)
 		login._backdrop.set_process(false)
-	# The scrolling dungeon on a fixed seed, advanced a fixed number of frames so
-	# the pan and the enemy drift settle to the same place every capture.
+	# The scrolling dungeon (or overworld) on a fixed seed, advanced a fixed number
+	# of frames so the pan and the enemy drift settle to the same place every capture.
 	if login != null and login._dungeon != null:
+		login._dungeon.scene = "overworld" if scenario == "login_overworld" else "dungeon"
 		login._dungeon.seed_value = 1234
+		login._dungeon.slice_frames = false
 		login._dungeon.build()
 		for frame in 120:
 			login._dungeon.step(1.0 / 60.0)

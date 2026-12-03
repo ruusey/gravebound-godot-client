@@ -30,7 +30,7 @@ const SOURCES := {
 }
 ## The content files read outside SOURCES; prefetched together with them.
 const OTHER_FILES := ["fame-store.json", "exp-levels.json", "animations.json", "dungeons.json",
-		"dungeon-rooms.json", "sounds.json"]
+		"dungeon-rooms.json", "terrains.json", "sounds.json"]
 
 var tiles := {}
 var enemies := {}
@@ -51,6 +51,9 @@ var animations := {}   # classId -> player animation set
 ## empty, and the backdrop falls back to the torchlit hall.
 var dungeons := {}         # dungeonId -> dungeon definition
 var dungeon_rooms := {}     # roomId -> prefab room definition
+## Terrain definitions, for the login backdrop's procedural overworld. Optional
+## like the dungeons: absent, the backdrop only shows dungeons.
+var terrains := {}          # terrainId -> terrain definition
 ## A dye by its id, and each class's painted masks of which pixels take one.
 var dyes := {}
 var class_masks := {}
@@ -101,6 +104,8 @@ func load_from(source: ContentSource) -> bool:
 		dungeons[int(entry.get("dungeonId", -1))] = entry
 	for entry in await _read_optional_array(source, "dungeon-rooms.json"):
 		dungeon_rooms[int(entry.get("roomId", -1))] = entry
+	for entry in await _read_optional_array(source, "terrains.json"):
+		terrains[int(entry.get("terrainId", -1))] = entry
 
 	# Optional: a missing sounds.json leaves the client silent, not broken, so it
 	# is read without the _read_object error an absent required file would raise.

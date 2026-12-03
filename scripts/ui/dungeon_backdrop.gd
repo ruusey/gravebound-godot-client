@@ -2,10 +2,11 @@ class_name DungeonBackdrop
 extends Control
 
 ## The scene behind the sign-in panel: a synthetic dungeon assembled from the
-## game's own dungeon data the way the server does, rendered through the real
-## world renderer and scene lighting, and panned diagonally. Enemies drift in
-## their rooms; a LocalPlayer rides the camera so the lighting lights the view.
-## Nothing here is interactive.
+## game's own dungeon data the way the server does -- or, half the time, a whole
+## procedural overworld realm generated from its terrain -- rendered through the
+## real world renderer and scene lighting, and panned diagonally. Enemies drift
+## about their spawns; a LocalPlayer rides the camera so the lighting lights the
+## view. Nothing here is interactive.
 ##
 ## It renders into a private SubViewport, so it needs neither the main scene's
 ## camera nor its realm state and drops straight into the login CanvasLayer (and
@@ -31,6 +32,15 @@ const DRIFT_MAX := 1.1
 const IDLE_CHANCE := 0.35
 ## Tiles in from the view's edge over which the dungeon dissolves in and out.
 const EDGE_BAND_TILES := 4.0
+## Chance a build sweeps an overworld realm instead of a dungeon, when both exist.
+const OVERWORLD_CHANCE := 0.5
+## Tiles a side of the generated overworld. The realm's layout is sampled into this
+## much ground, so the sweep crosses every biome without generating a full realm.
+const OVERWORLD_TILES := 192
+## How far out from the realm's centre, as a fraction of half its width, the sweep
+## starts and ends: shore to shore across the peak.
+const OVERWORLD_REACH := 0.72
+const OVERWORLD_ENEMY_CAP := 160
 
 var game_data: GameData
 ## Seconds, advanced by step(); drives the entity clock and the scroll so a
@@ -38,6 +48,12 @@ var game_data: GameData
 var _elapsed_ms := 0.0
 ## Fixed when set (a capture pins it); 0 rolls a fresh dungeon each time.
 var seed_value := 0
+## "auto" rolls a dungeon or an overworld each build; "dungeon" or "overworld"
+## pins one (a capture does), falling back to the other when its data is missing.
+var scene := "auto"
+## Generate an overworld a slice per frame, so the screen in front keeps its frame
+## rate. Off, a build finishes before build() returns (a capture or a test).
+var slice_frames := true
 
 var _state: RealmState
 var _viewport: SubViewport
@@ -48,15 +64,40 @@ var _camera: Camera2D
 var _pan := Vector2(0.82, 0.57)
 var _bounds := Rect2()
 var _alpha := 1.0
+## Pixels the view may still pan before a fresh scene is rolled; an overworld sweep
+## ends here, a dungeon at its edge.
+var _travel_left := INF
 var _rerolling := false
+## Bumped per build, so a sliced build overtaken by a newer one (or a hide) drops
+## its result.
+var _build_serial := 0
+var _building := false
 var _next_enemy_id := 1
 var _rng := RandomNumberGenerator.new()
 var built := false
 
 
 static func can_build(content: GameData) -> bool:
-	return content != null and content.ready \
-		and not content.library.dungeons.is_empty() and not content.library.dungeon_rooms.is_empty()
+	return content != null and content.ready and (has_dungeons(content) or has_overworlds(content))
+
+
+static func has_dungeons(content: GameData) -> bool:
+	return not content.library.dungeons.is_empty() and not content.library.dungeon_rooms.is_empty()
+
+
+static func has_overworlds(content: GameData) -> bool:
+	return not overworld_terrains(content).is_empty()
+
+
+## The procedurally generated overworld terrains, by id order.
+static func overworld_terrains(content: GameData) -> Array:
+	var found: Array = []
+	var ids: Array = content.library.terrains.keys()
+	ids.sort()
+	for id in ids:
+		if OverworldGenerator.is_overworld(content.library.terrains[id]):
+			found.append(content.library.terrains[id])
+	return found
 
 
 static func attach(into: Node, content: GameData) -> DungeonBackdrop:
@@ -145,6 +186,8 @@ func _notification(what: int) -> void:
 	if shown:
 		build()
 	else:
+		_build_serial += 1
+		_building = false
 		_state.reset_world()
 		built = false
 
@@ -154,44 +197,93 @@ func _process(delta: float) -> void:
 		step(delta)
 
 
-## Assembles a fresh dungeon into the shared state and seats the camera at its
-## entrance. Safe to call repeatedly (a re-roll); a no-op without dungeon data.
+## Builds a fresh dungeon or overworld into the shared state and seats the camera
+## where its sweep starts. Safe to call repeatedly (a re-roll); a no-op without
+## dungeon or terrain data.
 func build() -> void:
 	if not can_build(game_data):
 		built = false
 		return
+	_build_serial += 1
+	var serial := _build_serial
 	_rng.seed = seed_value if seed_value != 0 else randi()
-	var dungeon := _pick_dungeon()
-	var layout := DungeonAssembler.new(dungeon, game_data.library.dungeon_rooms, _rng.randi()).assemble()
-
 	_state.reset_world()
-	var tiles := _state.tiles
-	tiles.layers = layout["layers"]
-	tiles.width = layout["width"]
-	tiles.height = layout["height"]
-	tiles.map_id = 0
-	tiles.realm_id = 1
-	tiles.dungeon_id = layout["dungeon_id"]
-	tiles.cleared = false
-	for layer in tiles.layers.values():
-		for cell in layer:
-			tiles.changed_cells[cell] = true
-	_bounds = _pixel_bounds(tiles, layout["tile_size"])
-
-	_spawn_enemies(layout["placements"], layout["tile_size"])
-
-	_pan = _random_diagonal()
-	_camera.position = layout["spawn"]
+	built = false
+	_building = true
+	if _rolls_overworld():
+		var terrains := overworld_terrains(game_data)
+		var terrain: Dictionary = terrains[_rng.randi_range(0, terrains.size() - 1)]
+		var generator := OverworldGenerator.new(terrain, game_data, OVERWORLD_TILES, _rng.randi())
+		var pause := (func() -> Signal: return get_tree().process_frame) if slice_frames else Callable()
+		var layout: Dictionary = await generator.generate(pause)
+		if serial != _build_serial:
+			return
+		_seat_overworld(layout)
+	else:
+		_build_dungeon()
+	_building = false
 	_sync_rider()
 	_alpha = 1.0
 	_container.modulate.a = 1.0
 	built = true
 
 
+func _rolls_overworld() -> bool:
+	var dungeons := has_dungeons(game_data)
+	var overworlds := has_overworlds(game_data)
+	if not dungeons or not overworlds:
+		return overworlds
+	match scene:
+		"dungeon": return false
+		"overworld": return true
+	return _rng.randf() < OVERWORLD_CHANCE
+
+
+## A dungeon, panned from its entrance until the view reaches its edge.
+func _build_dungeon() -> void:
+	var dungeon := _pick_dungeon()
+	var layout := DungeonAssembler.new(dungeon, game_data.library.dungeon_rooms, _rng.randi()).assemble()
+	_fill_tiles(layout, layout["dungeon_id"])
+	_bounds = _pixel_bounds(_state.tiles, layout["tile_size"])
+	_spawn_enemies(layout["placements"], layout["tile_size"])
+	_pan = _random_diagonal()
+	_camera.position = layout["spawn"]
+	_travel_left = INF
+
+
+## An overworld realm, swept from one shore across the peak to the other. Not a
+## dungeon, so the lighting keeps its daylit ambient.
+func _seat_overworld(layout: Dictionary) -> void:
+	_fill_tiles(layout, -1)
+	var tile_size: int = layout["tile_size"]
+	_bounds = Rect2(Vector2.ZERO, Vector2(layout["width"], layout["height"]) * tile_size)
+	_spawn_overworld_enemies(layout["spawns"], tile_size)
+	_pan = _random_diagonal()
+	var reach := _bounds.size.x * 0.5 * OVERWORLD_REACH
+	_camera.position = _bounds.get_center() - _pan.normalized() * reach
+	_travel_left = reach * 2.0
+
+
+func _fill_tiles(layout: Dictionary, dungeon_id: int) -> void:
+	var tiles := _state.tiles
+	tiles.layers = layout["layers"]
+	tiles.width = layout["width"]
+	tiles.height = layout["height"]
+	tiles.map_id = 0
+	tiles.realm_id = 1
+	tiles.dungeon_id = dungeon_id
+	tiles.cleared = false
+	for layer in tiles.layers.values():
+		for cell in layer:
+			tiles.changed_cells[cell] = true
+
+
 ## One frame: drift the view and the enemies. Split from _process so a capture
 ## can advance a fixed number of frames at a fixed delta.
 func step(delta: float) -> void:
 	_elapsed_ms += delta * 1000.0
+	if _building:
+		return
 	if not built:
 		build()
 		return
@@ -202,9 +294,11 @@ func step(delta: float) -> void:
 			_rerolling = false
 	else:
 		_alpha = minf(1.0, _alpha + delta / FADE_SECONDS)
-		_camera.position += _pan * PAN_SPEED * delta
+		var move := _pan * PAN_SPEED * delta
+		_camera.position += move
+		_travel_left -= move.length()
 		_sync_rider()
-		if not _bounds.grow(-REROLL_MARGIN).has_point(_camera.position):
+		if _travel_left <= 0.0 or not _bounds.grow(-REROLL_MARGIN).has_point(_camera.position):
 			_rerolling = true
 	_container.modulate.a = _alpha
 	_drift_enemies(delta)
@@ -267,6 +361,21 @@ func _spawn_enemies(placements: Array, tile_size: int) -> void:
 				(ox + int(spawn.get("col", 0))) * tile_size + tile_size * 0.5,
 				(oy + int(spawn.get("row", 0))) * tile_size + tile_size * 0.5)
 			_add_enemy(int(spawn.get("enemyId", -1)), centre)
+
+
+## The generator's spawns, thinned at random to the cap, each kept only where an
+## enemy of its size may stand.
+func _spawn_overworld_enemies(spawns: Array, tile_size: int) -> void:
+	var picked := spawns.duplicate()
+	while picked.size() > OVERWORLD_ENEMY_CAP:
+		picked.remove_at(_rng.randi_range(0, picked.size() - 1))
+	for spawn in picked:
+		var enemy_id: int = spawn["enemy_id"]
+		var cell: Vector2i = spawn["cell"]
+		var centre := Vector2(cell) * tile_size + Vector2(tile_size, tile_size) * 0.5
+		var size := _enemy_size(enemy_id)
+		if not _state.tiles.blocks(centre - Vector2(size, size) * 0.5, size):
+			_add_enemy(enemy_id, centre)
 
 
 ## A random cell centre in the room where an enemy of `size` may stand, by the

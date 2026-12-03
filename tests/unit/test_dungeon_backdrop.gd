@@ -45,6 +45,7 @@ func _backdrop() -> DungeonBackdrop:
 	var made := DungeonBackdrop.new()
 	made.game_data = data
 	made.seed_value = 99
+	made.slice_frames = false
 	add_child_autofree(made)
 	made.size = Vector2(256, 256)
 	return made
@@ -146,6 +147,72 @@ func test_the_same_seed_builds_the_same_dungeon():
 	b.build()
 	assert_eq(a._state.tiles.layers[0], b._state.tiles.layers[0])
 	assert_eq(a._state.entities.enemies.size(), b._state.entities.enemies.size())
+
+
+func test_it_can_build_from_overworld_terrains_alone():
+	data.library.dungeons = {}
+	data.library.terrains = {23: TestOverworldTerrain.terrain()}
+	assert_true(DungeonBackdrop.can_build(data))
+	var backdrop := _backdrop()
+	backdrop.build()
+	assert_true(backdrop.built)
+	assert_eq(backdrop._state.tiles.dungeon_id, -1, "an overworld keeps the daylit ambient")
+	assert_eq(backdrop._state.tiles.width, DungeonBackdrop.OVERWORLD_TILES)
+
+
+func test_a_pinned_scene_builds_that_scene():
+	data.library.terrains = {23: TestOverworldTerrain.terrain()}
+	var backdrop := _backdrop()
+	backdrop.scene = "dungeon"
+	backdrop.build()
+	assert_eq(backdrop._state.tiles.dungeon_id, 0)
+	backdrop.scene = "overworld"
+	backdrop.build()
+	assert_eq(backdrop._state.tiles.dungeon_id, -1)
+
+
+func test_auto_rolls_both_scenes():
+	data.library.terrains = {23: TestOverworldTerrain.terrain()}
+	var backdrop := _backdrop()
+	var seen := {}
+	for seed_value in range(1, 21):
+		backdrop.seed_value = seed_value
+		backdrop.build()
+		seen[backdrop._state.tiles.dungeon_id] = true
+	assert_true(seen.has(0) and seen.has(-1), "twenty rolls see a dungeon and an overworld")
+
+
+func test_the_overworld_sweep_crosses_the_realm_then_rerolls():
+	data.library.dungeons = {}
+	data.library.terrains = {23: TestOverworldTerrain.terrain()}
+	var backdrop := _backdrop()
+	backdrop.build()
+	var start := backdrop._camera.position
+	var centre := backdrop._bounds.get_center()
+	assert_gt(start.distance_to(centre), backdrop._bounds.size.x * 0.3, "it starts out by the shore")
+	assert_gt(backdrop._state.entities.enemies.size(), 0, "the realm is populated")
+	for enemy in backdrop._state.entities.enemies.values():
+		assert_false(backdrop._state.tiles.blocks(enemy["pos"], int(enemy["size"])), "clear of obstacles")
+	backdrop._travel_left = 1.0
+	backdrop.step(0.1)
+	assert_true(backdrop._rerolling, "a finished sweep fades to a fresh scene")
+
+
+func test_a_live_overworld_build_is_spread_over_frames():
+	data.library.dungeons = {}
+	data.library.terrains = {23: TestOverworldTerrain.terrain()}
+	var made := DungeonBackdrop.new()
+	made.game_data = data
+	made.seed_value = 5
+	add_child_autofree(made)
+	made.size = Vector2(256, 256)
+	assert_false(made.built, "still generating after the first slice")
+	var frames := 0
+	while not made.built and frames < 600:
+		await get_tree().process_frame
+		frames += 1
+	assert_true(made.built, "finished a few frames later")
+	assert_gt(made._state.tiles.layers[0].size(), 0)
 
 
 func test_a_phone_keeps_the_cheaper_torch_hall():
