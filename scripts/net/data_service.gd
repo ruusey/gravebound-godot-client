@@ -140,6 +140,25 @@ func change_password(current: String, new_password: String) -> Dictionary:
 	return {"success": true, "result": response["body"]}
 
 
+## Forgot password, step one: asks for a code to be emailed. The service
+## answers the same whether or not the email has an account.
+func request_password_reset(email: String) -> Dictionary:
+	var body := JSON.stringify({"email": email})
+	var response := await send(HTTPClient.METHOD_POST, "/admin/account/password/forgot", body, false)
+	if not response["ok"]:
+		return {"success": false, "result": response["error"]}
+	return {"success": true, "result": response["body"]}
+
+
+## Forgot password, step two: the emailed code and the new password.
+func reset_password(email: String, code: String, new_password: String) -> Dictionary:
+	var body := JSON.stringify({"email": email, "code": code, "newPassword": new_password})
+	var response := await send(HTTPClient.METHOD_POST, "/admin/account/password/reset", body, false)
+	if not response["ok"]:
+		return {"success": false, "result": response["error"]}
+	return {"success": true, "result": response["body"]}
+
+
 ## The fame packages on sale, {enabled, currency, packages}; {} on failure.
 func fame_packages() -> Dictionary:
 	if token == "":

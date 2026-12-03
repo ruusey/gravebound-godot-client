@@ -8,7 +8,8 @@ extends VBoxContainer
 ## copy of the credentials. "Play as Guest" fills the fields with a guest
 ## account (GuestAccount: the kept one, or a new one) and presses Sign in;
 ## a new guest's credentials are shown once, in a field that can be
-## selected and copied, as the web's popup shows them.
+## selected and copied, as the web's popup shows them. "Forgot password?"
+## swaps them for ForgotPasswordForm the same way.
 
 signal submitted()
 signal status_changed(text: String, is_error: bool)
@@ -26,6 +27,8 @@ var register_link: Button
 ## The sign-in fields and buttons, hidden while the register form is up.
 var sign_in: VBoxContainer
 var register: RegisterForm
+var forgot_link: Button
+var forgot: ForgotPasswordForm
 
 
 func _init(service: DataService = null) -> void:
@@ -66,6 +69,11 @@ func _ready() -> void:
 	guest_details.select_all_on_focus = true
 	guest_notice.add_child(guest_details)
 
+	forgot_link = Button.new()
+	forgot_link.text = "Forgot password?"
+	forgot_link.flat = true
+	forgot_link.pressed.connect(show_forgot)
+	sign_in.add_child(forgot_link)
 	register_link = Button.new()
 	register_link.text = "No account? Register"
 	register_link.flat = true
@@ -77,6 +85,12 @@ func _ready() -> void:
 	register.back.connect(show_sign_in)
 	register.registered.connect(_on_registered)
 	add_child(register)
+	forgot = ForgotPasswordForm.new(data_service)
+	forgot.visible = false
+	forgot.status_changed.connect(func(text: String, error: bool) -> void: status_changed.emit(text, error))
+	forgot.back.connect(show_sign_in)
+	forgot.reset_done.connect(_on_reset_done)
+	add_child(forgot)
 
 
 func show_register() -> void:
@@ -84,9 +98,24 @@ func show_register() -> void:
 	register.visible = true
 
 
+func show_forgot() -> void:
+	sign_in.visible = false
+	forgot.open(email_text())
+	forgot.visible = true
+
+
 func show_sign_in() -> void:
 	register.visible = false
+	forgot.visible = false
 	sign_in.visible = true
+
+
+## Back to signing in, the email filled in and the password left to type.
+func _on_reset_done(reset_email: String) -> void:
+	show_sign_in()
+	prefill(reset_email, "")
+	password.grab_focus.call_deferred()
+	status_changed.emit("Password reset. Sign in with your new password.", false)
 
 
 ## A new account signs straight in, as the web client does after registering.
