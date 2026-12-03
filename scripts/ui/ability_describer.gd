@@ -179,6 +179,12 @@ static func _effect_text(effect: Dictionary, definition: Dictionary, invested: i
 			var holds := str(effect.get("statusId", ""))
 			return "Field %.1fs: enemies inside take %d damage per second%s" % [lasts, int(damage),
 				(" and get " + _status_name(holds)) if holds != "" else ""]
+		"EXPLOIT_STATUS":
+			var exploit_index: int = definition.get("effects", []).find(effect)
+			var percent := float(effect.get("baseMagnitude", 0)) + _indexed_bonus(definition, exploit_index,
+				"STATUS_MAGNITUDE", invested, stats)
+			return "Vs %s enemies: crits x%s and deals +%s%% of their current HP (armor-piercing)" % [
+				_status_name(effect.get("statusId", "")), _number(effect.get("damageMul", 1)), _number(percent)]
 		"ARC_SHIELD":
 			return "Aimed arc (%s deg) blocks enemy shots from both sides" % _number(effect.get("arcDegrees", 0))
 		"COUNTER":

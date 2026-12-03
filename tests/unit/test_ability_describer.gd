@@ -46,6 +46,17 @@ func test_a_toggle_names_its_mp_upkeep_at_the_invested_points():
 	assert_eq(AbilityDescriber._upkeep_text({"mpCost": 40}, 3), "", "not a toggle")
 
 
+func test_an_exploit_names_the_status_its_crit_and_its_current_health_share():
+	# Shuriken vs SLOWED: x2 crit, 2% + 1% per point of current HP.
+	var definition := {"effects": [{"type": "PROJECTILE_GROUP"}, {"type": "STATUS_APPLY"},
+		{"type": "EXPLOIT_STATUS", "statusId": "21", "damageMul": 2, "baseMagnitude": 2}], "scalings": [
+		{"stat": "SKILL_POINTS", "coeff": 1, "target": "STATUS_MAGNITUDE", "effectIndex": 2}]}
+	assert_eq(AbilityDescriber._effect_text(definition["effects"][2], definition, 5, {}),
+		"Vs Slow enemies: crits x2 and deals +7% of their current HP (armor-piercing)")
+	assert_eq(AbilityDescriber._effect_text(definition["effects"][2], definition, 0, {}),
+		"Vs Slow enemies: crits x2 and deals +2% of their current HP (armor-piercing)")
+
+
 func test_a_ground_field_names_its_length_damage_and_status():
 	# Caltrops: 30 + 1.5 x DEX + 20 per point per second, 3s + 0.6s per point, SLOWED inside.
 	var definition := {"effects": [{"type": "GROUND_FIELD", "baseMagnitude": 30, "baseDurationMs": 3000,
