@@ -141,6 +141,7 @@ func _ready() -> void:
 	session.died.connect(screens.death.fell)
 	session.arena_ended.connect(screens.arena_results.show_results)
 	input = PlayerInput.new(state, client, _world, game_data)
+	screens.auto_fire.on = func() -> bool: return input.auto_fire
 	portals = PortalInput.new(state, client, game_data)
 	inventory_input = InventoryInput.new(client, inventory_actions, screens.inventory)
 	inventory_input.shop = shop

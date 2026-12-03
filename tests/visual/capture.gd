@@ -166,8 +166,13 @@ func _capture(scenario: String, output: String, content: GameData) -> bool:
 		stage.add_child(companions)
 	var bar := AbilityBar.new()
 	bar.setup(state, content, null)
-	bar.shown = scenario == "abilities"
+	bar.shown = scenario == "abilities" or scenario == "auto_fire"
 	stage.add_child(bar)
+	var auto_fire := AutoFireBadge.new()
+	auto_fire.setup(state)
+	auto_fire.on = func() -> bool: return scenario == "auto_fire"
+	auto_fire.above = bar.top
+	stage.add_child(auto_fire)
 	# Open only when the scenario's packets opened them, and the prompt only
 	# when a scenario laid an interactive tile in reach.
 	var shop := ShopActions.new(state, null, content)

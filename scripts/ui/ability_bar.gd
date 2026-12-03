@@ -100,6 +100,13 @@ func toggle() -> void:
 	shown = not shown
 
 
+## The bar's top edge on screen, or the screen's bottom margin while it is hidden.
+func top() -> float:
+	if visible:
+		return _root.get_global_rect().position.y
+	return get_viewport().get_visible_rect().size.y - MARGIN
+
+
 func captures_mouse() -> bool:
 	return visible and _root.get_global_rect().has_point(_root.get_global_mouse_position())
 

@@ -14,6 +14,7 @@ var skills: SkillsPanel
 var masteries: MasteryPanel
 var quests: QuestLogPanel
 var abilities: AbilityBar
+var auto_fire: AutoFireBadge
 var store: ItemStorePanel
 var fame: FameStorePanel
 var forge: ForgePanel
@@ -85,6 +86,10 @@ func build(state: RealmState, game_data: GameData, client: GraveBoundClient,
 	abilities = AbilityBar.new()
 	abilities.setup(state, game_data, caster, skills)
 	add_child(abilities)
+	auto_fire = AutoFireBadge.new()
+	auto_fire.setup(state)
+	auto_fire.above = abilities.top
+	add_child(auto_fire)
 	prompt = InteractPrompt.new()
 	prompt.setup(state, shop)
 	add_child(prompt)
