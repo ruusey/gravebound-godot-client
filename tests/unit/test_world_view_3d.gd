@@ -525,3 +525,21 @@ func test_a_raised_arc_shield_stands_as_a_curved_wall_on_its_arc():
 	state.abilities.local_shield = {}
 	view._shield_boards.update(state)
 	assert_false(wall.visible, "it goes when the shield drops")
+
+
+func test_the_wheel_tilts_the_camera_but_not_over_a_panel_like_the_minimap():
+	var aim := Node2D.new()
+	add_child_autofree(aim)
+	var input := PlayerInput.new(state, null, aim)
+	view.input = input
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	var before: float = view._pitch
+	view._unhandled_input(wheel)
+	assert_ne(view._pitch, before, "the wheel tilts the camera over the world")
+	var over_panel := true
+	input.mouse_captured = func() -> bool: return over_panel
+	var tilted: float = view._pitch
+	view._unhandled_input(wheel)
+	assert_eq(view._pitch, tilted, "over the minimap the wheel is the map's")

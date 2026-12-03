@@ -442,8 +442,12 @@ func get_ground_point() -> Variant:
 
 ## Mouse wheel tilts the camera: up raises the angle toward top-down, down drops
 ## it toward a more acute, side-on angle. Full-billboard sprites follow suit.
+## Not while the pointer is over a panel such as the minimap: the wheel is that
+## panel's (the minimap zooms with it), not the camera's.
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventMouseButton and event.pressed):
+		return
+	if input != null and input.mouse_captured.call():
 		return
 	var button: int = event.button_index
 	if event.shift_pressed:
