@@ -164,3 +164,12 @@ func test_the_wind_streaks_wheel_and_widen():
 	assert_eq(FxHasteWind.strength(0.5), 1.0)
 	assert_almost_eq(FxHasteWind.strength(0.825), 0.5, 0.001)
 	assert_almost_eq(FxHasteWind.gust_phase(1, 0.5), 0.62, 0.001)
+
+
+func test_the_bear_trap_flies_then_lands_in_a_dust_ring():
+	assert_true(Fx.for_type(EffectType.TRAPPER_BEAR_TRAP).is_valid())
+	for p in [0.1, 0.3, 0.59, 0.61, 0.7, 0.95]:
+		_cast_at(EffectType.TRAPPER_BEAR_TRAP, p, 0.0)
+	renderer.queue_redraw()
+	await wait_process_frames(2)
+	assert_eq(renderer.draw_stats["effects"], 6)

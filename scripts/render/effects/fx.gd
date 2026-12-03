@@ -148,6 +148,7 @@ static func _resolve_type(kind: int) -> Callable:
 		EffectType.DUELIST_DEFLECT: return FxDuelistDeflect.draw
 		EffectType.CRIT_GASH: return FxCritGash.draw
 		EffectType.HOLY_BEAM: return FxHolyBeam.draw
+		EffectType.TRAPPER_BEAR_TRAP: return FxTrapperBearTrap.draw
 	return Callable()
 
 
