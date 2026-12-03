@@ -350,3 +350,19 @@ func test_in_2_5d_a_number_whose_target_is_gone_shows_over_its_spot():
 	overlay.refresh()
 	var spot: Vector2 = overlay.world_point.call(Vector2(30.0, 70.0), EntityOverlay.NUMBER_LIFT)
 	assert_almost_eq(_number_centre(), spot, Vector2.ONE * 1.0)
+
+
+func test_a_heart_shows_only_beside_a_supporters_name_never_on_an_enemy():
+	var tag := EntityTag.new()
+	add_child_autofree(tag)
+	assert_false(tag._heart.visible, "hidden until a supporter is shown")
+	tag.show_enemy(Vector2.ZERO, 32.0, 50, 100, [], [])
+	assert_false(tag._heart.visible, "never on an enemy or NPC")
+	assert_false(tag._heart_back.visible)
+	tag.show_player(Vector2.ZERO, 32.0, "Ruu", Color.WHITE, 1, 1, 1, 1, [], [], {}, 0, "", true)
+	assert_true(tag._heart.visible, "a supporter's heart")
+	assert_lt(tag._heart.position.x, tag._name.position.x, "left of the name")
+	tag.show_enemy(Vector2.ZERO, 30.0, 40, 100, [], [])
+	assert_false(tag._heart.visible, "gone when the pooled tag turns into an enemy's")
+	tag.show_player(Vector2.ZERO, 32.0, "Other", Color.WHITE, 1, 1, 1, 1, [], [], {}, 0, "", false)
+	assert_false(tag._heart.visible, "not for a player who isn't a supporter")

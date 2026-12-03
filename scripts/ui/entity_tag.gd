@@ -94,6 +94,8 @@ func _ready() -> void:
 	_star = _icon(HudWidgets.star_icon(STAR_ICON))
 	_heart_back = _icon(HudWidgets.heart_icon(HEART_OUTLINE, Color.BLACK))
 	_heart = _icon(HudWidgets.heart_icon(HEART_ICON))
+	# Shown only by show_player for a supporter; enemy tags reuse this node.
+	_show_heart(false)
 	_stars = Label.new()
 	_stars.label_settings = star_style
 	_stars.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -132,8 +134,7 @@ func show_player(at: Vector2, size: float, label: String, colour: Color, health:
 		_name.reset_size()
 		_name.position = Vector2(size * 0.5 - _name.size.x * 0.5, top - NAME_GAP - _name.size.y).round()
 		# A supporter's heart sits just left of the name, centred on it.
-		_heart.visible = label != "" and supporter
-		_heart_back.visible = _heart.visible
+		_show_heart(label != "" and supporter)
 		if _heart.visible:
 			_heart.position = Vector2(_name.position.x - HEART_GAP - HEART_ICON,
 				_name.position.y + (_name.size.y - HEART_ICON) * 0.5).round()
@@ -187,6 +188,7 @@ func show_enemy(at: Vector2, width: float, health: int, max_health: int, effects
 		_name.visible = false
 		_guild.visible = false
 		_show_stars(false)
+		_show_heart(false)
 		_mp_back.visible = false
 		_mp.visible = false
 		var hurt := health < max_health
@@ -226,6 +228,11 @@ func _bar(back: ColorRect, fill: ColorRect, back_colour: Color, fill_colour: Col
 	back.size = Vector2(width, height)
 	fill.position = Vector2(0.0, top)
 	fill.size = Vector2(width * filled, height)
+
+
+func _show_heart(shown: bool) -> void:
+	_heart.visible = shown
+	_heart_back.visible = shown
 
 
 func _show_stars(shown: bool) -> void:
