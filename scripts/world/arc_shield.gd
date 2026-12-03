@@ -28,6 +28,11 @@ const MOTES := 5
 ## How tall the standing pane is in 2.5D, in world px.
 const PANE_HEIGHT := 40.0
 const BANDS := 3
+## Rings that pulse out from the middle of the standing pane, alternately dark and light.
+const PULSES := 4
+const PULSE_MS := 1400.0
+const PULSE_DARK := Color("1638c8")
+const PULSE_LIGHT := Color("8fdcff")
 
 
 ## Where the arc's middle sits, unhurried, for a caster at `caster` aiming at `aim`.
@@ -170,7 +175,8 @@ static func length(shape: Dictionary) -> float:
 
 ## The standing pane unrolled flat, filling (0, 0) to `size` with the floor along
 ## the bottom edge: a see-through blue sheet, brightest near the floor, with a
-## bright rim, flowing bands across it, crackles and rising motes, all flickering.
+## bright rim, flowing bands across it, dark and light rings pulsing out from its
+## middle, crackles and rising motes, all flickering.
 static func pane(canvas: CanvasItem, size: Vector2, now: int, seed: int = 0) -> void:
 	var glow := flicker(now, seed)
 	var top := Color(SHEET, 0.62 * glow)
@@ -187,6 +193,7 @@ static func pane(canvas: CanvasItem, size: Vector2, now: int, seed: int = 0) -> 
 			points.append(Vector2(u * size.x, row + sin((u + drift) * TAU) * size.y * 0.06))
 		canvas.draw_polyline(points, Color(DEEP, 0.75 * glow), 2.0, true)
 		canvas.draw_polyline(points, Color(BLUE, 0.35 * glow), 5.0, true)
+	_pulses(canvas, size, now, glow)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(now / CRACKLE_MS) + seed
 	for bolt in 2:
@@ -203,6 +210,21 @@ static func pane(canvas: CanvasItem, size: Vector2, now: int, seed: int = 0) -> 
 	canvas.draw_rect(Rect2(Vector2.ZERO, size), Color(BLUE, 0.5 * glow), false, 5.0)
 	canvas.draw_rect(Rect2(Vector2.ZERO, size), rim, false, 1.5)
 	canvas.draw_line(Vector2(0.0, size.y - 1.0), Vector2(size.x, size.y - 1.0), Color(ICE, glow), 3.0)
+
+
+## Rings born at the middle of the pane that widen out past its corners, dark
+## and light blue in turn, fading as they go; the pane's edge cuts them off.
+static func _pulses(canvas: CanvasItem, size: Vector2, now: int, glow: float) -> void:
+	var middle := size * 0.5
+	var reach := middle.length()
+	for ring in PULSES:
+		var t := fmod(now / PULSE_MS + float(ring) / PULSES, 1.0)
+		var radius := reach * t
+		if radius < 0.5:
+			continue
+		var colour := PULSE_DARK if ring % 2 == 0 else PULSE_LIGHT
+		var fade := (1.0 - t) * minf(1.0, t * 6.0)
+		canvas.draw_arc(middle, radius, 0.0, TAU, 32, Color(colour, 0.75 * fade * glow), 2.5 + 1.5 * (1.0 - t), true)
 
 
 ## Two jagged sparks running along the band, re-struck every CRACKLE_MS.
