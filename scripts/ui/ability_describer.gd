@@ -133,7 +133,9 @@ static func _effect_text(effect: Dictionary, definition: Dictionary, invested: i
 		"HEAL":
 			# Show the total at the current rank (base + per-point scaling), like damage,
 			# so the number matches what the ability actually heals in game.
-			return "Heal %d HP%s" % [_effect_total(effect, definition, invested, stats, "HEAL"), target]
+			var percent := float(effect.get("maxHpPct", 0))
+			var percent_text := (" + %s%% max HP" % _number(percent)) if percent > 0.0 else ""
+			return "Heal %d HP%s%s" % [_effect_total(effect, definition, invested, stats, "HEAL"), percent_text, target]
 		"SHIELD":
 			return "Shield %d HP%s" % [_effect_total(effect, definition, invested, stats, "SHIELD"), target]
 		"CLEANSE":
