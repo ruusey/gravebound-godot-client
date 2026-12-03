@@ -16,6 +16,8 @@ var errors: Array[String] = []
 
 var _textures := {}   # sprite key -> Texture2D (null when missing)
 var _pending := {}    # sprite key -> true while its read is in flight
+var _unlisted := {}   # sprite key -> true once asked for without being read
+var _preloaded := false
 var _atlases := {}    # "key:row:col:size:width" -> AtlasTexture
 
 
@@ -29,6 +31,7 @@ func sheet_count() -> int:
 ## JSON has landed.
 func preload_sheets(source: ContentSource, keys: Array) -> void:
 	await SheetPreloader.new(self).run(source, keys)
+	_preloaded = true
 
 
 ## Whether a sheet has been read or is being read: asked for once, either way.
@@ -67,7 +70,7 @@ func atlas(sprite_key: String, row: int, col: int, size: int, width: int = -1,
 
 	var sheet := texture(sprite_key)
 	if sheet == null:
-		_atlases[key] = null
+		_remember_missing(key, sprite_key)
 		return null
 
 	var slice := AtlasTexture.new()
@@ -78,15 +81,25 @@ func atlas(sprite_key: String, row: int, col: int, size: int, width: int = -1,
 	return slice
 
 
-## A cache lookup, nothing more -- see the note above on why.
+## A cache lookup, nothing more -- see the note above on why. A sheet asked for
+## before it is read (a panel built before content lands) is not cached as
+## missing: that would make the preload skip it, and it would never load.
 func texture(sprite_key: String) -> Texture2D:
 	if _textures.has(sprite_key):
 		return _textures[sprite_key]
 	# Content naming a sheet that sheet_keys() did not enumerate. Recorded once
-	# rather than once per frame per sprite.
-	errors.append("sprite sheet not preloaded: %s" % sprite_key)
-	_textures[sprite_key] = null
+	# rather than once per frame per sprite, and only after the preload ran.
+	if _preloaded and not _unlisted.has(sprite_key):
+		_unlisted[sprite_key] = true
+		errors.append("sprite sheet not preloaded: %s" % sprite_key)
 	return null
+
+
+## A slice of a missing sheet is cached as missing only once the sheet has been
+## read (or the preload is over); before that, a later call may still find it.
+func _remember_missing(slice_key: String, sprite_key: String) -> void:
+	if _preloaded or _textures.has(sprite_key):
+		_atlases[slice_key] = null
 
 
 ## The upper square of a tall cell.
@@ -105,7 +118,7 @@ func top_face(sprite_key: String, row: int, col: int, size: int, cell_height: in
 
 	var sheet := texture(sprite_key)
 	if sheet == null:
-		_atlases[key] = null
+		_remember_missing(key, sprite_key)
 		return null
 
 	var slice := AtlasTexture.new()
@@ -138,7 +151,7 @@ func canopy_for(definition: Dictionary, fraction: float, default_size := DEFAULT
 		return _atlases[key]
 	var sheet := texture(sprite_key)
 	if sheet == null:
-		_atlases[key] = null
+		_remember_missing(key, sprite_key)
 		return null
 	var slice := AtlasTexture.new()
 	slice.atlas = sheet

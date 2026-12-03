@@ -352,6 +352,22 @@ func test_in_2_5d_a_number_whose_target_is_gone_shows_over_its_spot():
 	assert_almost_eq(_number_centre(), spot, Vector2.ONE * 1.0)
 
 
+func test_a_supporter_from_the_wire_wears_the_badge_ours_included():
+	var content := GameData.new()
+	var badge := ImageTexture.create_from_image(Image.create(16, 16, false, Image.FORMAT_RGBA8))
+	content.sprites.store(ContentLibrary.SUPPORTER_SHEET, badge)
+	overlay.setup(state, content)
+	state.local.id = 1
+	var us := WireHelper.player(1, "Ruu", Vector2.ZERO)
+	us["supporter"] = true
+	var other := WireHelper.player(2, "Mingau", Vector2(40, 0))
+	state.apply_packet("LoadPacket", {"players": [us, other]})
+	overlay.refresh()
+	assert_true(_tag("player", 1)._badge.visible, "our own heart")
+	assert_same(_tag("player", 1)._badge.texture, badge)
+	assert_false(_tag("player", 2)._badge.visible, "not on a non-supporter")
+
+
 func test_the_supporter_badge_shows_only_beside_a_supporters_name_never_on_an_enemy():
 	var badge := ImageTexture.create_from_image(Image.create(16, 16, false, Image.FORMAT_RGBA8))
 	var tag := EntityTag.new()

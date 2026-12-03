@@ -275,6 +275,18 @@ func test_a_sheet_nobody_enumerated_is_reported_rather_than_fetched():
 	assert_string_contains(data.errors[-1], "not preloaded")
 
 
+func test_a_sheet_asked_for_before_the_preload_still_loads():
+	# A panel built before content lands (the Buy Fame supporter card) asks for
+	# the supporter badge early; that miss must not stop the preload reading it.
+	assert_null(data.sprites.texture("atlas.png"), "not read yet")
+	assert_null(data.sprites.atlas("atlas.png", 0, 0, 8), "nor its slices")
+	await data.load_from(FileContentSource.new(_fixture_root()))
+	assert_not_null(data.sprites.texture("atlas.png"), "read by the preload all the same")
+	assert_not_null(data.sprites.atlas("atlas.png", 0, 0, 8), "and the slice resolves now")
+	var early := data.errors.filter(func(e: String) -> bool: return e.contains("atlas.png"))
+	assert_eq(early, [], "an early miss is not reported as a missing sheet")
+
+
 func test_an_attack_clip_holds_its_last_frame():
 	# It plays once. Wrapping would loop the swing inside its window, which
 	# reads as a stutter -- both references clamp here.
