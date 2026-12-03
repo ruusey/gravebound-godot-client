@@ -116,6 +116,28 @@ func test_submitting_sends_and_closes():
 	assert_eq(panel._input.text, "", "and cleared for next time")
 
 
+func test_up_and_down_step_through_the_lines_sent():
+	_in_game()
+	for line in ["/who", "hello all"]:
+		panel._unhandled_input(_key(KEY_ENTER))
+		panel._input.text = line
+		panel._input.text_submitted.emit(line)
+	panel._unhandled_input(_key(KEY_ENTER))
+	panel._input.text = "dra"
+	panel._input._on_gui_input(_key(KEY_UP))
+	assert_eq(panel._input.text, "hello all", "the newest first")
+	assert_eq(panel._input.caret_column, "hello all".length(), "caret at the end to edit")
+	panel._input._on_gui_input(_key(KEY_UP))
+	assert_eq(panel._input.text, "/who")
+	panel._input._on_gui_input(_key(KEY_DOWN))
+	panel._input._on_gui_input(_key(KEY_DOWN))
+	assert_eq(panel._input.text, "dra", "back to what was being typed")
+	panel._input._on_gui_input(_key(KEY_UP))
+	panel._input._on_gui_input(_key(KEY_UP))
+	panel._input.text_submitted.emit(panel._input.text)
+	assert_eq(_sent()[-1]["name"], "CommandPacket", "a recalled command sends again")
+
+
 func test_an_empty_enter_just_closes():
 	_in_game()
 	panel._unhandled_input(_key(KEY_ENTER))
