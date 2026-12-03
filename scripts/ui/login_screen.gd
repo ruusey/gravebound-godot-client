@@ -57,6 +57,7 @@ var _status: Label
 var _stage: CharacterStage
 var _terms: TermsGate
 var _change_password: ChangePasswordPanel
+var _change_email: ChangeEmailPanel
 
 
 func _init(service: DataService = null, content: GameData = null) -> void:
@@ -130,7 +131,8 @@ func _ready() -> void:
 		saved_session.forget()
 		forget_characters("Signed out."), func() -> void:
 			if buy_fame.is_valid():
-				buy_fame.call(), func() -> void: _change_password.open())
+				buy_fame.call(), func() -> void: _change_password.open(),
+		func() -> void: _change_email.open())
 	column.add_child(_account)
 
 	if PhoneLayout.on:
@@ -153,6 +155,9 @@ func _ready() -> void:
 	_change_password = ChangePasswordPanel.new(data_service)
 	_change_password.changed.connect(func() -> void: set_status("Password changed.", false))
 	add_child(_change_password)
+	_change_email = ChangeEmailPanel.new(data_service)
+	_change_email.changed.connect(_on_email_changed)
+	add_child(_change_email)
 	# Every field and button a thumb's height: a phone signs in here too.
 	for part in [_form, _account, _terms]:
 		TouchSize.grow_all(part)
@@ -300,8 +305,11 @@ func _on_login_pressed() -> void:
 		return
 	_form.set_busy(true)
 	set_status("Signing in to %s ..." % data_service.base_url)
-	_listed(await AccountSignIn.sign_in(data_service, _form.email_text(), _form.password_text(),
-		_terms.ask))
+	var got: Dictionary = await AccountSignIn.sign_in(data_service, _form.email_text(),
+		_form.password_text(), _terms.ask)
+	_listed(got)
+	if got["success"]:
+		_remind_unconfirmed_email()
 
 
 ## Desktop auto-login: list the account's characters with the saved session token,
@@ -316,6 +324,7 @@ func resume(email: String) -> void:
 	if got["success"]:
 		last_email.save(email)
 		_listed(got)
+		_remind_unconfirmed_email()
 	else:
 		saved_session.forget()
 		data_service.sign_out()
@@ -351,3 +360,22 @@ func _listed(got: Dictionary) -> void:
 		_stage.show_account(got["characters"])
 	else:
 		set_status(got["result"], true)
+
+
+## The account's email is now `email`: shown, kept for the next sign-in, and
+## used by this session's form.
+func _on_email_changed(email: String) -> void:
+	_form.prefill(email, _form.password_text())
+	_account.show_for(email)
+	last_email.save(email)
+	saved_session.save(email, data_service.account_guid, data_service.token)
+	set_status("Your email is now %s and confirmed." % email)
+
+
+## An account without a confirmed email can't get a reset code, so say so after
+## a sign-in (not after a death). Quiet while the service can't send email at all.
+func _remind_unconfirmed_email() -> void:
+	var account: Dictionary = await data_service.account_email()
+	if account.is_empty() or not account.get("available", false) or account.get("verified", false):
+		return
+	set_status("Your email isn't confirmed, so a forgotten password can't be reset. Use Change email to confirm it.")

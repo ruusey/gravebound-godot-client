@@ -295,7 +295,8 @@ func test_play_as_guest_registers_signs_in_and_shows_the_credentials_once():
 	screen._form.guest_button.pressed.emit()
 	await wait_process_frames(1)
 	var urls: Array = backend.requests.map(func(r: Dictionary) -> String: return r["url"].trim_prefix("http://data.test"))
-	assert_eq(urls, ["/admin/account/register", "/admin/account/login", "/admin/account/terms", "/data/account/g"])
+	assert_eq(urls, ["/admin/account/register", "/admin/account/login", "/admin/account/terms", "/data/account/g",
+		"/admin/account/email"])
 	var registered: Dictionary = JSON.parse_string(backend.requests[0]["body"])
 	assert_eq(screen._form.email_text(), registered["email"], "the form now holds the guest")
 	assert_eq(screen._form.password_text(), registered["password"])
@@ -362,7 +363,8 @@ func test_registering_signs_straight_in_to_the_new_accounts_characters():
 	form.button.pressed.emit()
 	await wait_process_frames(1)
 	var urls: Array = backend.requests.map(func(r: Dictionary) -> String: return r["url"].trim_prefix("http://data.test"))
-	assert_eq(urls, ["/admin/account/register", "/admin/account/login", "/admin/account/terms", "/data/account/g"])
+	assert_eq(urls, ["/admin/account/register", "/admin/account/login", "/admin/account/terms", "/data/account/g",
+		"/admin/account/email"])
 	var body: Dictionary = JSON.parse_string(backend.requests[0]["body"])
 	assert_eq([body["email"], body["password"], body["accountName"], body["guest"]],
 		["new@example.com", "hunter2", "Newbie", false], "a normal account, not a guest")
@@ -431,3 +433,18 @@ func test_both_picker_tabs_show_when_the_screen_has_room():
 	assert_false(picker.tabs.clip_tabs, "no arrows hiding the graveyard")
 	assert_true(picker.tabs.get_combined_minimum_size().x >= picker.tabs.get_tab_rect(1).end.x,
 		"the bar is as wide as both tabs")
+
+
+func test_an_unconfirmed_email_gets_a_reminder_after_signing_in():
+	await _sign_in([{"characterUuid": "c1", "characterClass": 2, "stats": {"classId": 2}}])
+	backend.push_json(200, {"email": "me@example.com", "verified": false, "available": true})
+	await screen._remind_unconfirmed_email()
+	assert_string_contains(screen._status.text, "Change email")
+
+
+func test_no_reminder_while_email_cannot_be_sent():
+	await _sign_in([{"characterUuid": "c1", "characterClass": 2, "stats": {"classId": 2}}])
+	screen.set_status("")
+	backend.push_json(200, {"email": "me@example.com", "verified": false, "available": false})
+	await screen._remind_unconfirmed_email()
+	assert_eq(screen._status.text, "")

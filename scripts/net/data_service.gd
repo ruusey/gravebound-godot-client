@@ -140,6 +140,41 @@ func change_password(current: String, new_password: String) -> Dictionary:
 	return {"success": true, "result": response["body"]}
 
 
+## The signed-in account's {email, verified, available}; {} on failure.
+## `available` is whether the service can send email at all.
+func account_email() -> Dictionary:
+	if token == "":
+		return {}
+	var response := await send(HTTPClient.METHOD_GET, "/admin/account/email", "", true)
+	if not response["ok"] or not response["body"] is Dictionary:
+		return {}
+	return response["body"]
+
+
+## Change email, step one: a code goes to the new address. {success, result}.
+func change_email(current_password: String, new_email: String) -> Dictionary:
+	if token == "":
+		return {"success": false, "result": "Not signed in."}
+	var body := JSON.stringify({"currentPassword": current_password, "newEmail": new_email})
+	var response := await send(HTTPClient.METHOD_POST, "/admin/account/email/change", body, true)
+	if not response["ok"]:
+		return {"success": false, "result": response["error"]}
+	return {"success": true, "result": response["body"]}
+
+
+## Change email, step two: the code from the new address. {success, result};
+## result is the account's email once it has changed.
+func confirm_email(code: String) -> Dictionary:
+	if token == "":
+		return {"success": false, "result": "Not signed in."}
+	var response := await send(HTTPClient.METHOD_POST, "/admin/account/email/confirm",
+		JSON.stringify({"code": code}), true)
+	if not response["ok"]:
+		return {"success": false, "result": response["error"]}
+	var payload = response["body"]
+	return {"success": true, "result": str(payload.get("email", "")) if payload is Dictionary else ""}
+
+
 ## Forgot password, step one: asks for a code to be emailed. The service
 ## answers the same whether or not the email has an account.
 func request_password_reset(email: String) -> Dictionary:

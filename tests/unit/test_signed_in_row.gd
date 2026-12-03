@@ -36,3 +36,10 @@ func test_change_password_sits_before_sign_out():
 	assert_eq(texts, ["Change password", "Sign out"])
 	_buttons(row)[0].pressed.emit()
 	assert_eq(opened[0], 1)
+
+
+func test_change_email_sits_before_change_password():
+	var row: SignedInRow = autofree(SignedInRow.new(func() -> void: pass, Callable(),
+		func() -> void: pass, func() -> void: pass))
+	var texts: Array = _buttons(row).map(func(button: Button) -> String: return button.text)
+	assert_eq(texts, ["Change email", "Change password", "Sign out"])
