@@ -507,20 +507,21 @@ func test_a_wall_with_top_and_front_art_is_a_block():
 	assert_gt(_wall_vertices(), 0)
 
 
-func test_a_raised_arc_shield_stands_as_a_billboard_at_its_middle_over_a_floor_line():
+func test_a_raised_arc_shield_stands_as_a_curved_wall_on_its_arc():
 	state.abilities.local_shield = {"ability": 13025, "aim": Vector2(0, -100), "angle": -PI / 2.0, "distance": 100.0,
 		"shape": {"arc": 20.0, "thickness": 10.0, "range": 160.0, "follow": 250.0}}
-	assert_true(view._fx_renderer.shield_footprint, "the floor draws only the shield's line")
-	view._shield_boards.update(state, Vector2.RIGHT)
-	var sprite: Sprite3D = view._shield_boards._sprites[0]
-	var middle := state.local.render_centre() + Vector2(0, -100)
-	assert_true(sprite.visible)
-	assert_eq(sprite.billboard, BaseMaterial3D.BILLBOARD_ENABLED, "facing the camera like the props")
-	assert_almost_eq(sprite.position, Vector3(middle.x, 0.0, middle.y), Vector3.ONE * 0.01)
-	var size := Vector2(view._shield_boards._viewports[0].size)
-	var bottom := sprite.offset.y - size.y * 0.5
-	var ground_row: float = view._shield_boards._boards[0].transform.origin.y
-	assert_almost_eq(bottom + (size.y - ground_row), 0.0, 1.0, "the curtain's foot sits on the floor")
+	assert_true(view._fx_renderer.shield_footprint, "the floor draws only the shield's foot")
+	view._shield_boards.update(state)
+	var wall: MeshInstance3D = view._shield_boards._walls[0]
+	assert_true(wall.visible)
+	var caster := state.local.render_centre()
+	var box := wall.mesh.get_aabb()
+	assert_almost_eq(box.position.y, 0.0, 0.01, "it stands on the floor")
+	assert_almost_eq(box.size.y, ArcShield.PANE_HEIGHT, 0.01)
+	var half := ArcShield.half_span(160.0, 20.0, 100.0)
+	assert_almost_eq(box.position.z + box.size.z, caster.y - 100.0 * cos(half), 0.5,
+		"its tips curve back toward the caster")
+	assert_almost_eq(box.position.z, caster.y - 100.0, 0.5, "its middle is the far point of the arc")
 	state.abilities.local_shield = {}
-	view._shield_boards.update(state, Vector2.RIGHT)
-	assert_false(sprite.visible, "it goes when the shield drops")
+	view._shield_boards.update(state)
+	assert_false(wall.visible, "it goes when the shield drops")

@@ -6,13 +6,18 @@ extends RefCounted
 ## MIN_DISTANCE and the ability's range, keeps the same length at any distance
 ## (range x arcDegrees), and drifts after the aim at the ability's followMs pace.
 ##
-## Drawn as holy magic: a pulsing gold band with a white-hot core, crackles
-## running along it, motes lifting off it, and fading ghosts of where it just
-## was. In 2.5D it stands up as a billboard curtain over a faint floor line.
+## Drawn as a curved pane of blue holy light: a cutout of a cylinder round the
+## caster. It glows and flickers, flowing bands run along it, crackles strike
+## across it, motes rise off it, and fading ghosts trail where it just was. The
+## flat view sees it from above as a glowing band; in 2.5D it stands up as a
+## real curved wall (ArcShieldBoards), so which way it faces reads at a glance.
 
 const MIN_DISTANCE := 20.0
-const GOLD := Color("ffd860")
-const PALE := Color("fff6d0")
+const BLUE := Color("3fb4ff")
+const DEEP := Color("5b4dff")
+const ICE := Color("e0f6ff")
+## The standing pane's sheet of light.
+const SHEET := Color("1aa6ff")
 const SEGMENTS := 16
 ## How long a ghost of the arc lingers behind it as it moves.
 const TRAIL_MS := 220.0
@@ -20,8 +25,9 @@ const TRAIL_MS := 220.0
 const TRAIL_STEP := 2.0
 const CRACKLE_MS := 70
 const MOTES := 5
-## The standing curtain's height in 2.5D, in world px.
-const RAISED_HEIGHT := 40.0
+## How tall the standing pane is in 2.5D, in world px.
+const PANE_HEIGHT := 36.0
+const BANDS := 3
 
 
 ## Where the arc's middle sits, unhurried, for a caster at `caster` aiming at `aim`.
@@ -83,6 +89,14 @@ static func remember(holder: Dictionary, caster: Vector2, middle: Vector2, now: 
 	return trail
 
 
+## How bright the shield is right now, about 0.6 to 1: a steady hum with a
+## quicker shimmer and the odd dip, different for each shield.
+static func flicker(now: int, seed: int = 0) -> float:
+	var hum := 0.82 + 0.1 * sin(now * 0.013 + seed) + 0.08 * sin(now * 0.047 + seed * 2.0)
+	var dip := 0.75 if (hash(int(now / 90) + seed) % 9) == 0 else 1.0
+	return clampf(hum * dip, 0.0, 1.0)
+
+
 ## The flat view's arc round `caster` through `middle`.
 static func draw(canvas: CanvasItem, caster: Vector2, middle: Vector2, shape: Dictionary, now: int,
 		trail: Array = []) -> void:
@@ -94,7 +108,7 @@ static func draw(canvas: CanvasItem, caster: Vector2, middle: Vector2, shape: Di
 	var arc := float(shape["arc"])
 	var half := half_span(reach, arc, radius)
 	var thickness := float(shape["thickness"])
-	var pulse := 0.5 + 0.5 * sin(now * 0.008)
+	var glow := flicker(now, int(caster.x))
 	for ghost in trail:
 		var age := 1.0 - float(now - int(ghost[2])) / TRAIL_MS
 		var from: Vector2 = ghost[0]
@@ -105,96 +119,90 @@ static func draw(canvas: CanvasItem, caster: Vector2, middle: Vector2, shape: Di
 		var ghost_facing := (to - from).angle()
 		var ghost_half := half_span(reach, arc, ghost_radius)
 		canvas.draw_arc(from, ghost_radius, ghost_facing - ghost_half, ghost_facing + ghost_half, SEGMENTS,
-			Color(GOLD, 0.3 * age * age), thickness * (0.5 + 0.5 * age), true)
+			Color(BLUE, 0.3 * age * age), thickness * (0.5 + 0.5 * age), true)
 	var start := facing - half
 	var end := facing + half
-	canvas.draw_arc(caster, radius, start, end, SEGMENTS, Color(GOLD, 0.16 + 0.1 * pulse), thickness + 8.0 + 4.0 * pulse, true)
-	canvas.draw_arc(caster, radius, start, end, SEGMENTS, Color(GOLD, 0.7), thickness, true)
-	canvas.draw_arc(caster, radius, start, end, SEGMENTS, Color(PALE, 0.55 + 0.45 * pulse), maxf(1.5, thickness * 0.3), true)
+	canvas.draw_arc(caster, radius, start, end, SEGMENTS, Color(BLUE, 0.22 * glow), thickness + 10.0 * glow, true)
+	canvas.draw_arc(caster, radius, start, end, SEGMENTS, Color(BLUE, 0.6 * glow), thickness, true)
+	canvas.draw_arc(caster, radius - thickness * 0.25, start, end, SEGMENTS, Color(DEEP, 0.55 * glow),
+		maxf(1.0, thickness * 0.15), true)
+	canvas.draw_arc(caster, radius + thickness * 0.2, start, end, SEGMENTS, Color(ICE, 0.85 * glow),
+		maxf(1.5, thickness * 0.25), true)
 	_crackle(canvas, caster, radius, start, end, thickness, now)
 	for i in MOTES:
 		var lift := fmod(now * 0.0012 + float(i) / MOTES, 1.0)
 		var along := lerpf(start, end, fmod(float(i) * 0.618 + 0.13, 1.0))
 		var at := caster + Vector2.from_angle(along) * (radius + thickness * 0.5 + lift * 12.0)
-		canvas.draw_circle(at, 1.6 * (1.0 - lift) + 0.6, Color(PALE, 1.0 - lift))
+		canvas.draw_circle(at, 1.6 * (1.0 - lift) + 0.6, Color(ICE, 1.0 - lift))
 	for tip in [start, end]:
-		canvas.draw_circle(caster + Vector2.from_angle(tip) * radius, thickness * 0.35 + pulse, Color(PALE, 0.9))
+		canvas.draw_circle(caster + Vector2.from_angle(tip) * radius, thickness * 0.3 + glow, Color(ICE, 0.9 * glow))
 
 
-## The 2.5D floor's faint line under the standing curtain.
+## The 2.5D floor under the standing pane: its foot as a faint glowing line, and
+## the ghosts trailing behind it.
 static func footprint(canvas: CanvasItem, caster: Vector2, middle: Vector2, shape: Dictionary) -> void:
 	var radius := caster.distance_to(middle)
 	if radius < 1.0:
 		return
 	var facing := (middle - caster).angle()
 	var half := half_span(float(shape["range"]), float(shape["arc"]), radius)
-	canvas.draw_arc(caster, radius, facing - half, facing + half, SEGMENTS, Color(GOLD, 0.45),
-		maxf(2.0, float(shape["thickness"]) * 0.4), true)
+	var thickness := float(shape["thickness"])
+	canvas.draw_arc(caster, radius, facing - half, facing + half, SEGMENTS, Color(BLUE, 0.25), thickness + 6.0, true)
+	canvas.draw_arc(caster, radius, facing - half, facing + half, SEGMENTS, Color(ICE, 0.6), 2.0, true)
 
 
-## How far the arc reaches left and right of its middle across the screen, for a
-## camera whose right is `camera_right`: (left, right), at least half its thickness.
-static func across(caster: Vector2, middle: Vector2, shape: Dictionary, camera_right: Vector2) -> Vector2:
+## Points along the arc from one tip to the other, each [world point, u 0..1].
+static func along(caster: Vector2, middle: Vector2, shape: Dictionary, steps: int = SEGMENTS) -> Array:
 	var radius := caster.distance_to(middle)
 	var facing := (middle - caster).angle()
 	var half := half_span(float(shape["range"]), float(shape["arc"]), radius)
-	var least := float(shape["thickness"]) * 0.5
-	var left := least
-	var right := least
-	for tip in [facing - half, facing + half]:
-		var offset := (caster + Vector2.from_angle(tip) * radius - middle).dot(camera_right)
-		left = maxf(left, -offset)
-		right = maxf(right, offset)
-	return Vector2(left, right)
-
-
-## The standing curtain on a billboard canvas: the floor at y 0, up toward -y,
-## spanning -`extent.x` to `extent.y` across. A see-through dome of gold light,
-## brightest at the ground, with a glowing rim, light sweeping up through it,
-## faint crackles and motes rising off it.
-static func raised(canvas: CanvasItem, extent: Vector2, now: int) -> void:
-	var pulse := 0.5 + 0.5 * sin(now * 0.008)
-	var left := -extent.x
-	var right := extent.y
-	var rim := _dome(left, right, 1.0)
-	var pane := PackedVector2Array([Vector2(left, 0.0)])
-	pane.append_array(rim)
-	pane.append(Vector2(right, 0.0))
-	var colours := PackedColorArray([Color(GOLD, 0.34)])
-	for point in rim:
-		colours.append(Color(GOLD, lerpf(0.34, 0.06 + 0.06 * pulse, -point.y / RAISED_HEIGHT)))
-	colours.append(Color(GOLD, 0.34))
-	canvas.draw_polygon(pane, colours)
-	for k in 2:
-		var rise := fmod(now * 0.0009 + k * 0.5, 1.0)
-		canvas.draw_polyline(_dome(left, right, rise), Color(PALE, 0.45 * (1.0 - rise)), 1.5, true)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = int(now / CRACKLE_MS)
-	for bolt in 2:
-		var points := PackedVector2Array()
-		var x0 := rng.randf_range(left * 0.7, right * 0.7)
-		for k in 5:
-			points.append(Vector2(x0 + rng.randf_range(-5.0, 5.0), -RAISED_HEIGHT * 0.8 * float(k) / 4.0))
-		canvas.draw_polyline(points, Color(Color.WHITE, 0.35), 1.0, true)
-	canvas.draw_polyline(rim, Color(GOLD, 0.3 + 0.15 * pulse), 7.0 + 3.0 * pulse, true)
-	canvas.draw_polyline(rim, Color(PALE, 0.75 + 0.25 * pulse), 2.0, true)
-	canvas.draw_line(Vector2(left, 0.0), Vector2(right, 0.0), Color(GOLD, 0.6), 3.0, true)
-	for i in MOTES:
-		var lift := fmod(now * 0.0009 + float(i) / MOTES, 1.0)
-		var x := lerpf(left, right, fmod(float(i) * 0.618 + 0.21, 1.0))
-		canvas.draw_circle(Vector2(x, -RAISED_HEIGHT * lift * 1.15), 1.6, Color(PALE, 1.0 - lift))
-
-
-## The dome's outline from `left` to `right`, `height` of the full RAISED_HEIGHT:
-## tallest in the middle, about two thirds as tall at the sides.
-static func _dome(left: float, right: float, height: float) -> PackedVector2Array:
-	var points := PackedVector2Array()
-	var steps := 14
+	var out := []
 	for i in steps + 1:
 		var u := float(i) / steps
-		var side := 2.0 * u - 1.0
-		points.append(Vector2(lerpf(left, right, u), -RAISED_HEIGHT * height * sqrt(maxf(0.0, 1.0 - side * side * 0.55))))
-	return points
+		out.append([caster + Vector2.from_angle(lerpf(facing - half, facing + half, u)) * radius, u])
+	return out
+
+
+## How long the arc is along its curve, in world px: the same at any distance.
+static func length(shape: Dictionary) -> float:
+	return float(shape["range"]) * deg_to_rad(float(shape["arc"]))
+
+
+## The standing pane unrolled flat, filling (0, 0) to `size` with the floor along
+## the bottom edge: a see-through blue sheet, brightest near the floor, with a
+## bright rim, flowing bands across it, crackles and rising motes, all flickering.
+static func pane(canvas: CanvasItem, size: Vector2, now: int, seed: int = 0) -> void:
+	var glow := flicker(now, seed)
+	var top := Color(SHEET, 0.62 * glow)
+	var bottom := Color(SHEET.lightened(0.2), 0.85 * glow)
+	canvas.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0.0), size, Vector2(0.0, size.y)]),
+		PackedColorArray([top, top, bottom, bottom]))
+	var steps := 12
+	for band in BANDS:
+		var points := PackedVector2Array()
+		var drift := fmod(now * 0.0004 + band * 0.31, 1.0)
+		var row := size.y * (0.22 + 0.26 * band + 0.06 * sin(now * 0.002 + band))
+		for i in steps + 1:
+			var u := float(i) / steps
+			points.append(Vector2(u * size.x, row + sin((u + drift) * TAU) * size.y * 0.06))
+		canvas.draw_polyline(points, Color(DEEP, 0.75 * glow), 2.0, true)
+		canvas.draw_polyline(points, Color(BLUE, 0.35 * glow), 5.0, true)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(now / CRACKLE_MS) + seed
+	for bolt in 2:
+		var points := PackedVector2Array()
+		var y0 := rng.randf_range(0.2, 0.8) * size.y
+		for k in 7:
+			points.append(Vector2(size.x * k / 6.0, clampf(y0 + rng.randf_range(-0.12, 0.12) * size.y, 0.0, size.y)))
+		canvas.draw_polyline(points, Color(ICE, 0.55 * glow), 1.2, true)
+	for i in MOTES:
+		var lift := fmod(now * 0.0009 + float(i) / MOTES, 1.0)
+		var x := size.x * fmod(float(i) * 0.618 + 0.21, 1.0)
+		canvas.draw_circle(Vector2(x, size.y * (1.0 - lift)), 1.6, Color(ICE, 1.0 - lift))
+	var rim := Color(ICE, 0.9 * glow)
+	canvas.draw_rect(Rect2(Vector2.ZERO, size), Color(BLUE, 0.5 * glow), false, 5.0)
+	canvas.draw_rect(Rect2(Vector2.ZERO, size), rim, false, 1.5)
+	canvas.draw_line(Vector2(0.0, size.y - 1.0), Vector2(size.x, size.y - 1.0), Color(ICE, glow), 3.0)
 
 
 ## Two jagged sparks running along the band, re-struck every CRACKLE_MS.
@@ -206,6 +214,6 @@ static func _crackle(canvas: CanvasItem, caster: Vector2, radius: float, start: 
 		var points := PackedVector2Array()
 		var from := rng.randf_range(0.0, 0.5)
 		for k in 6:
-			var along := lerpf(start, end, from + 0.5 * float(k) / 5.0)
-			points.append(caster + Vector2.from_angle(along) * (radius + rng.randf_range(-1.0, 1.0) * thickness * 0.7))
-		canvas.draw_polyline(points, Color(Color.WHITE, 0.75), 1.2, true)
+			var angle := lerpf(start, end, from + 0.5 * float(k) / 5.0)
+			points.append(caster + Vector2.from_angle(angle) * (radius + rng.randf_range(-1.0, 1.0) * thickness * 0.7))
+		canvas.draw_polyline(points, Color(ICE, 0.8), 1.2, true)

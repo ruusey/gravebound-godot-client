@@ -54,15 +54,15 @@ func test_the_trail_keeps_recent_ghosts_only():
 	assert_eq(holder["trail"].size(), 2, "the ghost from 0 ms has faded")
 
 
-func test_the_billboard_spans_the_arc_as_the_camera_sees_it():
+func test_the_wall_runs_tip_to_tip_round_the_caster():
 	var shape := {"arc": 20.0, "thickness": 10.0, "range": 160.0}
-	var middle := Vector2(0, -160)
-	var facing_camera := ArcShield.across(Vector2.ZERO, middle, shape, Vector2.RIGHT)
-	var chord := 160.0 * sin(deg_to_rad(10.0))
-	assert_almost_eq(facing_camera.x, chord, 0.01)
-	assert_almost_eq(facing_camera.y, chord, 0.01)
-	var edge_on := ArcShield.across(Vector2.ZERO, middle, shape, Vector2.UP)
-	assert_almost_eq(maxf(edge_on.x, edge_on.y), 5.0, 0.5, "edge-on it is about its thickness")
+	var points := ArcShield.along(Vector2.ZERO, Vector2(0, -100), shape, 4)
+	assert_eq(points.size(), 5)
+	for point in points:
+		assert_almost_eq((point[0] as Vector2).length(), 100.0, 0.01, "on the circle round the caster")
+	assert_almost_eq(points[2][0], Vector2(0, -100), Vector2.ONE * 0.01, "its middle is the arc's middle")
+	var span := (points[0][0] as Vector2).angle_to(points[4][0])
+	assert_almost_eq(absf(span) * 100.0, ArcShield.length(shape), 0.5, "as long as the arc")
 
 
 func test_the_block_flash_and_the_raised_shield_draw():
@@ -83,8 +83,8 @@ func test_the_block_flash_and_the_raised_shield_draw():
 	assert_eq(renderer.draw_stats["effects"], 4)
 	var canvas := ArcShieldBoard.new()
 	add_child_autofree(canvas)
-	canvas.extent = Vector2(20, 30)
+	canvas.size = Vector2(56, 36)
 	canvas.now = 1234
 	canvas.queue_redraw()
 	await wait_process_frames(1)
-	assert_true(true, "the standing curtain draws without errors")
+	assert_true(true, "the standing pane draws without errors")

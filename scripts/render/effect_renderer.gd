@@ -34,7 +34,7 @@ var drawn := 0
 var include_effects := true
 ## Off when the cast bars stand over the heads instead (the 2.5D view).
 var cast_bars := true
-## Shields as a faint line on the floor only: the 2.5D view stands them up on billboards.
+## Shields as a faint line on the floor only: the 2.5D view stands them up as curved walls.
 var shield_footprint := false
 var _own := SortedEffects.new()
 

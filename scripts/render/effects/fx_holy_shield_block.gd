@@ -2,18 +2,18 @@ class_name FxHolyShieldBlock
 extends RefCounted
 
 ## HOLY_SHIELD_BLOCK (113): a shot stopped by a holy arc shield, at the shot
-## (`pos`), with the arc's middle as `target`. A white-gold burst and a
+## (`pos`), with the arc's middle as `target`. A white-blue burst and a
 ## turning four-point glint, a hexagon of light rippling out, and sparks
 ## thrown back the way the shot came.
 
-const GOLD := Color("ffd860")
-const PALE := Color("fff6d0")
+const BLUE := Color("3fb4ff")
+const PALE := Color("e0f6ff")
 const SIDES := 6
 
 
 static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, colour: Color, _elapsed_ms: int) -> void:
 	var at: Vector2 = fx["pos"]
-	var tint := colour if int(fx.get("color", 0)) != 0 else GOLD
+	var tint := colour if int(fx.get("color", 0)) != 0 else BLUE
 	var back: Vector2 = at - FxKit.line_end(fx, -16.0)
 	var dir := back.normalized() if back.length() > 0.5 else Vector2.UP
 	var size: float = clampf(fx["radius"], 8.0, 32.0)

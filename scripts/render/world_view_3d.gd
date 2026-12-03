@@ -261,7 +261,7 @@ var _brightness := 1.0
 
 var _fx_viewport: SubViewport
 var _fx_renderer: EffectRenderer
-## Raised arc shields, standing on billboards.
+## Raised arc shields, standing up as curved walls.
 var _shield_boards: ArcShieldBoards
 ## One canvas item per effect, so each can turn about its own anchor.
 var _fx_slot_root: Node2D
@@ -1314,8 +1314,7 @@ func _build_effect_ground() -> void:
 
 func _update_effects(centre: Vector2) -> void:
 	_place_cast_bars()
-	var right := _camera.global_transform.basis.x
-	_shield_boards.update(state, Vector2(right.x, right.z).normalized())
+	_shield_boards.update(state)
 	if state.abilities.effects.is_empty():
 		_hide_standing_from(0)
 	# The 16 MB ground viewport is re-rendered only while there is something to show;
