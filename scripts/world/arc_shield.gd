@@ -26,7 +26,7 @@ const TRAIL_STEP := 2.0
 const CRACKLE_MS := 70
 const MOTES := 5
 ## How tall the standing pane is in 2.5D, in world px.
-const PANE_HEIGHT := 36.0
+const PANE_HEIGHT := 40.0
 const BANDS := 3
 
 
