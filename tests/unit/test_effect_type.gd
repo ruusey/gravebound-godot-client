@@ -24,7 +24,7 @@ func test_retired_ids_have_no_name():
 	# 21 was never used; 48-50 were the old Sorcerer/Rogue/Mystic effects.
 	for retired in [21, 48, 49, 50]:
 		assert_false(EffectType.NAMES.has(retired), "id %d" % retired)
-	assert_eq(EffectType.NAMES.size(), 110)
+	assert_eq(EffectType.NAMES.size(), 111)
 
 
 func test_every_drawer_is_registered_under_a_live_type():

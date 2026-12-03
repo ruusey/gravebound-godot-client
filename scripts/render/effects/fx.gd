@@ -150,6 +150,7 @@ static func _resolve_type(kind: int) -> Callable:
 		EffectType.HOLY_BEAM: return FxHolyBeam.draw
 		EffectType.TRAPPER_BEAR_TRAP: return FxTrapperBearTrap.draw
 		EffectType.HOLY_SHIELD_BLOCK: return FxHolyShieldBlock.draw
+		EffectType.BLOOD_BURST: return FxBloodBurst.draw
 	return Callable()
 
 
