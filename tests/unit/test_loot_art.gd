@@ -47,6 +47,15 @@ func test_a_chest_fills_its_tile_and_a_bag_sits_in_the_middle():
 	assert_eq(LootArt.rect(content, Vector2(64, 96), 3, false), Rect2(72, 104, 16, 16), "the fallback bag too")
 
 
+func test_a_draw_size_sets_the_exact_pixels_centred_on_the_tile():
+	content.library.loot_containers[5] = {"spriteKey": "gravebound-misc.png", "row": 4, "col": 6,
+		"fullSize": false, "drawSize": 48}
+	assert_eq(LootArt.rect(content, Vector2(64, 96), 5, false), Rect2(56, 88, 48, 48),
+		"a grave larger than its tile, spilling 8 px each side")
+	content.library.loot_containers[5]["drawSize"] = 0
+	assert_eq(LootArt.rect(content, Vector2(64, 96), 5, false), Rect2(72, 104, 16, 16), "0 keeps the default")
+
+
 func test_the_ground_pass_draws_a_bag_with_its_art_in_its_rect():
 	state.local.id = 1
 	_drop(5, 0, false, Vector2(64, 96))

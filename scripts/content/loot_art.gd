@@ -6,7 +6,8 @@ extends RefCounted
 ##
 ## loot-containers.json, keyed by the container's tier, names each bag's
 ## sprite and whether it fills its tile or sits in the middle at half a
-## tile -- a chest (tier -1) and a grave fill it, a bag does not. A tier the
+## tile -- a chest (tier -1) fills it, a bag does not -- or, with drawSize,
+## its exact size in pixels (a grave is drawn larger than its tile). A tier the
 ## table lacks falls back: a chest to the vault chest the table gives tier -1,
 ## a bag to row 0 of gravebound-misc.png, one column a tier. Only the tier and
 ## the chest flag travel on the wire.
@@ -63,9 +64,12 @@ static func texture(content: GameData, tier: int, is_chest: bool) -> AtlasTextur
 	return content.sprites.atlas_for(definition(content.library, tier, is_chest))
 
 
-## The rect it is drawn in: the whole tile, or half of it in the middle.
+## The rect it is drawn in: its drawSize in pixels when the table sets one,
+## else the whole tile or half of it -- always centred on the tile.
 static func rect(content: GameData, position: Vector2, tier: int, is_chest: bool) -> Rect2:
 	var tile := float(GameConstants.TILE_SIZE)
-	if bool(definition(content.library, tier, is_chest).get("fullSize", false)):
-		return Rect2(position, Vector2.ONE * tile)
-	return Rect2(position + Vector2.ONE * tile / 4.0, Vector2.ONE * tile / 2.0)
+	var found := definition(content.library, tier, is_chest)
+	var side := float(found.get("drawSize", 0))
+	if side <= 0.0:
+		side = tile if bool(found.get("fullSize", false)) else tile / 2.0
+	return Rect2(position + Vector2.ONE * (tile - side) / 2.0, Vector2.ONE * side)
