@@ -170,6 +170,15 @@ static func _effect_text(effect: Dictionary, definition: Dictionary, invested: i
 				return ""
 			return "%s %d per second for %.1fs%s" % [_status_name(effect.get("statusId", "")), int(per_second),
 				seconds, target]
+		"GROUND_FIELD":
+			var field_index: int = definition.get("effects", []).find(effect)
+			var damage := float(effect.get("baseMagnitude", 0)) + _indexed_bonus(definition, field_index,
+				"STATUS_MAGNITUDE", invested, stats)
+			var lasts := (float(effect.get("baseDurationMs", 0)) + _indexed_bonus(definition, field_index,
+				"STATUS_DURATION_MS", invested, stats)) / 1000.0
+			var holds := str(effect.get("statusId", ""))
+			return "Field %.1fs: enemies inside take %d damage per second%s" % [lasts, int(damage),
+				(" and get " + _status_name(holds)) if holds != "" else ""]
 		"ARC_SHIELD":
 			return "Aimed arc (%s deg) blocks enemy shots from both sides" % _number(effect.get("arcDegrees", 0))
 		"COUNTER":

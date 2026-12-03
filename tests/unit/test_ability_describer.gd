@@ -44,3 +44,14 @@ func test_a_toggle_names_its_mp_upkeep_at_the_invested_points():
 	var enchant := {"toggle": true, "upkeepMp": 10, "upkeepMpReductionPerPoint": 1, "upkeepIntervalTicks": 0}
 	assert_eq(AbilityDescriber._upkeep_text(enchant, 3), "Toggle: costs 7 MP per attack")
 	assert_eq(AbilityDescriber._upkeep_text({"mpCost": 40}, 3), "", "not a toggle")
+
+
+func test_a_ground_field_names_its_length_damage_and_status():
+	# Caltrops: 30 + 1.5 x DEX + 20 per point per second, 3s + 0.6s per point, SLOWED inside.
+	var definition := {"effects": [{"type": "GROUND_FIELD", "baseMagnitude": 30, "baseDurationMs": 3000,
+		"statusId": "21"}], "scalings": [
+		{"stat": "DEX", "coeff": 1.5, "target": "STATUS_MAGNITUDE", "effectIndex": 0},
+		{"stat": "SKILL_POINTS", "coeff": 20, "target": "STATUS_MAGNITUDE", "effectIndex": 0},
+		{"stat": "SKILL_POINTS", "coeff": 600, "target": "STATUS_DURATION_MS", "effectIndex": 0}]}
+	assert_eq(AbilityDescriber._effect_text(definition["effects"][0], definition, 2, {"dex": 40}),
+		"Field 4.2s: enemies inside take 130 damage per second and get Slow")

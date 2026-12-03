@@ -173,3 +173,11 @@ func test_the_bear_trap_flies_then_lands_in_a_dust_ring():
 	renderer.queue_redraw()
 	await wait_process_frames(2)
 	assert_eq(renderer.draw_stats["effects"], 6)
+
+
+func test_a_long_caltrops_field_lands_fast_and_stays_solid():
+	assert_almost_eq(FxCaltrops.toss_share(1000.0), 0.2, 0.001, "a short scatter keeps its fifth")
+	assert_almost_eq(FxCaltrops.toss_share(7000.0), 0.05, 0.001, "350 ms of a 7 s field")
+	assert_almost_eq(FxCaltrops.fade_share(1000.0), 0.3, 0.001)
+	assert_almost_eq(FxCaltrops.fade_share(5000.0), 0.1, 0.001, "half a second of a 5 s field")
+	assert_eq(FxCaltrops.toss(0.05, 9, 10, 0.05), 1.0, "all landed by the end of the short throw")
