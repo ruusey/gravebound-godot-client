@@ -79,6 +79,9 @@ static func _damage_lines(definition: Dictionary, invested: int, stats: Dictiona
 	var max_hp_text := _max_hp_damage_text(definition, total)
 	if max_hp_text != "":
 		out.append([max_hp_text, DAMAGE_COLOUR])
+	var slowed_text := _slowed_text(definition, invested)
+	if slowed_text != "":
+		out.append([slowed_text, DAMAGE_COLOUR])
 	return out
 
 
@@ -90,6 +93,17 @@ static func _max_hp_damage_text(definition: Dictionary, damage: float) -> String
 	var cap := float(definition.get("maxHpDamageCap", 0))
 	var text := "+%s%% of enemy max HP" % _number(percent)
 	return text + (" (up to %d)" % int(damage * cap) if cap > 0.0 else "")
+
+
+## "Vs Slowed: crits x2 and +7% of current HP (up to 5000)": the combo against any slowed enemy.
+static func _slowed_text(definition: Dictionary, invested: int) -> String:
+	var percent := float(definition.get("slowedCurrentHpPct", 0))
+	if percent <= 0.0:
+		return ""
+	percent += float(definition.get("slowedCurrentHpPctPerPoint", 0)) * invested
+	var cap := int(definition.get("slowedCurrentHpCap", 0))
+	var text := "Vs Slowed: crits x2 and +%s%% of current HP" % _number(percent)
+	return text + (" (up to %d)" % cap if cap > 0 else "")
 
 
 ## MP, cooldown, cast time and reach on one line, all point-adjusted.
@@ -179,12 +193,6 @@ static func _effect_text(effect: Dictionary, definition: Dictionary, invested: i
 			var holds := str(effect.get("statusId", ""))
 			return "Field %.1fs: enemies inside take %d damage per second%s" % [lasts, int(damage),
 				(" and get " + _status_name(holds)) if holds != "" else ""]
-		"EXPLOIT_STATUS":
-			var exploit_index: int = definition.get("effects", []).find(effect)
-			var percent := float(effect.get("baseMagnitude", 0)) + _indexed_bonus(definition, exploit_index,
-				"STATUS_MAGNITUDE", invested, stats)
-			return "Vs %s enemies: crits x%s and deals +%s%% of their current HP (armor-piercing)" % [
-				_status_name(effect.get("statusId", "")), _number(effect.get("damageMul", 1)), _number(percent)]
 		"ARC_SHIELD":
 			return "Aimed arc (%s deg) blocks enemy shots from both sides" % _number(effect.get("arcDegrees", 0))
 		"COUNTER":
