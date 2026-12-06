@@ -10,6 +10,8 @@ signal tables_loaded
 const DEFAULT_TILE_SPRITE_SIZE := SpriteCache.DEFAULT_SPRITE_SIZE
 const TILE_RENDER_SIZE := 32
 const CRACK_CELL_HEIGHT := 16
+## The shortest wait between two cosmetics top-ups (an unknown badge or skin seen).
+const TOP_UP_GAP_MS := 30000
 ## A tile_look entry: what the ground passes ask of a tile id, by index.
 const LOOK_TEXTURE := 0
 const LOOK_SIZE := 1
@@ -43,6 +45,13 @@ var maps := MapCatalog.new(library)
 var abilities := AbilityCatalog.new(library, sprites)
 ## What experience means: level, and fame past the last level.
 var levels := ExperienceLevels.new()
+## Guild badges, fetched per guild as players wearing them are seen.
+var guild_badges := GuildBadges.new()
+## Where the content came from, kept so cosmetics published later can be fetched.
+var _source: ContentSource
+var _topping_up := false
+var _topped_up_at := -TOP_UP_GAP_MS
+var _top_up_tried := {}   # "badge:7" / "skin:12" -> true once a top-up went looking for it
 var ready := false
 ## tile id -> {color, radius in tiles, flickers}; built once from data.light,
 ## shared by the 2D SceneLighting and the 3D view. See light_emitters().
@@ -91,6 +100,7 @@ var _tallest_spill := 0
 ## both are requests; against the data repo on disk neither suspends, so the
 ## desktop path stays effectively synchronous through the same call.
 func load_from(source: ContentSource) -> bool:
+	_source = source
 	var loaded: bool = await library.load_from(source)
 	tables_loaded.emit()
 	levels.parse(library.exp_levels)
@@ -274,6 +284,46 @@ func supporter_badge(tier := 1) -> Texture2D:
 
 
 ## The badge worn beside a name, by its badges.json id; null for none or a missing image.
+## The badge a player wears: their guild's painted one for id -1, otherwise a badges.json badge.
+## A badge id this client doesn't know was published after it started: fetch the cosmetics again.
+func worn_badge_texture(player: Dictionary) -> Texture2D:
+	var badge_id := int(player.get("badge_id", 0))
+	if badge_id == GuildBadges.GUILD_BADGE_ID:
+		return guild_badges.texture(String(player.get("guild_badge", "")))
+	if badge_id > 0 and not library.badges.has(badge_id):
+		request_cosmetics_top_up("badge:%d" % badge_id)
+	return badge_texture(badge_id)
+
+
+## A skin id this client doesn't know (published after it started): fetch the cosmetics again.
+func note_skin(skin_id: int) -> void:
+	if skin_id > 0 and not library.skins.has(skin_id):
+		request_cosmetics_top_up("skin:%d" % skin_id)
+
+
+## Re-reads badges, skins and their sheets for an unknown cosmetic (`wanted`), at most once every
+## TOP_UP_GAP_MS and once per cosmetic. Fire and forget: callers are draw code, and what arrives
+## is simply drawn from the next frame.
+func request_cosmetics_top_up(wanted: String) -> void:
+	if _source == null or _topping_up or _top_up_tried.has(wanted) or Time.get_ticks_msec() - _topped_up_at < TOP_UP_GAP_MS:
+		return
+	_top_up_tried[wanted] = true
+	_topping_up = true
+	_topped_up_at = Time.get_ticks_msec()
+	_top_up_cosmetics()
+
+
+func _top_up_cosmetics() -> void:
+	var keys: Array = await library.reload_cosmetics(_source)
+	# One at a time and swapped in place: the old art keeps drawing until the new arrives.
+	for key in keys:
+		var texture := await SheetPreloader.read_sheet(_source, key)
+		if texture != null:
+			sprites.replace(key, texture)
+	classes_art.refresh()
+	_topping_up = false
+
+
 func badge_texture(badge_id: int) -> Texture2D:
 	var badge: Dictionary = library.badges.get(badge_id, {})
 	if badge_id <= 0 or badge.is_empty():

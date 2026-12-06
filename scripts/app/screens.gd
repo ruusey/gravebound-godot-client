@@ -145,7 +145,7 @@ func build(state: RealmState, game_data: GameData, client: GraveBoundClient,
 	guild_dialog.setup(state, guild_actions)
 	add_child(guild_dialog)
 	guild_roster = GuildRosterPanel.new()
-	guild_roster.setup(state, guild_actions)
+	guild_roster.setup(state, guild_actions, game_data)
 	add_child(guild_roster)
 	var social_actions := SocialActions.new(interaction_actions, chat_actions, chat.open_line)
 	social = SocialPanel.new()

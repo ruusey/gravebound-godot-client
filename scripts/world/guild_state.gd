@@ -34,6 +34,8 @@ var roster_open := false
 
 # One-shot editor hand-off: a token to open the scoped hall editor with.
 var editor_token := ""
+## Which scoped page the token opens: "hall" (the hall editor) or "badge" (the badge painter).
+var editor_page := "hall"
 
 
 func apply_create_dialog(data: Dictionary, local_id: int) -> void:
@@ -66,6 +68,7 @@ func apply_info(data: Dictionary, local_id: int) -> void:
 
 func apply_editor(data: Dictionary) -> void:
 	editor_token = String(data.get("token", ""))
+	editor_page = String(data.get("page", "hall"))
 	version += 1
 
 

@@ -47,6 +47,8 @@ static func update(state: RealmState, data: Dictionary) -> void:
 	entity["guild"] = String(data.get("guildName", ""))
 	# The badge worn beside the name (0 for none); a change shows to everyone watching.
 	entity["badge_id"] = int(data.get("badgeId", 0))
+	# "guildId:version" of the guild's painted badge ("" for none); drawn when badge_id is -1.
+	entity["guild_badge"] = String(data.get("guildBadge", ""))
 	# The class skin worn (0 for the class's own art); a change shows to everyone watching.
 	entity["skin_id"] = int(data.get("skinId", 0))
 	# The server strips the backpack but keeps the equipped slots (0-4) on a remote's

@@ -43,6 +43,17 @@ func expect(key: String) -> void:
 	_pending[key] = true
 
 
+## Swaps in a re-read sheet (changed on the server) and drops the slices cut from the old one.
+func replace(key: String, texture: Texture2D) -> void:
+	_textures[key] = texture
+	_pending.erase(key)
+	_unlisted.erase(key)
+	var prefix := key + ":"
+	for slice_key in _atlases.keys():
+		if String(slice_key).begins_with(prefix):
+			_atlases.erase(slice_key)
+
+
 func store(key: String, texture: Texture2D) -> void:
 	_pending.erase(key)
 	_textures[key] = texture

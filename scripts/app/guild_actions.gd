@@ -6,7 +6,7 @@ extends RefCounted
 ## invite answer. The scoped hall editor opens in a browser tab against the
 ## data service's own origin, carrying the one-shot token the server minted.
 
-enum Action { OPEN_ROSTER, INVITE, KICK, PROMOTE, DEMOTE, LEAVE, DISBAND, EDIT_HALL }
+enum Action { OPEN_ROSTER, INVITE, KICK, PROMOTE, DEMOTE, LEAVE, DISBAND, EDIT_HALL, EDIT_BADGE }
 
 var state: RealmState
 var client: GraveBoundClient
@@ -59,15 +59,26 @@ func edit_hall() -> bool:
 	return _action(Action.EDIT_HALL)
 
 
-## Open the scoped guild-hall editor in a new browser tab (web build only).
-func open_editor(token: String) -> void:
+## Asks the server for a badge-painter session; it answers with an editor token.
+func edit_badge() -> bool:
+	return _action(Action.EDIT_BADGE)
+
+
+## Open a scoped guild editor in a new browser tab: the hall editor, or the badge painter.
+func open_editor(token: String, page := "hall") -> void:
 	if token == "":
 		return
-	var url := data_service.base_url + "/game-data/editor/index.html?guildHall=" + token
+	var url := editor_url(data_service.base_url, token, page)
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.open(%s, '_blank')" % JSON.stringify(url))
 	else:
 		OS.shell_open(url)
+
+
+static func editor_url(base_url: String, token: String, page: String) -> String:
+	if page == "badge":
+		return base_url + "/game-data/editor/guild-badge.html?token=" + token
+	return base_url + "/game-data/editor/index.html?guildHall=" + token
 
 
 func _action(action: int, target: String = "") -> bool:

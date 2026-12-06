@@ -166,6 +166,32 @@ func summary() -> String:
 
 
 ## A content file that is one JSON object rather than a list of entries.
+## Re-reads the cosmetics -- badges.json and the skin sets in animations.json -- so a badge or
+## skin published while the client runs can be drawn. A file that can't be read leaves its
+## table as it was. Returns every sheet the cosmetics use, to be read again.
+func reload_cosmetics(source: ContentSource) -> Array:
+	var badge_rows := await _read_optional_array(source, "badges.json")
+	if not badge_rows.is_empty():
+		var fresh_badges := {}
+		for entry in badge_rows:
+			fresh_badges[int(entry.get("badgeId", -1))] = entry
+		badges = fresh_badges
+	var animation_rows := await _read_optional_array(source, "animations.json")
+	if not animation_rows.is_empty():
+		var fresh_skins := {}
+		for entry in animation_rows:
+			if String(entry.get("objectType", "")) == "skin":
+				fresh_skins[int(entry.get("objectId", -1))] = entry
+		skins = fresh_skins
+	var keys := {}
+	for table in [badges, skins]:
+		for id in table:
+			var key := String(table[id].get("spriteKey", ""))
+			if key != "":
+				keys[key] = true
+	return keys.keys()
+
+
 func _read_object(source: ContentSource, filename: String) -> Dictionary:
 	var result: Array = await source.read(filename)
 	if result[0] != OK:

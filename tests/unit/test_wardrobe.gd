@@ -81,3 +81,26 @@ func test_the_skins_tab_lists_class_art_first_then_the_class_skins():
 func test_the_badge_effect_has_its_own_drawer_and_follows_its_owner():
 	assert_eq(Fx.for_type(EffectType.BADGE_UNLOCK), Callable(FxBadgeUnlock.draw))
 	assert_true(EffectRenderer.FOLLOWS_OWNER.has(EffectType.BADGE_UNLOCK))
+
+
+func test_a_guild_member_sees_their_guild_badge_first():
+	var snapshot := SNAPSHOT.duplicate(true)
+	snapshot["guild"] = {"name": "Crows", "key": ""}
+	_send(snapshot, true)
+	var rows := panel._badge_rows()
+	assert_eq(int(rows[0]["id"]), GuildBadges.GUILD_BADGE_ID)
+	assert_false(bool(rows[0]["owned"]), "not painted yet: nothing to wear")
+	assert_eq(panel._badge_status(rows[0])[0], "NOT PAINTED")
+	snapshot["guild"] = {"name": "Crows", "key": "g1:5"}
+	snapshot["worn"] = -1
+	_send(snapshot, true)
+	rows = panel._badge_rows()
+	assert_true(bool(rows[0]["owned"]))
+	assert_eq(panel._badge_status(rows[0])[0], "WORN")
+	panel._process(0.0)
+	assert_eq(rows.size(), 3, "then every badges.json badge")
+
+
+func test_no_guild_no_guild_badge_row():
+	_send(SNAPSHOT, true)
+	assert_eq(int(panel._badge_rows()[0]["id"]), 1)

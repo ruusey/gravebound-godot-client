@@ -85,6 +85,9 @@ func _ready() -> void:
 	_data_service.base_url = ServerAddress.data_url(config)
 	add_child(_data_service)
 	_http = GodotHttpBackend.new(self)
+	game_data.guild_badges.fetch = func(path: String) -> Array:
+		var raw: Array = await _http.perform(HTTPClient.METHOD_GET, _data_service.base_url + path, PackedStringArray(), "")
+		return [int(raw[0]) == HTTPRequest.RESULT_SUCCESS and int(raw[1]) == 200, raw[2]]
 
 	_world = WorldRenderer.new()
 	_world.setup(state, game_data)

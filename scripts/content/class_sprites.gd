@@ -35,6 +35,11 @@ func _init(library: ContentLibrary, sprites: SpriteCache) -> void:
 	_dyes = DyedSprites.new(library)
 
 
+## Drops every cached frame; they are cut again on next use (skins reloaded).
+func refresh() -> void:
+	_frames_source = {}
+
+
 ## Picks a frame from a class animation set. `action` is idle/walk/attack,
 ## `facing` is side/front/back; `dye_id`, when a character has one, recolours
 ## its cloth (DyedSprites). `skin_id`, a class skin the character wears, swaps

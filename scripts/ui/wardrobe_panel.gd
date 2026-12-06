@@ -47,7 +47,7 @@ var _skin_preview: TextureRect
 var _skin_preview_id := 0
 var _skin_preview_class := 0
 var _tab := TAB_BADGES
-var _picked_badge := -1
+var _picked_badge := 0
 var _picked_skin := -1
 var _requests := 0
 var _drawn := -1
@@ -167,20 +167,40 @@ func _unhandled_input(event: InputEvent) -> void:
 # --- badges ------------------------------------------------------------------
 
 
+## The guild's badge first when the player is in a guild, then every badges.json badge.
+func _badge_rows() -> Array:
+	var guild: Dictionary = state.progress.wardrobe_guild
+	if guild.is_empty():
+		return state.progress.badges
+	var key := String(guild.get("key", ""))
+	return [{"id": GuildBadges.GUILD_BADGE_ID, "owned": key != "", "guild": true}] + state.progress.badges
+
+
+func _guild_badge_texture() -> Texture2D:
+	return content.guild_badges.texture(String(state.progress.wardrobe_guild.get("key", "")))
+
+
 func _fill_badges() -> void:
-	var rows: Array = state.progress.badges
+	var rows := _badge_rows()
 	if rows.is_empty():
 		_list.add_child(HudWidgets.label("No badges yet.", 13, MUTED))
-	if _picked_badge < 0 or not rows.any(func(row: Dictionary) -> bool: return int(row.get("id", 0)) == _picked_badge):
-		_picked_badge = state.progress.worn_badge if state.progress.worn_badge > 0 \
-			else (int(rows[0].get("id", 0)) if not rows.is_empty() else -1)
+	if _picked_badge == 0 or not rows.any(func(row: Dictionary) -> bool: return int(row.get("id", 0)) == _picked_badge):
+		_picked_badge = state.progress.worn_badge if state.progress.worn_badge != 0 \
+			else (int(rows[0].get("id", 0)) if not rows.is_empty() else 0)
 	for row in rows:
 		var badge_id := int(row.get("id", 0))
+		var guild_row := bool(row.get("guild", false))
 		var definition: Dictionary = content.library.badges.get(badge_id, {})
-		if definition.is_empty():
+		if definition.is_empty() and not guild_row:
+			# Published after this client started: fetch it, and it shows on the next redraw.
+			content.request_cosmetics_top_up("badge:%d" % badge_id)
 			continue
 		var status := _badge_status(row)
-		_list.add_child(_row(content.badge_texture(badge_id), String(definition.get("name", "Badge")),
+		var title := String(definition.get("name", "Badge"))
+		if guild_row:
+			title = "%s badge" % String(state.progress.wardrobe_guild.get("name", "Guild"))
+		var icon := _guild_badge_texture() if guild_row else content.badge_texture(badge_id)
+		_list.add_child(_row(icon, title,
 			status[0], status[1], badge_id == _picked_badge, func() -> void:
 				_picked_badge = badge_id
 				_drawn = -1))
@@ -188,7 +208,7 @@ func _fill_badges() -> void:
 
 
 func _badge_row(badge_id: int) -> Dictionary:
-	for row in state.progress.badges:
+	for row in _badge_rows():
 		if int(row.get("id", 0)) == badge_id:
 			return row
 	return {}
@@ -200,6 +220,8 @@ func _badge_status(row: Dictionary) -> Array:
 		return ["WORN", GOLD]
 	if bool(row.get("owned", false)):
 		return ["OWNED", OWNED]
+	if bool(row.get("guild", false)):
+		return ["NOT PAINTED", MUTED]
 	if int(row.get("cost", 0)) > 0:
 		return ["%s fame" % Mastery.thousands(int(row.get("cost", 0))), PlayerHud.GOLD]
 	if row.has("earnable") and not bool(row.get("earnable", true)):
@@ -213,6 +235,9 @@ func _badge_detail(row: Dictionary) -> void:
 		_detail.add_child(HudWidgets.label("Pick a badge.", 13, MUTED))
 		return
 	var badge_id := int(row.get("id", 0))
+	if bool(row.get("guild", false)):
+		_guild_badge_detail(row)
+		return
 	var definition: Dictionary = content.library.badges.get(badge_id, {})
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 10)
@@ -272,6 +297,28 @@ func _badge_detail(row: Dictionary) -> void:
 		buy.disabled = state.progress.wardrobe_fame < cost
 
 
+## The guild's own badge: painted by its owner and leaders, worn by members (new ones at once).
+func _guild_badge_detail(row: Dictionary) -> void:
+	var guild_name := String(state.progress.wardrobe_guild.get("name", "Guild"))
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	_detail.add_child(head)
+	head.add_child(_icon(_guild_badge_texture(), 48))
+	head.add_child(_wrapped("%s badge" % guild_name, 16, Color.WHITE))
+	var owned := bool(row.get("owned", false))
+	if owned:
+		_detail.add_child(_wrapped("Your guild's own badge, painted by its owner and leaders. Everyone who joins wears it straight away.", 12, Color("b9c2d4")))
+	else:
+		_detail.add_child(_wrapped("Your guild hasn't painted a badge yet. The owner or a leader can paint one: Guild roster, then Guild Badge.", 12, MUTED))
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 8)
+	_detail.add_child(buttons)
+	if state.progress.worn_badge == GuildBadges.GUILD_BADGE_ID:
+		InventoryLayout.button(buttons, "Take off", func() -> void: _command("badge 0"))
+	elif owned:
+		InventoryLayout.button(buttons, "Wear", func() -> void: _command("badge %d" % GuildBadges.GUILD_BADGE_ID))
+
+
 # --- skins -------------------------------------------------------------------
 
 
@@ -281,6 +328,7 @@ func _skin_rows() -> Array:
 	var others: Array = []
 	for row in state.progress.skins:
 		if content.library.skins.get(int(row.get("id", 0)), {}).is_empty():
+			content.note_skin(int(row.get("id", 0)))
 			continue
 		(ours if int(row.get("classId", -1)) == state.progress.wardrobe_class else others).append(row)
 	return [{"id": 0, "classId": state.progress.wardrobe_class, "owned": true, "cost": 0}] + ours + others

@@ -115,6 +115,7 @@ func _queue_players(queue: Array, state: RealmState, content: GameData,
 			if facing == "side":
 				mirrored = aim.x < 0.0
 		var skin_id := int(player.get("skin_id", 0))
+		content.note_skin(skin_id)
 		var texture := content.classes_art.frame(class_id, action, facing, frame, int(player.get("dye_id", 0)), skin_id)
 		# Scale the sprite by the body size so /size visibly resizes the player;
 		# default size renders at the usual PLAYER_RENDER_SIZE.

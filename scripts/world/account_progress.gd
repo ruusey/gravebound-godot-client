@@ -33,6 +33,8 @@ var worn_badge := 0
 var worn_skin := 0
 var wardrobe_class := 0
 var wardrobe_fame := 0
+## The player's guild in the wardrobe: {name, key} ("" key when it has no badge yet); {} when not in one.
+var wardrobe_guild := {}
 var wardrobe_requests := 0
 var wardrobe_version := 0
 ## Bumped on every change, so a view redraws only then.
@@ -66,6 +68,8 @@ func apply(name: String, data: Dictionary, local_id: int) -> void:
 			worn_skin = int(snapshot.get("skin", 0))
 			wardrobe_class = int(snapshot.get("classId", 0))
 			wardrobe_fame = int(snapshot.get("fame", 0))
+			var guild: Variant = snapshot.get("guild")
+			wardrobe_guild = guild if guild is Dictionary else {}
 			wardrobe_version += 1
 			if bool(data.get("open", false)):
 				wardrobe_requests += 1

@@ -4,7 +4,7 @@
 #   python3 tools/gen_schema.py <java-src-root>
 #
 # Source tree : C:\Users\ruuse\Documents\GitHub\gravebound\src
-# Generated   : 2026-12-06 21:44:48Z
+# Generated   : 2026-12-06 22:27:23Z
 # Packets     : 63
 # Entities    : 24
 #
@@ -356,6 +356,7 @@ const PACKETS := {
 	],
 	"OpenGuildEditorPacket": [
 		["token", "string", false],
+		["page", "string", false],
 	],
 	"OpenItemStorePacket": [
 		["storeKind", "byte", false],
@@ -483,6 +484,7 @@ const PACKETS := {
 		["maxedStats", "byte", false],
 		["badgeId", "short", false],
 		["skinId", "short", false],
+		["guildBadge", "string", false],
 	],
 	"UpdatePlayerTradeSelectionPacket": [
 		["selection", "NetInventorySelection", false],
