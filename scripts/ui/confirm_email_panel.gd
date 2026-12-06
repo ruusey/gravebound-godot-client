@@ -1,10 +1,12 @@
 class_name ConfirmEmailPanel
 extends Control
 
-## A new account's first step, over the dimmed home screen: the welcome email
-## carried a code, and entering it confirms the address so a forgotten password
-## can be reset. A new code can be sent; Later closes it, and Change email can
-## confirm it any time. Says so through `confirmed` once done.
+## Confirms the account's current email, over the dimmed home screen. A new
+## account opens it with the welcome email's code already sent; the home
+## screen's Confirm email opens it with none sent yet, so its first press sends
+## one to the address the account has. Entering the code confirms it so a
+## forgotten password can be reset. Later closes it. Says so through
+## `confirmed` once done.
 
 signal confirmed(email: String)
 
@@ -69,9 +71,14 @@ func _ready() -> void:
 	TouchSize.grow_all(panel)
 
 
-func open(email: String) -> void:
-	message.text = ("Welcome to GraveBound! We sent a code to %s. Enter it to confirm your email, "
-		+ "so a forgotten password can be reset. Not there? Check your spam folder.") % email
+func open(email: String, welcome := true) -> void:
+	if welcome:
+		message.text = ("Welcome to GraveBound! We sent a code to %s. Enter it to confirm your email, "
+			+ "so a forgotten password can be reset. Not there? Check your spam folder.") % email
+	else:
+		message.text = ("Press Send code and we'll email a code to %s. Enter it to confirm your email, "
+			+ "so a forgotten password can be reset. Not there? Check your spam folder.") % email
+	resend_button.text = "Send a new code" if welcome else "Send code"
 	code.text = ""
 	_set_status("", false)
 	set_busy(false)
@@ -110,9 +117,10 @@ func resend() -> void:
 	if not result["success"]:
 		_set_status(ChangePasswordPanel.reason(str(result["result"])), true)
 		return
+	resend_button.text = "Send a new code"
 	code.text = ""
 	code.grab_focus.call_deferred()
-	_set_status("A new code is on its way. It expires in 15 minutes.", false)
+	_set_status("A code is on its way. It expires in 15 minutes.", false)
 
 
 func set_busy(busy: bool) -> void:

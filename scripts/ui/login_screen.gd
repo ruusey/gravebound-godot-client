@@ -133,7 +133,7 @@ func _ready() -> void:
 		forget_characters("Signed out."), func() -> void:
 			if buy_fame.is_valid():
 				buy_fame.call(), func() -> void: _change_password.open(),
-		func() -> void: _change_email.open())
+		func() -> void: _change_email.open(), _open_confirm_email)
 	column.add_child(_account)
 
 	if PhoneLayout.on:
@@ -160,7 +160,7 @@ func _ready() -> void:
 	_change_email.changed.connect(_on_email_changed)
 	add_child(_change_email)
 	_confirm_email = ConfirmEmailPanel.new(data_service)
-	_confirm_email.confirmed.connect(func(_email: String) -> void: set_status("Email confirmed. Welcome to GraveBound!"))
+	_confirm_email.confirmed.connect(_on_email_confirmed)
 	add_child(_confirm_email)
 	# Every field and button a thumb's height: a phone signs in here too.
 	for part in [_form, _account, _terms]:
@@ -375,19 +375,36 @@ func _on_email_changed(email: String) -> void:
 	_account.show_for(email)
 	last_email.save(email)
 	saved_session.save(email, data_service.account_guid, data_service.token)
+	_account.show_confirm_email(false)
 	set_status("Your email is now %s and confirmed." % email)
 
 
+func _on_email_confirmed(_email: String) -> void:
+	_account.show_confirm_email(false)
+	set_status("Email confirmed.")
+
+
+## The home screen's Confirm email: the account's current address, no code sent yet.
+func _open_confirm_email() -> void:
+	var account: Dictionary = await data_service.account_email()
+	if account.is_empty():
+		set_status("Couldn't reach the account service. Try again in a moment.", true)
+		return
+	_confirm_email.open(str(account.get("email", "")), false)
+
+
 ## After a sign-in (not after a death): a new account is asked for the welcome
-## email's code; any other account without a confirmed email gets a reminder,
-## since it can't get a reset code. Quiet for guests, and while the service
-## can't send email at all.
+## email's code; any other account without a confirmed email gets the Confirm
+## email button and a reminder, since it can't get a reset code. Quiet for
+## guests, and while the service can't send email at all.
 func _check_email(registered: bool) -> void:
+	_account.show_confirm_email(false)
 	var account: Dictionary = await data_service.account_email()
 	if account.is_empty() or not account.get("available", false) or account.get("verified", false) \
 			or account.get("guest", false):
 		return
+	_account.show_confirm_email(true)
 	if registered:
 		_confirm_email.open(str(account.get("email", "")))
 		return
-	set_status("Your email isn't confirmed, so a forgotten password can't be reset. Use Change email to confirm it.")
+	set_status("Your email isn't confirmed, so a forgotten password can't be reset. Press Confirm email to confirm it.")

@@ -439,8 +439,26 @@ func test_an_unconfirmed_email_gets_a_reminder_after_signing_in():
 	await _sign_in([{"characterUuid": "c1", "characterClass": 2, "stats": {"classId": 2}}])
 	backend.push_json(200, {"email": "me@example.com", "verified": false, "available": true})
 	await screen._check_email(false)
-	assert_string_contains(screen._status.text, "Change email")
+	assert_string_contains(screen._status.text, "Confirm email")
+	assert_true(screen._account._confirm_email.visible)
 	assert_false(screen._confirm_email.visible, "only a new account is asked for the code")
+
+
+func test_confirm_email_sends_a_code_to_the_current_address_and_then_hides():
+	await _sign_in([{"characterUuid": "c1", "characterClass": 2, "stats": {"classId": 2}}])
+	backend.push_json(200, {"email": "me@example.com", "verified": false, "available": true})
+	await screen._check_email(false)
+	backend.push_json(200, {"email": "me@example.com", "verified": false, "available": true})
+	await screen._open_confirm_email()
+	assert_true(screen._confirm_email.visible)
+	assert_string_contains(screen._confirm_email.message.text, "me@example.com")
+	backend.push_json(200, {"pendingEmail": "me@example.com"})
+	await screen._confirm_email.resend()
+	screen._confirm_email.code.text = "123456"
+	backend.push_json(200, {"email": "me@example.com"})
+	await screen._confirm_email.confirm()
+	assert_false(screen._account._confirm_email.visible, "nothing left to confirm")
+	assert_string_contains(screen._status.text, "Email confirmed")
 
 
 func test_no_reminder_while_email_cannot_be_sent():
@@ -457,6 +475,7 @@ func test_a_guest_is_not_asked_to_confirm_its_made_up_email():
 	backend.push_json(200, {"email": "guest_1@grave-bound.com", "verified": false, "guest": true, "available": true})
 	await screen._check_email(false)
 	assert_eq(screen._status.text, "")
+	assert_false(screen._account._confirm_email.visible)
 
 
 func test_a_new_account_is_asked_for_the_welcome_emails_code():

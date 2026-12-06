@@ -34,6 +34,21 @@ func test_no_buy_fame_without_a_handler():
 	assert_false(row._actions.visible, "no actions, no actions row")
 
 
+func test_confirm_email_hidden_until_the_email_is_unconfirmed():
+	var opened := [0]
+	var row: SignedInRow = autofree(SignedInRow.new(func() -> void: pass, Callable(), Callable(),
+		func() -> void: pass, func() -> void: opened[0] += 1))
+	assert_eq(_texts(row._actions.get_children()), ["Confirm email", "Change email"])
+	var confirm: Button = row._actions.get_child(0)
+	assert_false(confirm.visible)
+	row.show_confirm_email(true)
+	assert_true(confirm.visible)
+	confirm.pressed.emit()
+	assert_eq(opened[0], 1)
+	row.show_confirm_email(false)
+	assert_false(confirm.visible)
+
+
 func test_change_password_opens_from_the_actions_row():
 	var opened := [0]
 	var row: SignedInRow = autofree(SignedInRow.new(func() -> void: pass, Callable(),

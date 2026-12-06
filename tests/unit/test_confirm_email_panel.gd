@@ -1,7 +1,7 @@
 extends GutTest
 
-## Confirm email after registering: the welcome email's code, a new code on
-## request, and Later.
+## Confirm email: after registering (the welcome email's code), or from the
+## home screen (no code sent yet), a new code on request, and Later.
 
 var backend: FakeHttpBackend
 var service: DataService
@@ -22,6 +22,17 @@ func test_open_names_the_address_the_code_went_to():
 	assert_true(panel.visible)
 	assert_string_contains(panel.message.text, "new@example.com")
 	assert_eq(backend.requests.size(), 0, "the welcome email already carried a code")
+
+
+func test_from_the_home_screen_nothing_is_sent_until_asked():
+	panel.open("me@example.com", false)
+	assert_string_contains(panel.message.text, "me@example.com")
+	assert_eq(panel.resend_button.text, "Send code")
+	assert_eq(backend.requests.size(), 0)
+	backend.push_json(200, {"pendingEmail": "me@example.com"})
+	await panel.resend()
+	assert_string_ends_with(backend.requests[0]["url"], "/admin/account/email/resend")
+	assert_eq(panel.resend_button.text, "Send a new code")
 
 
 func test_confirm_needs_a_code_first():
@@ -62,7 +73,7 @@ func test_send_a_new_code_asks_the_service_and_says_so():
 	await panel.resend()
 	assert_string_ends_with(backend.requests[0]["url"], "/admin/account/email/resend")
 	assert_eq(panel.code.text, "")
-	assert_string_contains(panel.status.text, "A new code is on its way")
+	assert_string_contains(panel.status.text, "A code is on its way")
 
 
 func test_a_held_back_code_says_to_wait():
