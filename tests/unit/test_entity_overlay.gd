@@ -352,20 +352,21 @@ func test_in_2_5d_a_number_whose_target_is_gone_shows_over_its_spot():
 	assert_almost_eq(_number_centre(), spot, Vector2.ONE * 1.0)
 
 
-func test_a_supporter_from_the_wire_wears_the_badge_ours_included():
+func test_the_worn_badge_from_the_wire_shows_beside_the_name_ours_included():
 	var content := GameData.new()
-	var badge := ImageTexture.create_from_image(Image.create(16, 16, false, Image.FORMAT_RGBA8))
-	content.sprites.store(ContentLibrary.SUPPORTER_SHEET, badge)
+	var sheet := ImageTexture.create_from_image(Image.create(16, 16, false, Image.FORMAT_RGBA8))
+	content.sprites.store("badges.png", sheet)
+	content.library.badges[1] = {"badgeId": 1, "spriteKey": "badges.png", "row": 0, "col": 0, "spriteSize": 16}
 	overlay.setup(state, content)
 	state.local.id = 1
 	var us := WireHelper.player(1, "Ruu", Vector2.ZERO)
-	us["supporter"] = true
+	us["badgeId"] = 1
 	var other := WireHelper.player(2, "Mingau", Vector2(40, 0))
 	state.apply_packet("LoadPacket", {"players": [us, other]})
 	overlay.refresh()
-	assert_true(_tag("player", 1)._badge.visible, "our own heart")
-	assert_same(_tag("player", 1)._badge.texture, badge)
-	assert_false(_tag("player", 2)._badge.visible, "not on a non-supporter")
+	assert_true(_tag("player", 1)._badge.visible, "our own badge")
+	assert_same(_tag("player", 1)._badge.texture.atlas, sheet, "cut from the badge's sheet")
+	assert_false(_tag("player", 2)._badge.visible, "nothing beside a name wearing no badge")
 
 
 func test_the_supporter_badge_shows_only_beside_a_supporters_name_never_on_an_enemy():

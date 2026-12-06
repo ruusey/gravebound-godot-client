@@ -263,7 +263,7 @@ func _show_players(view: Rect2) -> void:
 			(local.effect_stacks if is_local else player.get("effect_stacks", [])) if chips_on else [],
 			state.bubbles.over(label) if bubbles_on else NO_BUBBLE, int(player.get("stars", 0)),
 			String(player.get("guild", "")),
-			content.supporter_badge() if content != null and bool(player.get("supporter", false)) else null)
+			content.badge_texture(int(player.get("badge_id", 0))) if content != null else null)
 		chips += tag.chip_count()
 		if tag.has_bubble():
 			bubbles += 1

@@ -134,7 +134,7 @@ func _rebuild(players: Array) -> void:
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		icon.texture = content.classes_art.frame(int(player.get("class_id", 0)), "idle", "front", 0,
-			int(player.get("dye_id", 0)))
+			int(player.get("dye_id", 0)), int(player.get("skin_id", 0)))
 		row.add_child(icon)
 		var role := String(player.get("chat_role", ""))
 		var player_name := String(player.get("name", ""))
@@ -162,6 +162,7 @@ func _show_inspect(player: Dictionary, row: Control) -> void:
 		"guild": player.get("guild", ""),
 		"class_id": int(player.get("class_id", 0)),
 		"dye_id": int(player.get("dye_id", 0)),
+		"skin_id": int(player.get("skin_id", 0)),
 		"level": level,
 		"hp": int(player.get("health", 0)),
 		"max_hp": int(player.get("max_health", 0)),

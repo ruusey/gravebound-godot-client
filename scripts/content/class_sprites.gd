@@ -17,6 +17,8 @@ const ATTACK := "attack"
 ## animations reload.
 const ACTION_CODES := {"idle": 0, "walk": 1, "attack": 2}
 const FACING_CODES := {"front": 0, "side": 1, "back": 2}
+## Skins share a class's cache keys, offset past every action/facing code.
+const SKIN_STRIDE := 16
 
 var _library: ContentLibrary
 var _sprites: SpriteCache
@@ -35,18 +37,22 @@ func _init(library: ContentLibrary, sprites: SpriteCache) -> void:
 
 ## Picks a frame from a class animation set. `action` is idle/walk/attack,
 ## `facing` is side/front/back; `dye_id`, when a character has one, recolours
-## its cloth (DyedSprites).
-func frame(class_id: int, action: String, facing: String, frame: int, dye_id := 0) -> Texture2D:
+## its cloth (DyedSprites). `skin_id`, a class skin the character wears, swaps
+## in the skin's own set; dyes mask the class's art, so a skinned frame is undyed.
+func frame(class_id: int, action: String, facing: String, frame: int, dye_id := 0, skin_id := 0) -> Texture2D:
 	if not is_same(_frames_source, _library.animations):
 		_frames_source = _library.animations
 		_frames.clear()
 		_clips.clear()
-	var code: int = ACTION_CODES.get(action, -1) * 4 + FACING_CODES.get(facing, -1)
+	var skin := _skin_for(class_id, skin_id)
+	if skin != 0:
+		dye_id = 0
+	var code: int = ACTION_CODES.get(action, -1) * 4 + FACING_CODES.get(facing, -1) + skin * SKIN_STRIDE
 	var known_codes := ACTION_CODES.has(action) and FACING_CODES.has(facing)
 	var clip_key := Vector2i(class_id, code)
 	var frames: Array = _clips.get(clip_key, NO_FRAMES) if known_codes else NO_FRAMES
 	if frames.is_empty():
-		frames = _clip_frames(class_id, action, facing)
+		frames = _clip_frames(_set_for(class_id, skin), action, facing)
 		if frames.is_empty():
 			return null
 		if known_codes:
@@ -60,15 +66,26 @@ func frame(class_id: int, action: String, facing: String, frame: int, dye_id := 
 	var known: Texture2D = _frames.get(key)
 	if known != null:
 		return known
-	var resolved := _slice(class_id, frames[index], dye_id)
+	var resolved := _slice(class_id, _set_for(class_id, skin), frames[index], dye_id)
 	# A frame whose sheet has not arrived yet is asked again next time.
 	if resolved != null and known_codes:
 		_frames[key] = resolved
 	return resolved
 
 
-func _clip_frames(class_id: int, action: String, facing: String) -> Array:
-	var set: Dictionary = _library.animations.get(class_id, {})
+## The skin to draw: `skin_id` when it is a known skin made for this class, else 0.
+func _skin_for(class_id: int, skin_id: int) -> int:
+	if skin_id <= 0:
+		return 0
+	var skin: Dictionary = _library.skins.get(skin_id, {})
+	return skin_id if not skin.is_empty() and int(skin.get("classId", -1)) == class_id else 0
+
+
+func _set_for(class_id: int, skin_id: int) -> Dictionary:
+	return _library.skins.get(skin_id, {}) if skin_id > 0 else _library.animations.get(class_id, {})
+
+
+func _clip_frames(set: Dictionary, action: String, facing: String) -> Array:
 	if set.is_empty():
 		return NO_FRAMES
 	var clips: Dictionary = set.get("animations", {})
@@ -78,8 +95,7 @@ func _clip_frames(class_id: int, action: String, facing: String) -> Array:
 	return clip.get("frames", NO_FRAMES)
 
 
-func _slice(class_id: int, chosen: Dictionary, dye_id: int) -> Texture2D:
-	var set: Dictionary = _library.animations.get(class_id, {})
+func _slice(class_id: int, set: Dictionary, chosen: Dictionary, dye_id: int) -> Texture2D:
 	var size := int(set.get("spriteSize", SpriteCache.DEFAULT_SPRITE_SIZE))
 	var row := int(chosen.get("row", 0))
 	var col := int(chosen.get("col", 0))
@@ -90,8 +106,8 @@ func _slice(class_id: int, chosen: Dictionary, dye_id: int) -> Texture2D:
 ## The cell a class's frames are sliced at. A frame may be wider or taller
 ## than this -- an attack frame whose weapon overhangs the body -- and the
 ## ratio between the two is what the draw rect has to be scaled by.
-func cell_size(class_id: int) -> int:
-	return int(_library.animations.get(class_id, {}).get(
+func cell_size(class_id: int, skin_id := 0) -> int:
+	return int(_set_for(class_id, _skin_for(class_id, skin_id)).get(
 		"spriteSize", SpriteCache.DEFAULT_SPRITE_SIZE))
 
 

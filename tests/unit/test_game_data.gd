@@ -277,7 +277,7 @@ func test_a_sheet_nobody_enumerated_is_reported_rather_than_fetched():
 
 func test_a_sheet_asked_for_before_the_preload_still_loads():
 	# A panel built before content lands (the Buy Fame supporter card) asks for
-	# the supporter badge early; that miss must not stop the preload reading it.
+	# a badge's sheet early; that miss must not stop the preload reading it.
 	assert_null(data.sprites.texture("atlas.png"), "not read yet")
 	assert_null(data.sprites.atlas("atlas.png", 0, 0, 8), "nor its slices")
 	await data.load_from(FileContentSource.new(_fixture_root()))

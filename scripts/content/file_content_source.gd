@@ -10,7 +10,7 @@ extends ContentSource
 ## ui/, sound effects under audio/, with a few at the root. These are the same
 ## locations the data service serves /game-data from, which is what makes the
 ## two sources interchangeable.
-const SUBDIRECTORIES := ["data", "entity", "ui", "audio", ""]
+const SUBDIRECTORIES := ["data", "entity", "entity/class_skins", "ui", "audio", ""]
 
 var root := ""
 

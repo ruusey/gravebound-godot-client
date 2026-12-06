@@ -114,7 +114,8 @@ func _queue_players(queue: Array, state: RealmState, content: GameData,
 			frame = pose.frame
 			if facing == "side":
 				mirrored = aim.x < 0.0
-		var texture := content.classes_art.frame(class_id, action, facing, frame, int(player.get("dye_id", 0)))
+		var skin_id := int(player.get("skin_id", 0))
+		var texture := content.classes_art.frame(class_id, action, facing, frame, int(player.get("dye_id", 0)), skin_id)
 		# Scale the sprite by the body size so /size visibly resizes the player;
 		# default size renders at the usual PLAYER_RENDER_SIZE.
 		var body_size: float = state.local.size if is_local else float(player.get("size", GameConstants.PLAYER_SIZE))
@@ -127,7 +128,7 @@ func _queue_players(queue: Array, state: RealmState, content: GameData,
 			"size": render_size,
 			# The hit body, which the 2.5D view centres the art on.
 			"body": body_size,
-			"draw": frame_size(texture, content.classes_art.cell_size(class_id),
+			"draw": frame_size(texture, content.classes_art.cell_size(class_id, skin_id),
 				render_size),
 			"texture": texture,
 			"tint": Color(0.4, 1.0, 0.5) if is_local else Color(0.3, 0.6, 1.0),

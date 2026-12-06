@@ -97,13 +97,13 @@ func setup(content: GameData) -> void:
 	_content = content
 
 
-## data keys: name, role, guild, class_id, dye_id, level, hp, max_hp, mp, max_mp,
+## data keys: name, role, guild, class_id, dye_id, skin_id, level, hp, max_hp, mp, max_mp,
 ## stats (Dictionary or {}), equipment (Array of item dicts or []). Without
 ## max_hp / max_mp their lines are left out.
 func show_player(data: Dictionary) -> void:
 	var cls := _content.classes_art.display_name(int(data.get("class_id", 0)))
 	_sprite.texture = _content.classes_art.frame(int(data.get("class_id", 0)), "idle", "front", 0,
-		int(data.get("dye_id", 0)))
+		int(data.get("dye_id", 0)), int(data.get("skin_id", 0)))
 	var role := String(data.get("role", ""))
 	var player_name := String(data.get("name", ""))
 	_name.text = (player_name if player_name != "" else cls) + (("  [%s]" % role) if role != "" else "")

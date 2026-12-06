@@ -22,6 +22,19 @@ var mastery_xp: Array = [0, 0, 0, 0, 0, 0, 0, 0, 0]
 ## The public quest score, shown on the HUD and under our name.
 var stars := 0
 var quests: Array = []
+## The wardrobe (WardrobeStatePacket): `{fame, worn, skin, classId, badges: [{id,
+## owned, cost, earnable, from, until, allRequired, objectives: [{label, progress,
+## target}]}], skins: [{id, classId, owned, cost}]}`. Names and art come from
+## badges.json and animations.json. `wardrobe_requests` counts the server's asks to
+## show it; `wardrobe_version` changes on every snapshot.
+var badges: Array = []
+var skins: Array = []
+var worn_badge := 0
+var worn_skin := 0
+var wardrobe_class := 0
+var wardrobe_fame := 0
+var wardrobe_requests := 0
+var wardrobe_version := 0
 ## Bumped on every change, so a view redraws only then.
 var version := 0
 
@@ -41,6 +54,21 @@ func apply(name: String, data: Dictionary, local_id: int) -> void:
 			var parsed: Variant = reader.data if reader.parse(String(data.get("json", ""))) == OK else null
 			var list: Variant = parsed.get("quests") if parsed is Dictionary else null
 			quests = list if list is Array else []
+		"WardrobeStatePacket":
+			var reader := JSON.new()
+			var parsed: Variant = reader.data if reader.parse(String(data.get("json", ""))) == OK else null
+			var snapshot: Dictionary = parsed if parsed is Dictionary else {}
+			var badge_rows: Variant = snapshot.get("badges")
+			var skin_rows: Variant = snapshot.get("skins")
+			badges = badge_rows if badge_rows is Array else []
+			skins = skin_rows if skin_rows is Array else []
+			worn_badge = int(snapshot.get("worn", 0))
+			worn_skin = int(snapshot.get("skin", 0))
+			wardrobe_class = int(snapshot.get("classId", 0))
+			wardrobe_fame = int(snapshot.get("fame", 0))
+			wardrobe_version += 1
+			if bool(data.get("open", false)):
+				wardrobe_requests += 1
 	version += 1
 
 

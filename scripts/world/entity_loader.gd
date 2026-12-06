@@ -23,7 +23,8 @@ static func apply(registry: EntityRegistry, data: Dictionary, now: float) -> int
 		player["size"] = int(wire.get("size", GameConstants.PLAYER_SIZE))
 		player["dye_id"] = int(wire.get("dyeId", 0))
 		player["chat_role"] = wire.get("chatRole", "")
-		player["supporter"] = bool(wire.get("supporter", false))
+		player["badge_id"] = int(wire.get("badgeId", 0))
+		player["skin_id"] = int(wire.get("skinId", 0))
 		registry.register_short_id(wire.get("shortId", 0), player["id"])
 		registry.snapshot_from_wire(player, wire, now)
 

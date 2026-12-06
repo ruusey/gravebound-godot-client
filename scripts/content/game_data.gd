@@ -265,9 +265,21 @@ func tile_top_face(tile_id: int) -> AtlasTexture:
 
 
 ## A breakable wall's crack overlay for `stage` (1-3), the full 8x16 cell.
-## The supporter badge drawn beside a supporter's name, or null if its image is missing.
-func supporter_badge() -> Texture2D:
-	return sprites.texture(ContentLibrary.SUPPORTER_SHEET)
+## A supporter tier's heart (1 plain, 2 gold): the badge that tier grants. Null if none or its image is missing.
+func supporter_badge(tier := 1) -> Texture2D:
+	for badge_id in library.badges:
+		if int(library.badges[badge_id].get("supporterTier", 0)) == tier:
+			return badge_texture(badge_id)
+	return null
+
+
+## The badge worn beside a name, by its badges.json id; null for none or a missing image.
+func badge_texture(badge_id: int) -> Texture2D:
+	var badge: Dictionary = library.badges.get(badge_id, {})
+	if badge_id <= 0 or badge.is_empty():
+		return null
+	var size := maxi(1, int(badge.get("spriteSize", 16)))
+	return sprites.atlas(String(badge.get("spriteKey", "")), int(badge.get("row", 0)), int(badge.get("col", 0)), size)
 
 
 func crack_overlay(stage: int) -> AtlasTexture:

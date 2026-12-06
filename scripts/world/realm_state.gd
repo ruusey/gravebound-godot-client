@@ -166,7 +166,7 @@ func apply_packet(name: String, data: Dictionary) -> void:
 		"AcceptTradeRequestPacket", "UpdateTradePacket", \
 				"UpdatePlayerTradeSelectionPacket":
 			trade.apply(name, data, local.id)
-		"SkillsPacket", "QuestStatePacket":
+		"SkillsPacket", "QuestStatePacket", "WardrobeStatePacket":
 			progress.apply(name, data, local.id)
 		"PartyUpdatePacket":
 			party.apply_update(data)

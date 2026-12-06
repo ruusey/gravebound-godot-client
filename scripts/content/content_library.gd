@@ -11,8 +11,6 @@ extends RefCounted
 ## filename -> destination dictionary key, keyed by the id field in each entry.
 ## Shared crack overlay for breakable walls: one 8x16 cell per stage (75/50/25% HP).
 const CRACK_SHEET := "gravebound-wall-cracks.png"
-## The supporter badge: a gravestone with a heart, one image.
-const SUPPORTER_SHEET := "gravebound-supporter.png"
 const SOURCES := {
 	"tiles.json": ["tiles", "tileId"],
 	"enemies.json": ["enemies", "enemyId"],
@@ -27,7 +25,10 @@ const SOURCES := {
 	"loot-containers.json": ["loot_containers", "tierId"],
 	"dye-assets.json": ["dyes", "dyeId"],
 	"character-class-masks.json": ["class_masks", "classId"],
+	"badges.json": ["badges", "badgeId"],
 }
+## SOURCES a data service without them still loads: an absent one leaves its table empty.
+const OPTIONAL_SOURCES := ["badges.json"]
 ## The content files read outside SOURCES; prefetched together with them.
 const OTHER_FILES := ["fame-store.json", "exp-levels.json", "animations.json", "dungeons.json",
 		"dungeon-rooms.json", "terrains.json", "sounds.json"]
@@ -46,6 +47,8 @@ var passives := {}
 ## A dropped bag's art by its tier; LootArt reads it.
 var loot_containers := {}
 var animations := {}   # classId -> player animation set
+## Class skins (animations.json objectType "skin"), by skin id; each names its classId.
+var skins := {}
 ## Dungeon definitions and prefab rooms, for the login backdrop's synthetic
 ## dungeon. Optional content: a data service that doesn't serve them leaves both
 ## empty, and the backdrop falls back to the torchlit hall.
@@ -57,6 +60,8 @@ var terrains := {}          # terrainId -> terrain definition
 ## A dye by its id, and each class's painted masks of which pixels take one.
 var dyes := {}
 var class_masks := {}
+## Account badges by id: the one worn beside a name, and the badge board's list.
+var badges := {}
 ## itemId -> fame cost; the one content file that is an object, not a list.
 var fame_store := {}
 ## exp-levels.json as it comes: level -> "min-max". ExperienceLevels reads it.
@@ -82,7 +87,12 @@ func load_from(source: ContentSource) -> bool:
 		var target: String = SOURCES[filename][0]
 		var id_field: String = SOURCES[filename][1]
 		var destination: Dictionary = get(target)
-		for entry in await _read_array(source, filename):
+		var entries: Array
+		if filename in OPTIONAL_SOURCES:
+			entries = await _read_optional_array(source, filename)
+		else:
+			entries = await _read_array(source, filename)
+		for entry in entries:
 			destination[int(entry.get(id_field, -1))] = entry
 
 	var prices: Dictionary = await _read_object(source, "fame-store.json")
@@ -96,6 +106,8 @@ func load_from(source: ContentSource) -> bool:
 		var object_type := String(entry.get("objectType", ""))
 		if object_type == "player" or object_type == "enemy":
 			animations[int(entry.get("objectId", -1))] = entry
+		elif object_type == "skin":
+			skins[int(entry.get("objectId", -1))] = entry
 
 	# Optional, like sounds.json: an absent dungeons/rooms file just disables the
 	# login backdrop's synthetic dungeon, so it is read without the error a
@@ -123,13 +135,12 @@ func load_from(source: ContentSource) -> bool:
 func sheet_keys() -> Array:
 	var keys := {}
 	for table in [tiles, enemies, classes, items, projectile_groups, portals, animations, abilities,
-			loot_containers]:
+			loot_containers, badges, skins]:
 		for entry in table.values():
 			var key: String = entry.get("spriteKey", "")
 			if key != "":
 				keys[key] = true
 	keys[CRACK_SHEET] = true
-	keys[SUPPORTER_SHEET] = true
 	return keys.keys()
 
 

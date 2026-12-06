@@ -1,0 +1,30 @@
+[
+	{
+		"badgeId": 1,
+		"name": "Supporter",
+		"description": "Supported GraveBound.",
+		"spriteKey": "gravebound-supporter.png",
+		"row": 0,
+		"col": 0,
+		"spriteSize": 16,
+		"supporterTier": 1,
+		"questId": -1,
+		"season": "",
+		"sortOrder": 0,
+		"fameCost": 0
+	},
+	{
+		"badgeId": 20,
+		"name": "Grave Candle",
+		"description": "A little light.",
+		"spriteKey": "atlas.png",
+		"row": 0,
+		"col": 0,
+		"spriteSize": 8,
+		"supporterTier": 0,
+		"questId": -1,
+		"season": "",
+		"sortOrder": 20,
+		"fameCost": 50
+	}
+]

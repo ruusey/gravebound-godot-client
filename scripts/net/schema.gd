@@ -4,8 +4,8 @@
 #   python3 tools/gen_schema.py <java-src-root>
 #
 # Source tree : C:\Users\ruuse\Documents\GitHub\gravebound\src
-# Generated   : 2026-12-03 20:22:14Z
-# Packets     : 62
+# Generated   : 2026-12-06 21:44:48Z
+# Packets     : 63
 # Entities    : 24
 #
 # Field tuples are [name, wire_type, is_collection]; list order is wire order.
@@ -82,6 +82,7 @@ const PACKET_NAMES := {
 	62: "AbilityTogglePacket",
 	63: "AbilityAimPacket",
 	64: "ArcShieldPacket",
+	65: "WardrobeStatePacket",
 	101: "TestPacket",
 }
 
@@ -149,6 +150,7 @@ const PACKET_IDS := {
 	"UpdateTradePacket": 19,
 	"UseAbilityPacket": 11,
 	"UsePortalPacket": 13,
+	"WardrobeStatePacket": 65,
 }
 
 # packet class name -> ordered field list
@@ -479,6 +481,8 @@ const PACKETS := {
 		["stars", "int", false],
 		["guildName", "string", false],
 		["maxedStats", "byte", false],
+		["badgeId", "short", false],
+		["skinId", "short", false],
 	],
 	"UpdatePlayerTradeSelectionPacket": [
 		["selection", "NetInventorySelection", false],
@@ -496,6 +500,11 @@ const PACKETS := {
 		["fromRealmId", "long", false],
 		["toVault", "byte", false],
 		["toNexus", "byte", false],
+	],
+	"WardrobeStatePacket": [
+		["playerId", "long", false],
+		["open", "bool", false],
+		["json", "string", false],
 	],
 }
 
@@ -697,7 +706,8 @@ const ENTITIES := {
 		["shortId", "short", false],
 		["chatRole", "string", false],
 		["dyeId", "int", false],
-		["supporter", "bool", false],
+		["badgeId", "short", false],
+		["skinId", "short", false],
 	],
 	"NetPlayerPosition": [
 		["playerId", "long", false],

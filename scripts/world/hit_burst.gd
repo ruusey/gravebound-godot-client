@@ -160,9 +160,10 @@ func _palette(entity_type: int, entity: Dictionary) -> PackedColorArray:
 	else:
 		var class_id := int(entity.get("class_id", 0))
 		var dye := int(entity.get("dye_id", 0))
-		key = "p:%d:%d" % [class_id, dye]
+		var skin := int(entity.get("skin_id", 0))
+		key = "p:%d:%d:%d" % [class_id, dye, skin]
 		if not _palettes.has(key):
-			texture = _content.classes_art.frame(class_id, "idle", "side", 0, dye)
+			texture = _content.classes_art.frame(class_id, "idle", "side", 0, dye, skin)
 	if not _palettes.has(key):
 		_palettes[key] = _sample(texture)
 	return _palettes[key]

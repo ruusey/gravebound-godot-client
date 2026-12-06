@@ -13,6 +13,7 @@ var inventory: InventoryPanel
 var skills: SkillsPanel
 var masteries: MasteryPanel
 var quests: QuestLogPanel
+var wardrobe: WardrobePanel
 var abilities: AbilityBar
 var auto_fire: AutoFireBadge
 var store: ItemStorePanel
@@ -83,6 +84,9 @@ func build(state: RealmState, game_data: GameData, client: GraveBoundClient,
 	quests = QuestLogPanel.new()
 	quests.setup(state, game_data, client)
 	add_child(quests)
+	wardrobe = WardrobePanel.new()
+	wardrobe.setup(state, game_data, client)
+	add_child(wardrobe)
 	abilities = AbilityBar.new()
 	abilities.setup(state, game_data, caster, skills)
 	add_child(abilities)
@@ -206,7 +210,7 @@ func build(state: RealmState, game_data: GameData, client: GraveBoundClient,
 
 ## A click on the bag, the bar or the sheet is a gesture on it, not a shot.
 func captures_mouse() -> bool:
-	return [inventory, abilities, skills, masteries, quests, store, fame, forge, minimap, minimap_expanded, market, trade,
+	return [inventory, abilities, skills, masteries, quests, wardrobe, store, fame, forge, minimap, minimap_expanded, market, trade,
 		party, guild_dialog, guild_roster, social,
 		nearby, options, chat, player, prompt, loot, leaderboard, touch, tutorial_exit, vault_chest, companions,
 		buy_fame].any(func(panel) -> bool: return panel.captures_mouse()) \

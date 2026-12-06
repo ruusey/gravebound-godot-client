@@ -60,6 +60,7 @@ static func verb(candidate: Dictionary, guild_name := "") -> String:
 				return "Your Guild: %s" % guild_name
 		"forge": return "Use Forge"
 		"fame_store": return "Open Fame Store"
+		"wardrobe": return "Open Wardrobe"
 		"potion_storage": return "Open Potion Storage"
 		"guild_potion_storage": return "Open Guild Potion Storage"
 		"exchange_market": return "Open Exchange Market"

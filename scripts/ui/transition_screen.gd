@@ -130,8 +130,9 @@ func _process(_delta: float) -> void:
 
 func _show_walker() -> void:
 	var spd := int(state.local.stats.get("spd", TransitionArt.DEFAULT_SPD))
-	var dye := int(state.entities.players.get(state.local.id, {}).get("dye_id", 0))
+	var us: Dictionary = state.entities.players.get(state.local.id, {})
 	_sprite.texture = null if content == null else content.classes_art.frame(state.local.class_id, "walk",
-		TransitionArt.facing(content, state.local.class_id), TransitionArt.walk_frame(clock.call() - _started_at, spd), dye)
+		TransitionArt.facing(content, state.local.class_id), TransitionArt.walk_frame(clock.call() - _started_at, spd),
+		int(us.get("dye_id", 0)), int(us.get("skin_id", 0)))
 	TransitionArt.set_pips(_pips, state.transition_difficulty)
 	_difficulty.text = TransitionArt.label(state.transition_difficulty)
