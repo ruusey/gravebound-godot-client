@@ -100,6 +100,10 @@ static func reward_text(reward: Dictionary, content: GameData) -> String:
 		"STAT_POINT": return "+%d %s" % [amount, String(reward.get("stat", "Stat Point" + many))]
 		"UNLOCK_VAULT_CHEST": return "%d Vault Chest%s" % [amount, many]
 		"UNLOCK_CHARACTER_SLOT": return "%d Character Slot%s" % [amount, many]
+		"BADGE":
+			var badge_id := int(reward.get("targetId", 0))
+			var badge: Dictionary = content.library.badges.get(badge_id, {}) if content != null else {}
+			return "%s Badge" % String(badge.get("name", "#%d" % badge_id))
 	return String(reward.get("type", ""))
 
 
