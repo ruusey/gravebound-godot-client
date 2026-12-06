@@ -231,12 +231,13 @@ func fame_checkout(package_id: String) -> Dictionary:
 	return {"success": true, "result": response["body"]}
 
 
-## Starts a pay-what-you-want supporter checkout. Returns {success, result} like fame_checkout.
-func supporter_checkout() -> Dictionary:
+## Starts a checkout for one supporter tier ("supporter" or "supporter_gold"). Returns
+## {success, result} like fame_checkout.
+func supporter_checkout(package_id: String) -> Dictionary:
 	if token == "" or account_guid == "":
 		return {"success": false, "result": "not signed in"}
 	var response := await send(HTTPClient.METHOD_POST,
-		"/data/account/%s/supporter/checkout" % account_guid, "{}", true)
+		"/data/account/%s/supporter/checkout" % account_guid, JSON.stringify({"packageId": package_id}), true)
 	if not response["ok"]:
 		return {"success": false, "result": response["error"]}
 	if not response["body"] is Dictionary:

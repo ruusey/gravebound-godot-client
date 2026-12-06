@@ -10,8 +10,9 @@ extends CanvasLayer
 ## minutes pass. The client never credits anything itself. The Buy Fame
 ## entries show only while the service says purchases are on.
 ##
-## Under the fame packages, Support GraveBound: pay what you like from $5 for a
-## supporter heart beside your name (no fame), through the same checkout.
+## Under the fame packages, Support GraveBound: two fixed tiers, Supporter ($5,
+## a grave heart beside your name) and Gold Supporter ($15, a gold one), no fame,
+## through the same checkout.
 
 enum Phase { BROWSING, STARTING, WAITING, FINISHED }
 
@@ -27,9 +28,12 @@ const PANEL_WIDTH := 360.0
 const GOLD := Color("f0d890")
 const TAG_COLOUR := Color("ffb347")
 const BORDER := Color("8a6d3b")
-## The checkout id that asks for a supporter checkout rather than a fame package.
+## The checkout ids that ask for a supporter checkout rather than a fame package.
 const SUPPORTER := "supporter"
-const SUPPORTER_PITCH := "Pay what you like, from $5. You get a heart beside your name, and a Supporter role on our Discord if you leave your username at checkout. No fame or items."
+const GOLD_SUPPORTER := "supporter_gold"
+## Each tier as [package id, button text, heart tier].
+const SUPPORTER_TIERS := [[SUPPORTER, "Supporter  $5.00", 1], [GOLD_SUPPORTER, "Gold Supporter  $15.00", 2]]
+const SUPPORTER_PITCH := "Supporter puts a grave heart beside your name; Gold Supporter makes it gold. Either gets a matching role on our Discord if you leave your username at checkout. No fame or items."
 const SUPPORTER_THANKS := "Thank you for supporting GraveBound! Your heart shows beside your name the next time you log in."
 
 var data_service: DataService
@@ -50,7 +54,7 @@ var _balance: Label
 var _cards: GridContainer
 var _buy_buttons: Array[Button] = []
 var _support_card: PanelContainer
-var _support_button: Button
+var _support_buttons: Array[Button] = []
 var _status: Label
 var _continue: Button
 var _cancel: Button
@@ -224,8 +228,8 @@ func buy(package_id: String) -> void:
 	_attempt += 1
 	var attempt := _attempt
 	var result: Dictionary
-	if package_id == SUPPORTER:
-		result = await data_service.supporter_checkout()
+	if is_supporter_package(package_id):
+		result = await data_service.supporter_checkout(package_id)
 	else:
 		result = await data_service.fame_checkout(package_id)
 	if phase != Phase.STARTING or attempt != _attempt:
@@ -284,7 +288,7 @@ func poll() -> void:
 func apply_status(purchase: Dictionary) -> void:
 	match str(purchase.get("status", "")):
 		"CREDITED":
-			if str(purchase.get("packageId", "")) == SUPPORTER:
+			if is_supporter_package(str(purchase.get("packageId", ""))):
 				finish(SUPPORTER_THANKS)
 				Sfx.event("loot_untiered")
 				return
@@ -361,7 +365,8 @@ func _show() -> void:
 	var busy := phase == Phase.STARTING or phase == Phase.WAITING
 	for button in _buy_buttons:
 		button.disabled = busy
-	_support_button.disabled = busy
+	for button in _support_buttons:
+		button.disabled = busy
 	_support_card.visible = available()
 	var text := message
 	if text == "" and not available():
@@ -430,9 +435,23 @@ func _supporter_card() -> PanelContainer:
 	pitch.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pitch.custom_minimum_size.x = PANEL_WIDTH - 48.0
 	stack.add_child(pitch)
-	_support_button = _buy_button("Support  from $5.00", func() -> void: buy(SUPPORTER))
-	stack.add_child(_support_button)
+	_support_buttons.clear()
+	for tier in SUPPORTER_TIERS:
+		var package_id: String = tier[0]
+		var button := _buy_button(tier[1], func() -> void: buy(package_id))
+		var icon: Texture2D = game_data.supporter_badge(tier[2]) if game_data != null else null
+		if icon != null:
+			button.icon = icon
+			button.expand_icon = false
+			button.add_theme_constant_override("icon_max_width", 24)
+			button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		stack.add_child(button)
+		_support_buttons.append(button)
 	return card
+
+
+static func is_supporter_package(package_id: String) -> bool:
+	return SUPPORTER_TIERS.any(func(tier: Array) -> bool: return tier[0] == package_id)
 
 
 func _buy_button(text: String, on_press: Callable) -> Button:

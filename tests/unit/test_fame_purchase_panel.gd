@@ -263,11 +263,25 @@ func test_support_starts_a_supporter_checkout_and_thanks_once_credited():
 	backend.push_json(200, CHECKOUT)
 	await panel.buy(FamePurchasePanel.SUPPORTER)
 	assert_eq(backend.requests[0]["url"], "http://data.test/data/account/guid-1/supporter/checkout")
+	assert_eq(JSON.parse_string(backend.requests[0]["body"]), {"packageId": "supporter"})
 	assert_eq(opened, [CHECKOUT["url"]])
 	panel._show()
-	assert_true(panel._support_button.disabled, "one checkout at a time")
+	assert_eq(panel._support_buttons.size(), 2, "the $5 and $15 tiers, no custom amount")
+	assert_true(panel._support_buttons.all(func(button: Button) -> bool: return button.disabled),
+		"one checkout at a time")
 	panel.apply_status({"sessionId": "cs_test_1", "status": "CREDITED", "fame": 0, "packageId": "supporter"})
 	assert_eq(panel.phase, FamePurchasePanel.Phase.FINISHED)
+	assert_eq(panel.message, FamePurchasePanel.SUPPORTER_THANKS)
+
+
+func test_gold_support_asks_for_the_gold_tier():
+	panel.show_catalogue(CATALOGUE)
+	panel.open()
+	backend.requests.clear()
+	backend.push_json(200, CHECKOUT)
+	await panel.buy(FamePurchasePanel.GOLD_SUPPORTER)
+	assert_eq(JSON.parse_string(backend.requests[0]["body"]), {"packageId": "supporter_gold"})
+	panel.apply_status({"sessionId": "cs_test_1", "status": "CREDITED", "fame": 0, "packageId": "supporter_gold"})
 	assert_eq(panel.message, FamePurchasePanel.SUPPORTER_THANKS)
 
 
