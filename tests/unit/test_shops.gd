@@ -23,7 +23,7 @@ func _open_store(items: Array, player_id := 9, kind := 0) -> void:
 
 # --- the tile in reach ------------------------------------------------------
 
-func test_the_nearest_interactive_tile_within_three_tiles():
+func test_the_nearest_interactive_tile_in_reach():
 	_tile(300, 5, 5)          # a forge, on the collision layer
 	_tile(301, 7, 5, 0)       # a fame store, on the ground layer
 	state.local.position = Vector2(5 * 32 + 4, 5 * 32 + 4)
@@ -36,21 +36,24 @@ func test_the_nearest_interactive_tile_within_three_tiles():
 		"either layer counts")
 
 
-func test_reach_is_three_tiles_from_the_corner_to_the_tile_centre():
-	# The server's check, and the web client's: further than that is refused.
-	# Diagonally, so both points stay inside the five-by-five window and only
-	# the distance decides.
+func test_reach_is_one_and_a_half_tiles_from_the_players_centre():
+	# The server's check too: further than that is refused.
 	_tile(300, 5, 5)
 	var centre := Vector2(5.5 * 32, 5.5 * 32)
-	assert_false(TileInteract.nearest(state.tiles, content, centre + Vector2(2.0 * 32, 2.0 * 32)).is_empty(), "2.83 tiles")
-	assert_true(TileInteract.nearest(state.tiles, content, centre + Vector2(2.2 * 32, 2.2 * 32)).is_empty(), "3.11 tiles")
+	assert_false(TileInteract.nearest(state.tiles, content, centre + Vector2(1.0 * 32, 0)).is_empty(), "standing beside it")
+	assert_false(TileInteract.nearest(state.tiles, content, centre + Vector2(1.0 * 32, 1.0 * 32)).is_empty(), "diagonal, 1.41 tiles")
+	assert_false(TileInteract.nearest(state.tiles, content, centre + Vector2(1.5 * 32, 0)).is_empty(), "1.5 tiles")
+	assert_true(TileInteract.nearest(state.tiles, content, centre + Vector2(1.1 * 32, 1.1 * 32)).is_empty(), "1.56 tiles")
+	assert_true(TileInteract.nearest(state.tiles, content, centre + Vector2(2.0 * 32, 0)).is_empty(), "two tiles over")
 
 
-func test_the_window_is_five_by_five_around_the_players_tile():
-	_tile(300, 8, 5)
-	# Two tiles over is inside the window; three is not, even if in reach by distance.
-	assert_false(TileInteract.nearest(state.tiles, content, Vector2(6 * 32 + 30, 5 * 32)).is_empty())
-	assert_true(TileInteract.nearest(state.tiles, content, Vector2(5 * 32 + 30, 5 * 32)).is_empty())
+func test_the_prompt_measures_from_the_players_centre():
+	_tile(300, 5, 5)
+	# Standing to its left: the sprite's corner is 1.8 tiles from the forge, its centre 1.25.
+	state.local.size = 32
+	state.local.position = Vector2(120, 160)
+	assert_true(TileInteract.nearest(state.tiles, content, state.local.position).is_empty())
+	assert_false(TileInteract.nearest(state.tiles, content, state.local.centre()).is_empty())
 
 
 func test_nothing_without_content_or_an_interactive_tile():
@@ -67,7 +70,7 @@ func test_the_prompts_words_are_the_web_clients():
 	assert_eq(TileInteract.verb({"type": "fame_store"}), "Open Fame Store")
 	assert_eq(TileInteract.verb({"type": "potion_storage"}), "Open Potion Storage")
 	assert_eq(TileInteract.verb({"type": "exchange_market"}), "Open Exchange Market")
-	assert_eq(TileInteract.verb({"type": "vault_chest"}), "Buy Vault Chest")
+	assert_eq(TileInteract.verb({"type": "vault_chest"}), "Buy Chests")
 	assert_eq(TileInteract.verb({"type": "shrine", "name": "Shrine of Might"}), "Use Shrine of Might")
 
 

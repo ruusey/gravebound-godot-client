@@ -18,6 +18,9 @@ class DropSink extends PanelContainer:
 
 const MARGIN := 8
 const PADDING := 10
+## The GraveBound logo's gold, for the buttons that matter most (Buy, Wear).
+const BRAND_GOLD := Color("d4ac4c")
+const BRAND_GOLD_INK := Color("1a1208")
 const COLUMNS := 5
 const CAPTIONS := ["Wpn", "Arm", "Gnt", "Bts", "Rng"]
 const HEADING_COLOUR := Color(0.7, 0.7, 0.75)
@@ -116,6 +119,25 @@ static func button(into: Container, text: String, on_press: Callable) -> Button:
 	pressed.text = text
 	pressed.pressed.connect(on_press)
 	into.add_child(pressed)
+	return pressed
+
+
+## A gold call-to-action button (Buy, Wear) in the logo's colour, dark lettering on gold.
+static func gold_button(into: Container, text: String, on_press: Callable) -> Button:
+	var pressed := button(into, text, on_press)
+	for state in [["normal", BRAND_GOLD], ["hover", BRAND_GOLD.lightened(0.15)],
+			["pressed", BRAND_GOLD.darkened(0.18)], ["focus", BRAND_GOLD.lightened(0.15)],
+			["disabled", BRAND_GOLD.darkened(0.55)]]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = state[1]
+		box.set_corner_radius_all(4)
+		box.set_content_margin_all(6)
+		box.content_margin_left = 14
+		box.content_margin_right = 14
+		pressed.add_theme_stylebox_override(state[0], box)
+	for colour in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		pressed.add_theme_color_override(colour, BRAND_GOLD_INK)
+	pressed.add_theme_color_override("font_disabled_color", Color("8a7a58"))
 	return pressed
 
 

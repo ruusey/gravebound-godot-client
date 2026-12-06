@@ -27,7 +27,7 @@ func _init(realm_state: RealmState, net_client: GraveBoundClient, game_data: Gam
 
 ## The interactive tile in reach, or {}.
 func candidate() -> Dictionary:
-	return TileInteract.nearest(state.tiles, content, state.local.position)
+	return TileInteract.nearest(state.tiles, content, state.local.centre())
 
 
 ## F: the tile in reach, if any. The web client tries this before a pickup.

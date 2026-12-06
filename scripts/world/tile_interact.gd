@@ -3,17 +3,18 @@ extends RefCounted
 
 ## The forge, the fame store, the potion shelves: the tiles you use with F.
 ##
-## Which tile is meant is the web client's rule, and it is also the server's
-## check: the nearest tile with an `interactionType`, on either layer, in the
-## five-by-five window around the tile the player stands on, and no further
-## than three tiles from the player's corner. The server refuses anything
-## further with a log line and nothing the client can see.
+## The nearest tile with an `interactionType`, on either layer, no further than
+## REACH_TILES from the player's centre to the tile's centre. That is also the
+## server's check (ServerForgeHelper.TILE_INTERACT_REACH); it refuses anything
+## further with a log line and nothing the client can see. The five-by-five
+## window keeps a tile exactly at the reach on a tile boundary in the search.
 
 const WINDOW := 2
-const REACH_TILES := 3.0
+const REACH_TILES := 1.5
 
 
-## {tile_x, tile_y, type, name}, or {} when nothing is in reach.
+## {tile_x, tile_y, type, name}, or {} when nothing is in reach. `position` is the
+## player's centre.
 static func nearest(tiles: TileMapState, content: GameData, position: Vector2) -> Dictionary:
 	if content == null:
 		return {}
@@ -66,5 +67,5 @@ static func verb(candidate: Dictionary, guild_name := "") -> String:
 		"exchange_market": return "Open Exchange Market"
 		"arena": return "Enter the Colosseum"
 		"display_text": return "Read"
-		"vault_chest": return "Buy Vault Chest"
+		"vault_chest": return "Buy Chests"
 	return "Use %s" % candidate.get("name", "")

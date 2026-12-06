@@ -289,12 +289,21 @@ func _badge_detail(row: Dictionary) -> void:
 	if badge_id == state.progress.worn_badge:
 		InventoryLayout.button(buttons, "Take off", func() -> void: _command("badge 0"))
 	elif owned:
-		InventoryLayout.button(buttons, "Wear", func() -> void: _command("badge %d" % badge_id))
+		InventoryLayout.gold_button(buttons, "Wear", func() -> void: _command("badge %d" % badge_id))
 	elif cost > 0:
-		var buy := InventoryLayout.button(buttons, "Buy for %s fame" % Mastery.thousands(cost), func() -> void:
+		var buy := InventoryLayout.gold_button(buttons, "Buy for %s fame" % Mastery.thousands(cost), func() -> void:
 			_confirm.request("Buy %s for %s fame?" % [definition.get("name", "this badge"), Mastery.thousands(cost)],
 				"Buy", func() -> void: _command("buybadge %d" % badge_id)))
 		buy.disabled = state.progress.wardrobe_fame < cost
+		_short_of_fame(cost)
+
+
+## Says why Buy is greyed out: how much more fame it takes.
+func _short_of_fame(cost: int) -> void:
+	var missing := cost - state.progress.wardrobe_fame
+	if missing > 0:
+		_detail.add_child(_wrapped("You need %s more fame (you have %s)." % [Mastery.thousands(missing),
+			Mastery.thousands(state.progress.wardrobe_fame)], 12, MUTED))
 
 
 ## The guild's own badge: painted by its owner and leaders, worn by members (new ones at once).
@@ -316,7 +325,7 @@ func _guild_badge_detail(row: Dictionary) -> void:
 	if state.progress.worn_badge == GuildBadges.GUILD_BADGE_ID:
 		InventoryLayout.button(buttons, "Take off", func() -> void: _command("badge 0"))
 	elif owned:
-		InventoryLayout.button(buttons, "Wear", func() -> void: _command("badge %d" % GuildBadges.GUILD_BADGE_ID))
+		InventoryLayout.gold_button(buttons, "Wear", func() -> void: _command("badge %d" % GuildBadges.GUILD_BADGE_ID))
 
 
 # --- skins -------------------------------------------------------------------
@@ -395,13 +404,14 @@ func _skin_detail(row: Dictionary) -> void:
 	if skin_id == state.progress.worn_skin and ours:
 		_detail.add_child(HudWidgets.label("You're wearing this.", 12, GOLD))
 	elif owned and ours:
-		InventoryLayout.button(buttons, "Wear", func() -> void: _command("skin %d" % skin_id))
+		InventoryLayout.gold_button(buttons, "Wear", func() -> void: _command("skin %d" % skin_id))
 	if not owned and cost > 0:
-		var buy := InventoryLayout.button(buttons, "Buy for %s fame" % Mastery.thousands(cost), func() -> void:
+		var buy := InventoryLayout.gold_button(buttons, "Buy for %s fame" % Mastery.thousands(cost), func() -> void:
 			var then_wear := " It goes on at once." if ours else ""
 			_confirm.request("Buy %s for %s fame?%s" % [_skin_name(skin_id, class_id), Mastery.thousands(cost), then_wear],
 				"Buy", func() -> void: _command("buyskin %d" % skin_id)))
 		buy.disabled = state.progress.wardrobe_fame < cost
+		_short_of_fame(cost)
 
 
 ## The picked skin walks, turning to each facing in turn.
