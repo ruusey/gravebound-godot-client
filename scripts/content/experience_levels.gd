@@ -5,7 +5,7 @@ extends RefCounted
 ## level, its fame.
 ##
 ## The server's ExperienceModel over exp-levels.json, whose
-## `levelExperienceMap` is level -> "min-max". A total past the highest
+## `levelExperienceMap` is level -> "min-max". A total at or past the highest
 ## max is one level more than the table holds -- level 20 on the shipped
 ## table -- and every 2500 beyond it is a point of fame, which is what the
 ## character banks on death. The web client's getPlayerLevel and
@@ -39,7 +39,7 @@ func loaded() -> bool:
 func level_for(experience: int) -> int:
 	if not loaded():
 		return 1
-	if experience > max_experience:
+	if experience >= max_experience:
 		return max_level + 1
 	var level := 1
 	for candidate in ranges:

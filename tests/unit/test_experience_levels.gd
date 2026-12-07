@@ -22,8 +22,9 @@ func test_the_level_is_the_range_the_total_falls_in():
 	assert_eq(levels.level_for(0), 1)
 	assert_eq(levels.level_for(100), 1, "the max is inclusive")
 	assert_eq(levels.level_for(101), 2)
-	assert_eq(levels.level_for(600), 3)
-	assert_eq(levels.level_for(601), 4, "past the table is one level more than it holds")
+	assert_eq(levels.level_for(599), 3)
+	assert_eq(levels.level_for(600), 4, "the table's last max starts the level past it, as on the server")
+	assert_eq(levels.level_for(601), 4)
 
 
 func test_fame_is_every_2500_past_the_table():
