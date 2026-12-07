@@ -104,3 +104,15 @@ func test_a_guild_member_sees_their_guild_badge_first():
 func test_no_guild_no_guild_badge_row():
 	_send(SNAPSHOT, true)
 	assert_eq(int(panel._badge_rows()[0]["id"]), 1)
+
+
+func test_skins_list_8px_first_and_16px_below():
+	var library := ContentLibrary.new()
+	library.skins = {
+		1: {"objectName": "Big", "classId": 0, "spriteSize": 16},
+		2: {"objectName": "Small B", "classId": 9, "spriteSize": 8},
+		3: {"objectName": "Huge", "classId": 9, "spriteSize": 32},
+		4: {"objectName": "Small A", "classId": 1, "spriteSize": 8},
+	}
+	var rows := library.sorted_skins([{"id": 1}, {"id": 3}, {"id": 2}, {"id": 4}])
+	assert_eq(rows.map(func(row: Dictionary) -> int: return int(row["id"])), [4, 2, 1, 3])

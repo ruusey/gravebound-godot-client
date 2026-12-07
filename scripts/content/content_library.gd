@@ -136,6 +136,17 @@ func load_from(source: ContentSource) -> bool:
 
 ## Every sprite sheet the loaded content refers to. SpriteCache reads them up
 ## front, because a sheet cannot be fetched from inside _draw.
+## Skin rows (each with an "id") smallest art first: 8 px skins, then 16, then 32; each size by
+## class, then name.
+func sorted_skins(rows: Array) -> Array:
+	var keyed := rows.map(func(row: Dictionary) -> Array:
+		var skin: Dictionary = skins.get(int(row.get("id", 0)), {})
+		return ["%03d %03d %s" % [int(skin.get("spriteSize", 8)), int(skin.get("classId", 0)),
+			String(skin.get("objectName", ""))], row])
+	keyed.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	return keyed.map(func(pair: Array) -> Dictionary: return pair[1])
+
+
 func sheet_keys() -> Array:
 	var keys := {}
 	for table in [tiles, enemies, classes, items, projectile_groups, portals, animations, abilities,

@@ -338,7 +338,8 @@ func _guild_badge_detail(row: Dictionary) -> void:
 # --- skins -------------------------------------------------------------------
 
 
-## Your class's own art first, then its skins, then every other class's skins.
+## Your class's own art first, then its skins, then every other class's skins; each group 8 px
+## skins first and 16 px below.
 func _skin_rows() -> Array:
 	var ours: Array = []
 	var others: Array = []
@@ -347,7 +348,8 @@ func _skin_rows() -> Array:
 			content.note_skin(int(row.get("id", 0)))
 			continue
 		(ours if int(row.get("classId", -1)) == state.progress.wardrobe_class else others).append(row)
-	return [{"id": 0, "classId": state.progress.wardrobe_class, "owned": true, "cost": 0}] + ours + others
+	return [{"id": 0, "classId": state.progress.wardrobe_class, "owned": true, "cost": 0}] \
+		+ content.library.sorted_skins(ours) + content.library.sorted_skins(others)
 
 
 func _fill_skins() -> void:

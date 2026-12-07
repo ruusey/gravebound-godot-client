@@ -240,8 +240,8 @@ static func _lay_out(bar: TabBar, shown: Array, tabs: Array, current: String) ->
 ## Each kind of cosmetic for sale, by its subtab; a kind with none for sale is left out.
 func _cosmetics(dyes: Array) -> Dictionary:
 	var kinds := {
-		SKINS: _for_sale(state.progress.skins).filter(func(row: Dictionary) -> bool:
-			return not content.library.skins.get(int(row.get("id", 0)), {}).is_empty()),
+		SKINS: content.library.sorted_skins(_for_sale(state.progress.skins).filter(func(row: Dictionary) -> bool:
+			return not content.library.skins.get(int(row.get("id", 0)), {}).is_empty())),
 		DYES: dyes,
 		AURAS: _aura_rows(),
 		BADGES: _for_sale(state.progress.badges),
