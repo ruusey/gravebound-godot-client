@@ -22,7 +22,7 @@ const AMBIENT := Color(0.86, 0.87, 0.94)
 const DUNGEON_DARKEN := 0.375
 ## Additive over the darkened world; a candle reads as a warm pool without
 ## blowing out the tiles around it.
-const TILE_LIGHT_ENERGY := 2.0
+const TILE_LIGHT_ENERGY := 1.0
 ## Projectiles whose group carries a data.light get a travelling glow; a small
 ## pool follows the nearest of them, coloured and sized from that data. Not
 ## shadow-casting -- a fast mover flickering shadows is noise, and cheaper.
