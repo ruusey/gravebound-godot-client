@@ -268,6 +268,10 @@ var _fx_slot_root: Node2D
 var _fx_slots: Array[EffectSlot] = []
 var _fx_particles: ParticleRenderer
 var _fx_chips: HitBurstRenderer
+## Players' Auras (cosmetic effects; not status effects), drawn on the ground effects plane.
+var _auras := CosmeticEffects.new()
+var _auras_under := CosmeticEffectLayer.new()
+var _auras_over := CosmeticEffectLayer.new()
 var _fx_camera: Camera2D
 var _fx_ground: MeshInstance3D
 var _standing: Array[StandingEffect] = []
@@ -414,6 +418,7 @@ func _process(delta: float) -> void:
 	for i in range(used, _entities.size()):
 		_entities[i].visible = false
 	_place_projectiles(centre)
+	_auras.advance(delta, Rect2(centre - Vector2.ONE * FX_REGION * 0.5, Vector2.ONE * FX_REGION))
 	_update_effects(centre)
 	_update_projected_ground(centre)
 	_update_overlay(centre)
@@ -1273,6 +1278,13 @@ func _build_effect_ground() -> void:
 	_fx_camera.zoom = Vector2(float(_fx_px) / FX_REGION, float(_fx_px) / FX_REGION)
 	_fx_viewport.add_child(_fx_camera)
 	# The flat view's order: effects, hit chips, particles, then rings and the debug view.
+	_auras.state = state
+	_auras.content = content
+	_auras_under.under = true
+	for layer: CosmeticEffectLayer in [_auras_under, _auras_over]:
+		layer.effects = _auras
+		layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_fx_viewport.add_child(_auras_under)
 	_fx_slot_root = Node2D.new()
 	_fx_viewport.add_child(_fx_slot_root)
 	_fx_chips = HitBurstRenderer.new()
@@ -1283,6 +1295,7 @@ func _build_effect_ground() -> void:
 	_fx_particles.state = state
 	_fx_particles.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_fx_viewport.add_child(_fx_particles)
+	_fx_viewport.add_child(_auras_over)
 	_fx_renderer = EffectRenderer.new()
 	_fx_renderer.state = state
 	_fx_renderer.include_effects = false
@@ -1325,7 +1338,8 @@ func _update_effects(centre: Vector2) -> void:
 	# most frames have no ground effect, so this skips the whole pass then.
 	var abilities := state.abilities
 	var has_fx := _collision.show_collision or not (abilities.effects.is_empty()
-		and abilities.rings.is_empty() and abilities.shields.is_empty() and abilities.local_shield.is_empty()) or state.particles.count > 0 or state.hit_burst.chips.count > 0
+		and abilities.rings.is_empty() and abilities.shields.is_empty() and abilities.local_shield.is_empty()) or state.particles.count > 0 or state.hit_burst.chips.count > 0 \
+		or not _auras.players.is_empty() or _auras.count > 0
 	if has_fx:
 		_fx_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		_fx_camera.position = centre
@@ -1336,7 +1350,7 @@ func _update_effects(centre: Vector2) -> void:
 	else:
 		return
 	_place_effect_slots(centre)
-	for layer: CanvasItem in [_fx_chips, _fx_particles, _fx_renderer, _collision]:
+	for layer: CanvasItem in [_auras_under, _fx_chips, _fx_particles, _auras_over, _fx_renderer, _collision]:
 		layer.queue_redraw()
 
 

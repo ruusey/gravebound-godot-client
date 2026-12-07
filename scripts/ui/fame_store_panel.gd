@@ -3,10 +3,10 @@ extends CanvasLayer
 
 ## The fame store: what is for sale, what it costs, and what you have, in tabs.
 ##
-## Cosmetics holds the Auras (cosmetic effects drawn round the player; not status
-## effects), badges and class skins that are for sale -- the Wardrobe's own list, bought
-## through the same /wardrobe commands, with a live preview of the Aura under the mouse --
-## and the dyes. Enchanting, Keys and Other hold the rest of `fame-store.json`, cheapest
+## Auras (cosmetic effects drawn round the player; not status effects) have their own tab,
+## with a live preview of the one under the mouse. Cosmetics holds the badges and class skins
+## for sale and the dyes. Auras, badges and skins are the Wardrobe's own list, bought through
+## the same /wardrobe commands. Enchanting, Keys and Other hold the rest of `fame-store.json`, cheapest
 ## first, each item with its icon, name, price and a Buy button that is only live when
 ## the balance covers it. A tab with nothing in it is left out. The balance is whatever
 ## the server said last, from the store or the wardrobe; a refusal arrives as a SYSTEM
@@ -16,11 +16,12 @@ const TITLE := "FAME STORE"
 const ICON_PX := 32
 const LIST_HEIGHT := 320.0
 const WIDTH := 380.0
+const AURAS := "Auras"
 const COSMETICS := "Cosmetics"
 const ENCHANTING := "Enchanting"
 const KEYS := "Keys"
 const OTHER := "Other"
-const TAB_ORDER := [COSMETICS, ENCHANTING, KEYS, OTHER]
+const TAB_ORDER := [AURAS, COSMETICS, ENCHANTING, KEYS, OTHER]
 const OWNED := Color("7be39b")
 
 var state: RealmState
@@ -154,10 +155,10 @@ func _for_sale(rows: Array) -> Array:
 func _build() -> void:
 	_built_wardrobe = state.progress.wardrobe_version
 	var items := _items_by_tab()
-	var cosmetics := not (_for_sale(state.progress.auras).is_empty() and _for_sale(state.progress.badges).is_empty()
-		and _for_sale(state.progress.skins).is_empty())
+	var auras := not _aura_rows().is_empty()
+	var cosmetics := not (_for_sale(state.progress.badges).is_empty() and _for_sale(state.progress.skins).is_empty())
 	_tabs = TAB_ORDER.filter(func(tab: String) -> bool:
-		return items.has(tab) or (tab == COSMETICS and cosmetics))
+		return items.has(tab) or (tab == COSMETICS and cosmetics) or (tab == AURAS and auras))
 	_built = not _tabs.is_empty()
 	if not _tabs.has(_tab):
 		_tab = _tabs[0] if not _tabs.is_empty() else ""
@@ -175,7 +176,9 @@ func _build() -> void:
 	_rows.clear()
 	_cosmetic_rows.clear()
 	_preview = null
-	if _tab == COSMETICS:
+	if _tab == AURAS:
+		_build_auras()
+	elif _tab == COSMETICS:
 		_build_cosmetics(items.get(COSMETICS, []))
 	else:
 		for entry in items.get(_tab, []):
@@ -183,11 +186,14 @@ func _build() -> void:
 	_drawn = -1
 
 
-func _build_cosmetics(dyes: Array) -> void:
-	var auras := _for_sale(state.progress.auras).filter(func(row: Dictionary) -> bool:
+func _aura_rows() -> Array:
+	return _for_sale(state.progress.auras).filter(func(row: Dictionary) -> bool:
 		return not content.cosmetic_effect(int(row.get("id", 0))).is_empty())
+
+
+func _build_auras() -> void:
+	var auras := _aura_rows()
 	if not auras.is_empty():
-		_section("Auras")
 		_preview = AuraPreview.new()
 		_preview.custom_minimum_size = Vector2(0, 110)
 		_preview.setup(content, [int(auras[0].get("id", 0))])
@@ -207,6 +213,9 @@ func _build_cosmetics(dyes: Array) -> void:
 				if _preview != null and _preview.effect_ids != [aura_id]:
 					_preview.effects.clear()
 					_preview.effect_ids = [aura_id])
+
+
+func _build_cosmetics(dyes: Array) -> void:
 	var badges := _for_sale(state.progress.badges)
 	if not badges.is_empty():
 		_section("Badges")

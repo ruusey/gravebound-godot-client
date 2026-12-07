@@ -104,6 +104,11 @@ static func reward_text(reward: Dictionary, content: GameData) -> String:
 			var badge_id := int(reward.get("targetId", 0))
 			var badge: Dictionary = content.library.badges.get(badge_id, {}) if content != null else {}
 			return "%s Badge" % String(badge.get("name", "#%d" % badge_id))
+		"COSMETIC_EFFECT":
+			# An Aura (cosmetic effect), not a status effect.
+			var aura_id := int(reward.get("targetId", 0))
+			var aura: Dictionary = content.cosmetic_effect(aura_id) if content != null else {}
+			return "%s Aura" % String(aura.get("name", "#%d" % aura_id))
 	return String(reward.get("type", ""))
 
 

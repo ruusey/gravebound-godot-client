@@ -991,3 +991,15 @@ func test_a_player_standing_in_a_liquid_still_draws():
 	var item: Dictionary = _queue()[0]
 	assert_true(item["wading"], "and it is the clipped path that drew it")
 	assert_lt(EntityRenderer.body_draw(item)["rect"].size.y, float(item["size"]))
+
+
+func test_a_worn_aura_draws_round_the_wearer():
+	state.local.id = 1
+	state.apply_packet("LoadMapPacket", {"realmId": 1, "tiles": [WireHelper.tile(1, 0, 0, 0)]})
+	state.apply_packet("LoadPacket", {"players": [WireHelper.player(1, "me", Vector2.ZERO)]})
+	state.apply_packet("UpdatePacket", {"playerId": 1, "playerName": "me", "cosmeticEffectIds": [1, 24]})
+	assert_eq(state.entities.players[1].get("cosmetic_effect_ids"), [1, 24])
+	await _render()
+	await _render()
+	assert_gt(renderer.auras_under.drawn, 0, "the glow and the gas, under the body")
+	assert_gt(renderer.auras_over.drawn, 0, "the flies, over it")

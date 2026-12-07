@@ -72,6 +72,7 @@ func test_rewards_read_as_the_web_words_them():
 	assert_eq(text.call({"type": "UNLOCK_CHARACTER_SLOT", "amount": 1}), "1 Character Slot")
 	assert_eq(text.call({"type": "BADGE", "amount": 1, "targetId": 20}), "Grave Candle Badge")
 	assert_eq(text.call({"type": "BADGE", "amount": 1, "targetId": 999}), "#999 Badge")
+	assert_eq(text.call({"type": "COSMETIC_EFFECT", "amount": 1, "targetId": 24}), "Toxic Miasma Aura")
 	assert_eq(text.call({"type": "SOMETHING_NEW", "amount": 1}), "SOMETHING_NEW")
 
 
