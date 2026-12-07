@@ -1694,9 +1694,13 @@ func _apply_lighting(on: bool, dark: bool) -> void:
 			light.visible = false
 
 
-## In an assembled dungeon that isn't the personal vault -- where lighting dims.
+## In an assembled dungeon (or a static map flagged dark) that isn't the personal
+## vault -- where lighting dims.
 func _in_dungeon() -> bool:
-	return state.tiles.dungeon_id >= 0 and not content.maps.is_vault(state.tiles.map_id)
+	var map_id: int = state.tiles.map_id
+	if content.maps.is_vault(map_id):
+		return false
+	return state.tiles.dungeon_id >= 0 or content.maps.is_dark(map_id)
 
 
 ## The glowing tiles near the player, nearest first, one omni each.

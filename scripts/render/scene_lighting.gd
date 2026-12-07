@@ -526,9 +526,13 @@ func set_active(on: bool) -> void:
 		_set_light_layer(false)
 
 
-## In an assembled dungeon that isn't the personal vault -- where the ambient dims.
+## In an assembled dungeon (or a static map flagged dark) that isn't the personal
+## vault -- where the ambient dims.
 func _in_dungeon() -> bool:
-	return _state.tiles.dungeon_id >= 0 and not _content.maps.is_vault(_state.tiles.map_id)
+	var map_id: int = _state.tiles.map_id
+	if _content.maps.is_vault(map_id):
+		return false
+	return _state.tiles.dungeon_id >= 0 or _content.maps.is_dark(map_id)
 
 
 ## Attach or detach the glow environment; a null environment on the WorldEnvironment

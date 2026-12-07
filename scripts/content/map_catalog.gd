@@ -38,5 +38,11 @@ func is_vault(map_id: int) -> bool:
 	return name(map_id).begins_with("Vault")
 
 
+## A static map that asks for dungeon-level darkness (maps.json "dark": true), so its
+## placed lights read the way they do in an assembled dungeon.
+func is_dark(map_id: int) -> bool:
+	return bool(_library.maps.get(map_id, {}).get("dark", false))
+
+
 func is_tutorial(map_id: int) -> bool:
 	return name(map_id).begins_with("Tutorial")
