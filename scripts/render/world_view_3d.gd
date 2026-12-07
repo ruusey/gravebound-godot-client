@@ -33,10 +33,14 @@ const SHADOW_LIFT := 0.15
 ## A standing sprite's bottom edge sits this far over the floor, above its shadow and
 ## glow pool: at the floor, those flat layers lay across its bottom row.
 const STAND_LIFT := 0.3
+## The ground effect plane (abilities, particles, Auras) lies over the shadows and under every
+## body's bottom edge. Higher, a body seen from steeply above leans back below it and its glow
+## drew over the feet.
+const FX_PLANE_LIFT := 0.22
 ## How far a wall's outline strip floats off the face it lies on.
 const WALL_OUTLINE_LIFT := 0.05
 const ENTITY_RANGE := 900.0
-## Shots lie just over the effect plane (1.5), so they draw over the effects as the
+## Shots lie over the effect plane (FX_PLANE_LIFT), so they draw over the effects as the
 ## flat view's bullet layer does, and sit right over their F2 hitboxes.
 const BULLET_LIFT := 2.0
 ## A glowing shot's light hangs this high so it pools on the floor round it.
@@ -186,6 +190,9 @@ const BULLET_LIGHT_RANGE := float(TILE) * 2.0
 const MAX_ENEMY_LIGHTS_3D := 6
 ## Lights from the "light" layers of the Auras worn nearby, the local player's first, as the flat view.
 const MAX_AURA_LIGHTS_3D := 6
+## Aura glows lie flat on the ground here and read far fainter than the flat view's; this
+## brings their alpha up to match (CosmeticEffects.glow_gain), and the Aura lights' energy too.
+const AURA_GLOW_GAIN_3D := 2.0
 const ENEMY_LIGHT_ENERGY := 50.0
 const ENEMY_LIGHT_HEIGHT := float(TILE) * 0.75
 
@@ -1282,6 +1289,7 @@ func _build_effect_ground() -> void:
 	_fx_viewport.add_child(_fx_camera)
 	# The flat view's order: effects, hit chips, particles, then rings and the debug view.
 	_auras.state = state
+	_auras.glow_gain = AURA_GLOW_GAIN_3D
 	_auras.content = content
 	_auras_under.under = true
 	for layer: CosmeticEffectLayer in [_auras_under, _auras_over]:
@@ -1349,7 +1357,7 @@ func _update_effects(centre: Vector2) -> void:
 	if has_fx:
 		_fx_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		_fx_camera.position = centre
-		_fx_ground.position = Vector3(centre.x, 1.5, centre.y)
+		_fx_ground.position = Vector3(centre.x, FX_PLANE_LIFT, centre.y)
 	elif _fx_viewport.render_target_update_mode == SubViewport.UPDATE_ALWAYS:
 		# Effects just ended: one last (empty) render clears the ground, then stop.
 		_fx_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -1769,7 +1777,8 @@ func _place_aura_lights() -> void:
 				light.position = Vector3(at.x, ENEMY_LIGHT_HEIGHT, at.y)
 				light.light_color = Color.html(String(layer.get("color", "#ffffff")))
 				light.omni_range = float(layer.get("radius", 2.0)) * float(TILE) * LIGHT_REACH_MUL
-				var energy := ENEMY_LIGHT_ENERGY * _glow_mul * state.settings.level("enemy_glow_25d") 					* float(layer.get("energy", 0.7))
+				var energy := ENEMY_LIGHT_ENERGY * _glow_mul * state.settings.level("enemy_glow_25d") \
+					* float(layer.get("energy", 0.7)) * AURA_GLOW_GAIN_3D
 				if bool(layer.get("flicker", false)):
 					energy *= 1.0 + 0.12 * sin(_light_time * 9.0 + shown * 1.7) + 0.06 * sin(_light_time * 23.0 + shown)
 				light.light_energy = energy

@@ -55,6 +55,9 @@ static var _snowflake: ImageTexture
 var state: RealmState
 var content: GameData
 var time := 0.0
+## Multiplies the "glow" layers' alpha. The 2.5D view lays them flat on the ground, seen at an
+## angle, where the 2D alpha reads faint; it raises this. The 2D view keeps 1.
+var glow_gain := 1.0
 
 var count := 0
 var px := PackedFloat32Array()
@@ -366,7 +369,7 @@ func _draw_glow(canvas: CanvasItem, layer: Dictionary, centre: Vector2, size: fl
 	var depth := clampf(float(layer.get("pulseDepth", 0.3)), 0.0, 1.0)
 	var wave := 0.5 + 0.5 * sin(time * TAU / pulse)
 	var tinted := colour(layer.get("color", "#ffffff"))
-	tinted.a *= float(layer.get("alpha", 0.5)) * (1.0 - depth + depth * wave)
+	tinted.a = minf(1.0, tinted.a * float(layer.get("alpha", 0.5)) * (1.0 - depth + depth * wave) * glow_gain)
 	radius *= 1.0 + depth * 0.15 * wave
 	canvas.draw_texture_rect(ParticleRenderer.soft_dot(),
 		Rect2(centre - Vector2(radius, radius), Vector2(radius, radius) * 2.0), false, tinted)
