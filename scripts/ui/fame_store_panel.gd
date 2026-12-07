@@ -18,6 +18,11 @@ const LIST_HEIGHT := 360.0
 const WIDTH := 640.0
 const PREVIEW_SIDE := 200.0
 const PREVIEW_HINT := "Point at an Aura to preview it"
+## A skin's close-up in the preview: the body this many times its world size.
+const SKIN_CLOSE_UP := 2.6
+## The close-up turns the skin to each side in turn, this many seconds on each.
+const SKIN_TURN_SECONDS := 1.8
+const SKIN_FACINGS := ["front", "side", "back"]
 const COSMETICS := "Cosmetics"
 const KEYS := "Keys"
 const ENCHANTING := "Enchanting"
@@ -262,6 +267,7 @@ func _aura_rows() -> Array:
 func _build_auras(auras: Array) -> void:
 	_preview_pane.visible = true
 	_preview.setup(content, [])
+	_preview.body_scale = 1.0
 	var class_id := state.local.class_id
 	var skin_id := state.progress.worn_skin
 	_preview.body_frames = func(clock: float) -> Texture2D:
@@ -285,16 +291,37 @@ func _show_aura(aura_id: int, name: String) -> void:
 		_preview.effect_ids = [aura_id]
 
 
+## The skins for sale, and a close-up beside the list walking the one pointed at (the first
+## until another is).
+func _build_skins(skins: Array) -> void:
+	_preview_pane.visible = true
+	_preview.setup(content, [])
+	_preview.effects.clear()
+	_preview.body_scale = SKIN_CLOSE_UP
+	for row in skins:
+		var skin_id := int(row.get("id", 0))
+		var class_id := int(row.get("classId", 0))
+		var name := String(content.library.skins[skin_id].get("objectName", "Skin %d" % skin_id))
+		var line := _wardrobe_row(content.classes_art.frame(class_id, "idle", "front", 0, 0, skin_id), Color.WHITE,
+			name, "For the %s." % content.classes_art.display_name(class_id), row, "buyskin %d" % skin_id, name)
+		line.mouse_entered.connect(_show_skin.bind(class_id, skin_id, name))
+	var first: Dictionary = skins[0]
+	var first_id := int(first.get("id", 0))
+	_show_skin(int(first.get("classId", 0)), first_id,
+		String(content.library.skins[first_id].get("objectName", "Skin %d" % first_id)))
+
+
+func _show_skin(class_id: int, skin_id: int, name: String) -> void:
+	_preview_name.text = name
+	_preview.body_frames = func(clock: float) -> Texture2D:
+		var facing: String = SKIN_FACINGS[int(clock / SKIN_TURN_SECONDS) % SKIN_FACINGS.size()]
+		return content.classes_art.frame(class_id, "walk", facing, int(clock / 0.18), 0, skin_id)
+
+
 func _build_cosmetic(kind: String, rows: Array) -> void:
 	match kind:
 		SKINS:
-			for row in rows:
-				var skin_id := int(row.get("id", 0))
-				var class_id := int(row.get("classId", 0))
-				var name := String(content.library.skins[skin_id].get("objectName", "Skin %d" % skin_id))
-				_wardrobe_row(content.classes_art.frame(class_id, "idle", "front", 0, 0, skin_id), Color.WHITE,
-					name, "For the %s." % content.classes_art.display_name(class_id), row, "buyskin %d" % skin_id,
-					name)
+			_build_skins(rows)
 		DYES:
 			for entry in rows:
 				_item_row(entry)

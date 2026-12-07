@@ -15,6 +15,8 @@ var effect_ids: Array = []
 var body: Texture2D
 ## When set, called with the preview's clock for each frame's body, so the wearer walks.
 var body_frames: Callable
+## How much bigger than a player in the world the body is drawn; above 1 is a close-up.
+var body_scale := 1.0
 
 
 func setup(content: GameData, ids: Array) -> void:
@@ -44,6 +46,6 @@ func _draw() -> void:
 	var view := Rect2(Vector2.ZERO, size / ZOOM)
 	effects.draw(self, true, view)
 	if body != null:
-		var side := float(GameConstants.PLAYER_SIZE)
+		var side := float(GameConstants.PLAYER_SIZE) * body_scale
 		draw_texture_rect(body, Rect2(_centre() - Vector2(side, side) * 0.5, Vector2(side, side)), false)
 	effects.draw(self, false, view)
