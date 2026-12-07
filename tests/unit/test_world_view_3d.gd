@@ -553,7 +553,7 @@ func test_a_worn_aura_stands_on_a_board_behind_the_body():
 	assert_false(view._auras.players.is_empty(), "the wearer is tracked")
 	assert_gt(view._aura_boards.drawn, 0, "the red glow stands on a board")
 	assert_eq(view._auras_under.drawn, 0, "not on the floor")
-	var board: MeshInstance3D = view._aura_boards._boards[0]
+	var board: MeshInstance3D = view._aura_boards._behind[0].mesh
 	assert_true(board.visible)
 	assert_gt(board.position.y, 0.0, "clear of the floor")
 	var body: Sprite3D = view._entities[0]

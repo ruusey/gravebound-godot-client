@@ -344,8 +344,9 @@ func _bolt(layer: Dictionary, size: float) -> PackedVector2Array:
 
 
 ## Which part of the Auras a pass draws: all of it (the flat view), what lies on the ground
-## (the 2.5D floor), or one wearer's standing rest (a 2.5D board).
-enum Part { ALL, GROUND, STANDING }
+## (the 2.5D floor), one wearer's standing rest (a 2.5D board behind them), or the near half
+## of their orbits (a 2.5D board in front of them).
+enum Part { ALL, GROUND, STANDING, FRONT }
 
 
 ## Every Aura in `view`, whole: the flat view draws this under the bodies.
@@ -377,6 +378,24 @@ func draw_standing(canvas: CanvasItem, id: int, view: Rect2, floor_turn: Transfo
 		+ _draw_particles(canvas, view, Part.STANDING, id, floor_turn)
 
 
+## The near half of wearer `id`'s orbits, path and planets, for a 2.5D board in front of
+## them: there the planets pass in front of the body, a true orbit (the flat view keeps them
+## behind it, as every Aura).
+func draw_front(canvas: CanvasItem, id: int) -> int:
+	var record: Dictionary = players.get(id, {})
+	return 0 if record.is_empty() else _draw_layers(canvas, record, Part.FRONT)
+
+
+## Whether wearer `id` wears an Aura with an orbit, which needs a board in front of them too.
+func wears_orbit(id: int) -> bool:
+	var ids: Array = players.get(id, {}).get("ids", [])
+	for i in mini(ids.size(), MAX_WORN):
+		for layer: Dictionary in content.cosmetic_effect(int(ids[i])).get("layers", []):
+			if String(layer.get("type", "")) == "orbit":
+				return true
+	return false
+
+
 ## Rings flattened onto the ground lie on it; the rest stands round the body.
 static func on_ground(layer: Dictionary) -> bool:
 	return String(layer.get("type", "")) == "ring" and float(layer.get("squash", 1.0)) < 1.0
@@ -394,6 +413,8 @@ func _draw_layers(canvas: CanvasItem, record: Dictionary, part: Part) -> int:
 			var layer: Dictionary = layers[j]
 			if part != Part.ALL and on_ground(layer) != (part == Part.GROUND):
 				continue
+			if part == Part.FRONT and String(layer.get("type", "")) != "orbit":
+				continue
 			match String(layer.get("type", "")):
 				"glow":
 					_draw_glow(canvas, layer, centre, size)
@@ -403,7 +424,7 @@ func _draw_layers(canvas: CanvasItem, record: Dictionary, part: Part) -> int:
 				"ring":
 					drawn += _draw_rings(canvas, layer, centre, size)
 				"orbit":
-					drawn += _draw_orbit(canvas, layer, centre)
+					drawn += _draw_orbit(canvas, layer, centre, part)
 	return drawn
 
 
@@ -459,20 +480,27 @@ func _draw_rings(canvas: CanvasItem, layer: Dictionary, centre: Vector2, size: f
 
 
 ## Planets on a tilted orbit round the body, the far ones first so the near ones pass over
-## them. Each is lit on the side facing the wearer.
-func _draw_orbit(canvas: CanvasItem, layer: Dictionary, centre: Vector2) -> int:
+## them. Each is lit on the side facing the wearer. A STANDING pass draws only the far half
+## of the orbit (path and planets), a FRONT pass only the near half; ALL draws both.
+func _draw_orbit(canvas: CanvasItem, layer: Dictionary, centre: Vector2, part := Part.ALL) -> int:
 	var tilt := float(layer.get("tilt", 0.45))
+	# The far half runs over the top of the ellipse (PI to TAU), the near half under it.
+	var from := PI if part == Part.STANDING else 0.0
+	var to := PI if part == Part.FRONT else TAU
 	if layer.has("pathColor"):
 		var path := colour(layer["pathColor"])
 		for body: Dictionary in layer.get("bodies", []):
 			var reach := float(body.get("radius", 24.0))
-			canvas.draw_polyline(ellipse(centre, reach, reach * tilt, 0.0, TAU), path, 1.0)
+			canvas.draw_polyline(ellipse(centre, reach, reach * tilt, from, to), path, 1.0)
 	var placed: Array = []
 	for body: Dictionary in layer.get("bodies", []):
 		var angle := TAU * (time * 1000.0 / maxf(100.0, float(body.get("periodMs", 4000)))
 			+ float(body.get("phase", 0.0)))
 		var reach := float(body.get("radius", 24.0))
-		placed.append([Vector2(cos(angle) * reach, sin(angle) * reach * tilt), body])
+		var offset := Vector2(cos(angle) * reach, sin(angle) * reach * tilt)
+		if (part == Part.STANDING and offset.y > 0.0) or (part == Part.FRONT and offset.y <= 0.0):
+			continue
+		placed.append([offset, body])
 	placed.sort_custom(func(a: Array, b: Array) -> bool: return a[0].y < b[0].y)
 	for planet: Array in placed:
 		_draw_planet(canvas, planet[1], centre + planet[0], (planet[0] as Vector2).normalized())

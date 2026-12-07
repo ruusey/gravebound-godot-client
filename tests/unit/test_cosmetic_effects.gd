@@ -127,6 +127,20 @@ func test_every_planet_is_drawn_in_the_one_pass_under_the_body():
 	assert_eq(await _drawn([70]), 3, "three planets")
 
 
+func test_in_25d_the_orbit_splits_into_a_far_half_behind_and_a_near_half_in_front():
+	_wear([70])
+	effects.advance(0.3, Rect2(-500, -500, 1000, 1000))
+	assert_true(effects.wears_orbit(1))
+	var canvas := Node2D.new()
+	var view := Rect2(-500, -500, 1000, 1000)
+	var counts := []
+	canvas.draw.connect(func() -> void:
+		counts.assign([effects.draw_standing(canvas, 1, view, Transform2D.IDENTITY), effects.draw_front(canvas, 1)]))
+	add_child_autofree(canvas)
+	await wait_process_frames(2)
+	assert_eq(counts[0] + counts[1], 3, "each planet on one board or the other")
+
+
 func test_a_standing_ring_is_not_laid_on_the_ground():
 	# Standing still: no footprints, and the fixture's ring is not flattened.
 	assert_eq(await _drawn([60]), 2, "both rings, under the body")
