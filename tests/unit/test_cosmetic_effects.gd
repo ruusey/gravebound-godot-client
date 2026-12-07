@@ -130,7 +130,7 @@ func test_the_wardrobe_auras_tab_equips_and_buys():
 	assert_not_null(_button(panel._detail, "Buy for 10,000 fame"))
 
 
-func test_the_fame_store_has_tabs_and_a_cosmetics_tab_for_auras():
+func _open_fame_store() -> FameStorePanel:
 	var shop := ShopActions.new(state, FakeClient.new(), data)
 	var fame := FameStorePanel.new()
 	fame.setup(state, data, shop)
@@ -140,12 +140,37 @@ func test_the_fame_store_has_tabs_and_a_cosmetics_tab_for_auras():
 		"cosmeticEffects": [{"id": 1, "owned": false, "cost": 2000}], "wornCosmeticEffects": []})})
 	state.apply_packet("OpenFameStorePacket", {"playerId": 1, "accountFame": 20000})
 	fame._process(0.0)
-	assert_eq(fame._tabs[0], FameStorePanel.AURAS)
-	assert_eq(fame._cosmetic_rows.size(), 1, "the Aura for sale, on its own tab")
+	return fame
+
+
+func test_the_fame_store_has_tabs_and_a_cosmetics_tab_for_auras():
+	var fame := _open_fame_store()
+	assert_eq(fame._tabs[0], FameStorePanel.COSMETICS)
+	assert_eq(fame._cosmetic_rows.size(), 1, "the Aura for sale, under Cosmetics")
 	assert_false(fame._cosmetic_rows[0]["button"].disabled)
+	assert_true(fame._preview_pane.visible, "the preview sits beside the list, out of its scroll")
+	assert_eq(fame._preview.effect_ids, [1])
+	assert_false(fame._list.is_ancestor_of(fame._preview))
 	assert_eq(FameStorePanel.tab_for({"category": "crystal"}), FameStorePanel.ENCHANTING)
 	assert_eq(FameStorePanel.tab_for({"category": "generic", "name": "Aquapolis Key"}), FameStorePanel.KEYS)
 	assert_eq(FameStorePanel.tab_for({"category": "dye"}), FameStorePanel.COSMETICS)
+
+
+func test_the_fame_store_switches_tabs_away_from_cosmetics_and_back():
+	var fame := _open_fame_store()
+	assert_gt(fame._tabs.size(), 1, "the fixture's catalogue items make a second tab")
+	fame._tab_bar.current_tab = 1
+	fame._process(0.0)
+	assert_eq(fame._tab, fame._tabs[1], "a click on another tab stays there")
+	assert_eq(fame._tab_bar.current_tab, 1)
+	assert_true(fame._cosmetic_rows.is_empty())
+	assert_false(fame._rows.is_empty())
+	assert_false(fame._preview_pane.visible)
+	fame._tab_bar.current_tab = 0
+	fame._process(0.0)
+	assert_eq(fame._tab, FameStorePanel.COSMETICS)
+	assert_eq(fame._cosmetic_rows.size(), 1)
+	assert_true(fame._preview_pane.visible)
 
 
 func _button(root: Node, text: String) -> Button:
