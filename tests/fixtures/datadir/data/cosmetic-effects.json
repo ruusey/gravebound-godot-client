@@ -1,12 +1,158 @@
 [
-	{"effectId": 1, "name": "Red Glow", "description": "A soft red glow.", "fameCost": 2000,
-		"layers": [{"type": "glow", "color": "#ff3b3b", "radius": 26, "pulseSeconds": 1.6, "pulseDepth": 0.35, "alpha": 0.55, "behind": true}]},
-	{"effectId": 24, "name": "Toxic Miasma", "description": "Gas and flies.", "fameCost": 10000,
+	{
+		"effectId": 1,
+		"name": "Red Glow",
+		"description": "A soft red glow.",
+		"fameCost": 2000,
 		"layers": [
-			{"type": "particles", "shape": "dot", "colors": ["#5fd13a"], "motion": "swirl", "rate": 20, "lifeMs": 1000, "size": 8, "sizeEnd": 20, "speed": 8, "spread": 14, "anchor": "feet", "alpha": 0.45, "behind": true},
-			{"type": "particles", "shape": "fly", "colors": ["#141414"], "motion": "buzz", "rate": 20, "lifeMs": 4000, "size": 2.5, "speed": 50, "spread": 14, "anchor": "centre", "alpha": 1.0}
-		]},
-	{"effectId": 26, "name": "Stormcaller", "description": "Lightning.", "fameCost": 10000,
-		"layers": [{"type": "arcs", "color": "#bfe4ff", "glowColor": "#4f8cff", "count": 2, "length": 26, "jag": 6, "segments": 5, "intervalMs": 140, "width": 1.5, "chance": 1.0},
-			{"type": "light", "color": "#6fa8ff", "energy": 0.9, "radius": 2.4, "flicker": true}]}
+			{
+				"type": "glow",
+				"color": "#ff3b3b",
+				"radius": 26,
+				"pulseSeconds": 1.6,
+				"pulseDepth": 0.35,
+				"alpha": 0.55,
+				"behind": true
+			}
+		]
+	},
+	{
+		"effectId": 24,
+		"name": "Toxic Miasma",
+		"description": "Gas and flies.",
+		"fameCost": 10000,
+		"layers": [
+			{
+				"type": "particles",
+				"shape": "dot",
+				"colors": [
+					"#5fd13a"
+				],
+				"motion": "swirl",
+				"rate": 20,
+				"lifeMs": 1000,
+				"size": 8,
+				"sizeEnd": 20,
+				"speed": 8,
+				"spread": 14,
+				"anchor": "feet",
+				"alpha": 0.45,
+				"behind": true
+			},
+			{
+				"type": "particles",
+				"shape": "fly",
+				"colors": [
+					"#141414"
+				],
+				"motion": "buzz",
+				"rate": 20,
+				"lifeMs": 4000,
+				"size": 2.5,
+				"speed": 50,
+				"spread": 14,
+				"anchor": "centre",
+				"alpha": 1.0
+			}
+		]
+	},
+	{
+		"effectId": 26,
+		"name": "Stormcaller",
+		"description": "Lightning.",
+		"fameCost": 10000,
+		"layers": [
+			{
+				"type": "arcs",
+				"color": "#bfe4ff",
+				"glowColor": "#4f8cff",
+				"count": 2,
+				"length": 26,
+				"jag": 6,
+				"segments": 5,
+				"intervalMs": 140,
+				"width": 1.5,
+				"chance": 1.0
+			},
+			{
+				"type": "light",
+				"color": "#6fa8ff",
+				"energy": 0.9,
+				"radius": 2.4,
+				"flicker": true
+			}
+		]
+	},
+	{
+		"effectId": 60,
+		"name": "Steps",
+		"description": "Footprints and a ring.",
+		"fameCost": 15000,
+		"layers": [
+			{
+				"type": "particles",
+				"colors": [
+					"#b256b3"
+				],
+				"motion": "still",
+				"shape": "footprint",
+				"movingRate": 20,
+				"lifeMs": 2000,
+				"size": 8,
+				"sizeEnd": 8,
+				"speed": 0,
+				"spread": 0,
+				"anchor": "feet",
+				"behind": true,
+				"stride": 8
+			},
+			{
+				"type": "ring",
+				"color": "#ffffff",
+				"radius": 30,
+				"periodMs": 1000,
+				"count": 2,
+				"behind": false
+			}
+		]
+	},
+	{
+		"effectId": 70,
+		"name": "Orrery",
+		"description": "Planets.",
+		"fameCost": 50000,
+		"layers": [
+			{
+				"type": "orbit",
+				"tilt": 0.5,
+				"bodies": [
+					{
+						"color": "#ff0000",
+						"size": 4,
+						"radius": 20,
+						"periodMs": 2000,
+						"phase": 0.0
+					},
+					{
+						"color": "#00ff00",
+						"size": 6,
+						"radius": 30,
+						"periodMs": 3000,
+						"phase": 0.5,
+						"ring": "#ffffff",
+						"moon": {
+							"size": 2
+						}
+					},
+					{
+						"color": "#0000ff",
+						"size": 6,
+						"radius": 40,
+						"periodMs": 4000,
+						"phase": 0.25
+					}
+				]
+			}
+		]
+	}
 ]

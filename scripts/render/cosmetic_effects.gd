@@ -3,7 +3,9 @@ extends RefCounted
 
 ## Cosmetic effects -- players call them Auras -- drawn around players. Each worn
 ## cosmetic-effects.json entry is a stack of layers: "glow" (a pulsing soft halo), "light"
-## (SceneLighting places those), "particles" and "arcs" (lightning off the body). Purely
+## (SceneLighting places those), "particles", "arcs" (lightning off the body), "ring" (rings
+## that keep swelling out of the body, or collapsing into it) and "orbit" (little planets
+## circling the body, behind it on the far side and in front on the near side). Purely
 ## visual, and not status effects: StatusTint and StatusChips draw those.
 ##
 ## Most particles live in world space, so a moving player leaves them behind; "buzz" ones
@@ -27,19 +29,28 @@ const INWARD := 4
 const OOZE := 5
 const STILL := 6
 const BUZZ := 7
-const SHAPES := {"dot": 0, "heart": 1, "sparkle": 2, "fly": 3}
+const SHAPES := {"dot": 0, "heart": 1, "sparkle": 2, "fly": 3, "footprint": 4, "snowflake": 5}
 const DOT := 0
 const HEART := 1
 const SPARKLE := 2
 const FLY := 3
+const FOOTPRINT := 4
+const SNOWFLAKE := 5
 const HEART_MASK := [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."]
 const SPARKLE_MASK := ["...#...", "...#...", "..###..", "#######", "..###..", "...#...", "...#..."]
+## Toes up: drawn turned to the way the wearer walks.
+const FOOTPRINT_MASK := [".##.", "####", "####", "####", ".##.", "....", ".##.", ".##."]
+const SNOWFLAKE_MASK := ["#..#..#", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#.", "#..#..#"]
+## Points round a ring or an orbit's path.
+const RING_POINTS := 40
 const ARC_HALO_ALPHA := 0.35
 ## The id the Wardrobe preview's wearer goes by (real player ids are random longs, never this).
 const PREVIEW_ID := 1
 
 static var _heart: ImageTexture
 static var _sparkle: ImageTexture
+static var _footprint: ImageTexture
+static var _snowflake: ImageTexture
 
 var state: RealmState
 var content: GameData
@@ -55,6 +66,8 @@ var max_life := PackedFloat32Array()
 var size_start := PackedFloat32Array()
 var size_end := PackedFloat32Array()
 var phase := PackedFloat32Array()
+## How far a particle is turned, in radians (a footprint faces the way its maker walked).
+var turn := PackedFloat32Array()
 var tint := PackedColorArray()
 var shape := PackedByteArray()
 var motion := PackedByteArray()
@@ -62,14 +75,15 @@ var behind := PackedByteArray()
 ## The player a "buzz" particle keeps to (its px/py are offsets from that player's centre); 0 otherwise.
 var owner := PackedInt64Array()
 
-## Player id -> {"centre", "size", "ids", "acc": {layer key -> backlog}, "arcs": {layer key -> bolts}, "seen"}.
+## Player id -> {"centre", "size", "ids", "heading", "acc": {layer key -> backlog},
+## "arcs": {layer key -> bolts}, "foot": {layer key -> which side steps next}, "seen"}.
 var players := {}
 var rng := RandomNumberGenerator.new()
 var _colours := {}
 
 
 func _init() -> void:
-	for array in [px, py, vx, vy, life, max_life, size_start, size_end, phase]:
+	for array in [px, py, vx, vy, life, max_life, size_start, size_end, phase, turn]:
 		array.resize(MAX_PARTICLES)
 	tint.resize(MAX_PARTICLES)
 	shape.resize(MAX_PARTICLES)
@@ -121,14 +135,21 @@ func preview(delta: float, ids: Array, centre: Vector2, size: float, scroll: Vec
 			px[i] += scroll.x * step
 			py[i] += scroll.y * step
 	if content != null:
-		_wear(PREVIEW_ID, ids, centre, size, scroll != Vector2.ZERO, delta)
+		# The wearer stands still while the ground scrolls, so they walk against the scroll.
+		_wear(PREVIEW_ID, ids, centre, size, scroll != Vector2.ZERO, delta, -scroll.normalized())
 
 
-func _wear(id: int, ids: Array, centre: Vector2, size: float, moving: bool, delta: float) -> void:
+## `heading` is the way the wearer walks; left out, it is worked out from how they moved.
+func _wear(id: int, ids: Array, centre: Vector2, size: float, moving: bool, delta: float,
+		heading := Vector2.ZERO) -> void:
 	var record: Dictionary = players.get(id, {})
 	if record.is_empty():
-		record = {"acc": {}, "arcs": {}}
+		record = {"acc": {}, "arcs": {}, "foot": {}, "heading": Vector2.DOWN, "centre": centre}
 		players[id] = record
+	if heading != Vector2.ZERO:
+		record["heading"] = heading
+	elif centre.distance_squared_to(record["centre"]) > 0.01:
+		record["heading"] = (centre - Vector2(record["centre"])).normalized()
 	record["centre"] = centre
 	record["size"] = size
 	record["seen"] = time
@@ -161,11 +182,20 @@ func _emit(id: int, record: Dictionary, key: int, layer: Dictionary, centre: Vec
 	var backlog: float = minf(float(record["acc"].get(key, 0.0)) + rate * delta, MAX_BACKLOG)
 	var due := int(backlog)
 	record["acc"][key] = backlog - due
+	# A "stride" lays the particles left and right of the way the wearer walks, by turns: footsteps.
+	var stride := float(layer.get("stride", 0.0))
+	var heading: Vector2 = record["heading"]
 	for k in due:
-		_spawn(id, layer, centre, size)
+		var step := Vector2.ZERO
+		if stride > 0.0:
+			var left: bool = record["foot"].get(key, false)
+			record["foot"][key] = not left
+			step = heading.orthogonal() * stride * (0.5 if left else -0.5)
+		_spawn(id, layer, centre + step, size, heading.angle() + PI * 0.5)
 
 
-func _spawn(id: int, layer: Dictionary, centre: Vector2, size: float) -> void:
+## `facing` is how far a shape that faces the way of travel (a footprint) is turned.
+func _spawn(id: int, layer: Dictionary, centre: Vector2, size: float, facing := 0.0) -> void:
 	if count >= MAX_PARTICLES:
 		return
 	var i := count
@@ -183,6 +213,7 @@ func _spawn(id: int, layer: Dictionary, centre: Vector2, size: float) -> void:
 	motion[i] = MOTIONS.get(String(layer.get("motion", "drift")), DRIFT)
 	behind[i] = 1 if bool(layer.get("behind", false)) else 0
 	owner[i] = 0
+	turn[i] = facing if shape[i] == FOOTPRINT else 0.0
 	var spread := float(layer.get("spread", 8.0))
 	var speed := float(layer.get("speed", 10.0))
 	var anchor := centre + Vector2(0.0, size * float(ANCHORS.get(String(layer.get("anchor", "centre")), 0.0)))
@@ -259,6 +290,7 @@ func _remove(i: int) -> void:
 	size_start[i] = size_start[count]
 	size_end[i] = size_end[count]
 	phase[i] = phase[count]
+	turn[i] = turn[count]
 	tint[i] = tint[count]
 	shape[i] = shape[count]
 	motion[i] = motion[count]
@@ -321,6 +353,10 @@ func draw(canvas: CanvasItem, under: bool, view: Rect2) -> int:
 					drawn += 1
 				elif kind == "arcs" and not under:
 					drawn += _draw_arcs(canvas, layer, record["arcs"].get(effect_id * 64 + j, {}), centre)
+				elif kind == "ring" and bool(layer.get("behind", true)) == under:
+					drawn += _draw_rings(canvas, layer, centre, float(record["size"]))
+				elif kind == "orbit":
+					drawn += _draw_orbit(canvas, layer, centre, under)
 	return drawn + _draw_particles(canvas, under, view)
 
 
@@ -352,11 +388,93 @@ func _draw_arcs(canvas: CanvasItem, layer: Dictionary, entry: Dictionary, centre
 	return entry["bolts"].size()
 
 
+## `count` rings, spaced evenly in time, each swelling from `startRadius` to `radius` over
+## `periodMs` ("out"), or shrinking from `radius` to `startRadius` ("in"), fading in and out.
+## A `squash` under 1 flattens them onto the ground.
+func _draw_rings(canvas: CanvasItem, layer: Dictionary, centre: Vector2, size: float) -> int:
+	var period := maxf(0.1, float(layer.get("periodMs", 1500)) / 1000.0)
+	var inner := float(layer.get("startRadius", 0.0))
+	var outer := float(layer.get("radius", size))
+	var rings := maxi(1, int(layer.get("count", 1)))
+	var inward := String(layer.get("direction", "out")) == "in"
+	var squash := float(layer.get("squash", 1.0))
+	var width := float(layer.get("width", 1.5))
+	var at := centre + Vector2(0.0, size * float(ANCHORS.get(String(layer.get("anchor", "centre")), 0.0)))
+	var base := colour(layer.get("color", "#ffffff"))
+	base.a *= float(layer.get("alpha", 0.8))
+	for k in rings:
+		var t := fposmod(time / period + float(k) / rings, 1.0)
+		var radius := lerpf(inner, outer, 1.0 - t if inward else t)
+		var tinted := base
+		tinted.a *= sin(t * PI)
+		canvas.draw_polyline(ellipse(at, radius, radius * squash, 0.0, TAU), tinted, width)
+	return rings
+
+
+## Planets on a tilted orbit round the body: on the far half of the orbit they are drawn
+## under the body, on the near half over it. Each is lit on the side facing the wearer.
+func _draw_orbit(canvas: CanvasItem, layer: Dictionary, centre: Vector2, under: bool) -> int:
+	var tilt := float(layer.get("tilt", 0.45))
+	var drawn := 0
+	if under and layer.has("pathColor"):
+		var path := colour(layer["pathColor"])
+		for body: Dictionary in layer.get("bodies", []):
+			var reach := float(body.get("radius", 24.0))
+			canvas.draw_polyline(ellipse(centre, reach, reach * tilt, 0.0, TAU), path, 1.0)
+	for body: Dictionary in layer.get("bodies", []):
+		var angle := TAU * (time * 1000.0 / maxf(100.0, float(body.get("periodMs", 4000)))
+			+ float(body.get("phase", 0.0)))
+		var reach := float(body.get("radius", 24.0))
+		var offset := Vector2(cos(angle) * reach, sin(angle) * reach * tilt)
+		if (offset.y > 0.0) == under:
+			continue
+		_draw_planet(canvas, body, centre + offset, offset.normalized())
+		drawn += 1
+	return drawn
+
+
+func _draw_planet(canvas: CanvasItem, body: Dictionary, at: Vector2, outward: Vector2) -> void:
+	var radius := float(body.get("size", 6.0)) * 0.5
+	if body.has("glow"):
+		var halo := colour(body["glow"])
+		canvas.draw_texture_rect(ParticleRenderer.soft_dot(),
+			Rect2(at - Vector2.ONE * radius * 2.4, Vector2.ONE * radius * 4.8), false, halo)
+	var ring := String(body.get("ring", ""))
+	var ring_tilt := 0.32
+	if not ring.is_empty():
+		# The ring's far half goes behind the planet, its near half in front.
+		canvas.draw_polyline(ellipse(at, radius * 1.9, radius * 1.9 * ring_tilt, PI, TAU), colour(ring), 1.0)
+	canvas.draw_circle(at, radius, colour(body.get("shade", body.get("color", "#888888"))))
+	canvas.draw_circle(at - outward * radius * 0.3, radius * 0.72, colour(body.get("color", "#cccccc")))
+	canvas.draw_rect(Rect2((at - outward * radius * 0.5 - Vector2(radius, radius) * 0.25).floor(), Vector2.ONE),
+		Color(1, 1, 1, 0.75))
+	if not ring.is_empty():
+		canvas.draw_polyline(ellipse(at, radius * 1.9, radius * 1.9 * ring_tilt, 0.0, PI), colour(ring), 1.0)
+	if body.has("moon"):
+		var moon: Dictionary = body["moon"]
+		var turned := TAU * time * 1000.0 / maxf(100.0, float(moon.get("periodMs", 1500)))
+		var reach := float(moon.get("radius", radius + 4.0))
+		canvas.draw_circle(at + Vector2(cos(turned) * reach, sin(turned) * reach * 0.5),
+			float(moon.get("size", 2.0)) * 0.5, colour(moon.get("color", "#dddddd")))
+
+
+## The points of an ellipse round `at` from angle `from` to `to`, for an outline.
+static func ellipse(at: Vector2, across: float, down: float, from: float, to: float) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	var steps := maxi(4, int(RING_POINTS * (to - from) / TAU))
+	for k in steps + 1:
+		var angle := lerpf(from, to, float(k) / steps)
+		points.append(at + Vector2(cos(angle) * across, sin(angle) * down))
+	return points
+
+
 func _draw_particles(canvas: CanvasItem, under: bool, view: Rect2) -> int:
 	var drawn := 0
 	var dot := ParticleRenderer.soft_dot()
 	var heart := heart_texture()
 	var sparkle := sparkle_texture()
+	var footprint := footprint_texture()
+	var snowflake := snowflake_texture()
 	var padded := view.grow(32.0)
 	var wanted := 1 if under else 0
 	for i in count:
@@ -382,6 +500,11 @@ func _draw_particles(canvas: CanvasItem, under: bool, view: Rect2) -> int:
 				tinted.a *= 0.55 + 0.45 * sin(time * 14.0 + phase[i])
 				canvas.draw_texture_rect(sparkle, Rect2(at - Vector2(size, size) * 0.5, Vector2(size, size)),
 					false, tinted)
+			FOOTPRINT:
+				_draw_turned(canvas, footprint, at, Vector2(size * 0.5, size), turn[i], tinted)
+			SNOWFLAKE:
+				canvas.draw_texture_rect(snowflake, Rect2(at - Vector2(size, size) * 0.5, Vector2(size, size)),
+					false, tinted)
 			FLY:
 				canvas.draw_rect(Rect2(at - Vector2(size, size) * 0.5, Vector2(size, size)), tinted)
 				# Wings: a pale blink above the body.
@@ -393,6 +516,17 @@ func _draw_particles(canvas: CanvasItem, under: bool, view: Rect2) -> int:
 					false, tinted)
 		drawn += 1
 	return drawn
+
+
+## A texture drawn `extent` big round `at`, turned by `angle`, without touching the canvas
+## transform (the Wardrobe preview zooms with it).
+static func _draw_turned(canvas: CanvasItem, texture: Texture2D, at: Vector2, extent: Vector2, angle: float,
+		tinted: Color) -> void:
+	var across := Vector2.from_angle(angle) * extent.x * 0.5
+	var down := Vector2.from_angle(angle + PI * 0.5) * extent.y * 0.5
+	canvas.draw_polygon(PackedVector2Array([at - across - down, at + across - down, at + across + down,
+		at - across + down]), PackedColorArray([tinted]),
+		PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]), texture)
 
 
 func colour(value: Variant) -> Color:
@@ -412,6 +546,18 @@ static func sparkle_texture() -> ImageTexture:
 	if _sparkle == null:
 		_sparkle = _mask_texture(SPARKLE_MASK)
 	return _sparkle
+
+
+static func footprint_texture() -> ImageTexture:
+	if _footprint == null:
+		_footprint = _mask_texture(FOOTPRINT_MASK)
+	return _footprint
+
+
+static func snowflake_texture() -> ImageTexture:
+	if _snowflake == null:
+		_snowflake = _mask_texture(SNOWFLAKE_MASK)
+	return _snowflake
 
 
 static func _mask_texture(rows: Array) -> ImageTexture:
@@ -438,7 +584,15 @@ static func icon_for(effect: Dictionary) -> Array:
 					return [heart_texture(), tinted]
 				"sparkle":
 					return [sparkle_texture(), tinted]
-		elif kind == "glow" or kind == "arcs":
+				"footprint":
+					return [footprint_texture(), tinted]
+				"snowflake":
+					return [snowflake_texture(), tinted]
+		elif kind == "orbit":
+			var bodies: Array = layer.get("bodies", [])
+			if not bodies.is_empty():
+				return [texture, Color.html(String(bodies[0].get("color", "#ffffff")))]
+		elif kind == "glow" or kind == "arcs" or kind == "ring":
 			tinted = Color.html(String(layer.get("color", "#ffffff")))
 			if kind == "glow":
 				return [texture, tinted]

@@ -98,6 +98,45 @@ func test_other_players_auras_can_be_hidden():
 	assert_false(effects.players.has(2))
 
 
+func test_footprints_step_left_and_right_of_the_way_walked():
+	var preview := CosmeticEffects.new()
+	preview.content = data
+	# The ground scrolls left, so the wearer walks right: steps land above and below the path.
+	preview.preview(0.5, [60], Vector2(50, 50), 28.0, Vector2(-36, 0))
+	var sides := {}
+	for i in preview.count:
+		if preview.shape[i] == CosmeticEffects.FOOTPRINT:
+			sides[signf(preview.py[i] - (50.0 + 28.0 * 0.5))] = true
+			assert_almost_eq(preview.turn[i], PI * 0.5, 0.01, "toes the way walked")
+	assert_eq(sides.size(), 2, "both feet")
+
+
+## Each pass of the Aura drawn into a layer, `under` first; what each drew.
+func _drawn(ids: Array) -> Array:
+	_wear(ids)
+	effects.advance(0.3, Rect2(-500, -500, 1000, 1000))
+	var counts := []
+	for under in [true, false]:
+		var layer := CosmeticEffectLayer.new()
+		layer.effects = effects
+		layer.under = under
+		add_child_autofree(layer)
+		await wait_process_frames(2)
+		counts.append(layer.drawn)
+	return counts
+
+
+func test_each_planet_is_drawn_once_behind_or_in_front():
+	var counts: Array = await _drawn([70])
+	assert_eq(counts[0] + counts[1], 3, "three planets between the two passes")
+
+
+func test_rings_draw_in_their_own_pass():
+	# Standing still: no footprints, and the rings are drawn over the body.
+	var counts: Array = await _drawn([60])
+	assert_eq(counts, [0, 2])
+
+
 func test_the_preview_shows_an_aura_without_a_world():
 	var preview := CosmeticEffects.new()
 	preview.content = data
