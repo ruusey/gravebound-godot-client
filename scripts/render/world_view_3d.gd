@@ -190,8 +190,7 @@ const BULLET_LIGHT_RANGE := float(TILE) * 2.0
 const MAX_ENEMY_LIGHTS_3D := 6
 ## Lights from the "light" layers of the Auras worn nearby, the local player's first, as the flat view.
 const MAX_AURA_LIGHTS_3D := 6
-## Aura glows lie flat on the ground here and read far fainter than the flat view's; this
-## brings their alpha up to match (CosmeticEffects.glow_gain), and the Aura lights' energy too.
+## The Aura lights' energy over an enemy light's, so a worn glow lights the floor as the flat view's does.
 const AURA_GLOW_GAIN_3D := 2.0
 const ENEMY_LIGHT_ENERGY := 50.0
 const ENEMY_LIGHT_HEIGHT := float(TILE) * 0.75
@@ -281,7 +280,7 @@ var _fx_chips: HitBurstRenderer
 ## Players' Auras (cosmetic effects; not status effects), drawn on the ground effects plane.
 var _auras := CosmeticEffects.new()
 var _auras_under := CosmeticEffectLayer.new()
-var _auras_over := CosmeticEffectLayer.new()
+var _aura_boards: AuraBoards
 var _fx_camera: Camera2D
 var _fx_ground: MeshInstance3D
 var _standing: Array[StandingEffect] = []
@@ -429,6 +428,7 @@ func _process(delta: float) -> void:
 		_entities[i].visible = false
 	_place_projectiles(centre)
 	_auras.advance(delta, Rect2(centre - Vector2.ONE * FX_REGION * 0.5, Vector2.ONE * FX_REGION))
+	_aura_boards.update(_auras, _aura_order(true), _aura_stand, _screen_turn())
 	_update_effects(centre)
 	_update_projected_ground(centre)
 	_update_overlay(centre)
@@ -889,6 +889,7 @@ func _place(index: int, texture: Texture2D, xz: Vector2, height: float, width: f
 		cell: float, flip: bool, modulate: Color, heading: float, pad := 0, on_hitbox := false) -> int:
 	while _entities.size() <= index:
 		var made := _new_billboard()
+		BodyStencil.attach(made)
 		_sprite_root.add_child(made)
 		_entities.append(made)
 	_configure(_entities[index], texture, xz, height, width, cell, flip, modulate, heading, pad, on_hitbox)
@@ -947,6 +948,7 @@ func _configure(sprite: Sprite3D, texture: Texture2D, xz: Vector2, height: float
 	var centre := _hitbox_stand(ground, ringed) if on_hitbox else ground + Vector3(0.0, STAND_LIFT, 0.0)
 	var depth_scale := _stand_scale(centre, ground)
 	sprite.texture = texture
+	BodyStencil.show(sprite, texture, is_nan(heading), _aura_boards.covers(xz, height))
 	sprite.pixel_size = height * depth_scale / tex_h if tex_h > 0.0 else 1.0
 	sprite.flip_h = flip
 	sprite.modulate = modulate
@@ -1289,12 +1291,11 @@ func _build_effect_ground() -> void:
 	_fx_viewport.add_child(_fx_camera)
 	# The flat view's order: effects, hit chips, particles, then rings and the debug view.
 	_auras.state = state
-	_auras.glow_gain = AURA_GLOW_GAIN_3D
 	_auras.content = content
-	_auras_under.under = true
-	for layer: CosmeticEffectLayer in [_auras_under, _auras_over]:
-		layer.effects = _auras
-		layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	# Only footprints and flattened rings lie on the floor; AuraBoards stands the rest up.
+	_auras_under.ground_only = true
+	_auras_under.effects = _auras
+	_auras_under.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_fx_viewport.add_child(_auras_under)
 	_fx_slot_root = Node2D.new()
 	_fx_viewport.add_child(_fx_slot_root)
@@ -1306,7 +1307,6 @@ func _build_effect_ground() -> void:
 	_fx_particles.state = state
 	_fx_particles.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_fx_viewport.add_child(_fx_particles)
-	_fx_viewport.add_child(_auras_over)
 	_fx_renderer = EffectRenderer.new()
 	_fx_renderer.state = state
 	_fx_renderer.include_effects = false
@@ -1316,6 +1316,9 @@ func _build_effect_ground() -> void:
 	_shield_boards = ArcShieldBoards.new()
 	_shield_boards.setup(_sprite_root, _fx_viewport.msaa_2d)
 	add_child(_shield_boards)
+	_aura_boards = AuraBoards.new()
+	_aura_boards.setup(_sprite_root, _fx_viewport.msaa_2d)
+	add_child(_aura_boards)
 	_collision = CollisionOverlay.new()
 	_collision.state = state
 	_collision.content = content
@@ -1364,7 +1367,7 @@ func _update_effects(centre: Vector2) -> void:
 	else:
 		return
 	_place_effect_slots(centre)
-	for layer: CanvasItem in [_auras_under, _fx_chips, _fx_particles, _auras_over, _fx_renderer, _collision]:
+	for layer: CanvasItem in [_auras_under, _fx_chips, _fx_particles, _fx_renderer, _collision]:
 		layer.queue_redraw()
 
 
@@ -1757,12 +1760,8 @@ func _place_enemy_lights(centre: Vector2) -> void:
 ## A light for each "light" layer of the Auras drawn this frame (CosmeticEffects keeps only the
 ## players whose Auras show), at the body's middle like an enemy's.
 func _place_aura_lights() -> void:
-	var order: Array = [state.local.id]
-	for id in _auras.players:
-		if id != state.local.id:
-			order.append(id)
 	var shown := 0
-	for id in order:
+	for id in _aura_order():
 		var record: Dictionary = _auras.players.get(id, {})
 		if record.is_empty():
 			continue
@@ -1785,6 +1784,22 @@ func _place_aura_lights() -> void:
 				shown += 1
 	for i in range(shown, _aura_lights.size()):
 		_aura_lights[i].visible = false
+
+
+## The wearers CosmeticEffects tracks, the local player first, then the nearest. At the
+## eye (HIDE_SELF_DISTANCE) the local body is hidden, and its board (`boards`) with it.
+func _aura_order(boards := false) -> Array:
+	var here := state.local.render_centre()
+	var others: Array = _auras.players.keys().filter(func(id: Variant) -> bool: return id != state.local.id)
+	others.sort_custom(func(a: Variant, b: Variant) -> bool:
+		return here.distance_squared_to(_auras.players[a]["centre"]) < here.distance_squared_to(_auras.players[b]["centre"]))
+	return others if boards and _camera_distance < HIDE_SELF_DISTANCE else [state.local.id] + others
+
+
+## Where an Aura board `height` tall stands to be seen centred on its wearer, and its scale.
+func _aura_stand(ground: Vector3, height: float) -> Array:
+	var at := _hitbox_stand(ground, height)
+	return [at, _stand_scale(at, ground)]
 
 
 # ── Shared sprite + texture helpers ───────────────────────────────────────────

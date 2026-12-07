@@ -2,7 +2,7 @@ class_name AuraPreview
 extends Control
 
 ## A live look at an Aura (a cosmetic effect; not a status effect): the wearer walks in place
-## with the effect drawn round them, under and over the body as in the world, while the ground
+## with the effect drawn behind them, as in the world, while the ground
 ## scrolls so trails stream away. Used by the Wardrobe and the Fame Store.
 
 const ZOOM := 2.0
@@ -44,7 +44,7 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("0a0c10"))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(ZOOM, ZOOM))
 	var view := Rect2(Vector2.ZERO, size / ZOOM)
-	effects.draw(self, true, view)
+	effects.draw(self, view)
 	if body != null:
 		# A wide frame (a side swing) reaches out to the right; the body steps left a sixth of
 		# itself so the weapon, about a third of a cell past it, stays in view.
@@ -54,4 +54,3 @@ func _draw() -> void:
 		if width > side:
 			corner.x -= side / 6.0
 		draw_texture_rect(body, Rect2(corner, Vector2(width, side)), false)
-	effects.draw(self, false, view)

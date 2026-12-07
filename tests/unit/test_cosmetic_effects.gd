@@ -111,30 +111,49 @@ func test_footprints_step_left_and_right_of_the_way_walked():
 	assert_eq(sides.size(), 2, "both feet")
 
 
-## Each pass of the Aura drawn into a layer, `under` first; what each drew.
-func _drawn(ids: Array) -> Array:
+## The Aura drawn into a layer, whole or only what lies on the ground; what it drew.
+func _drawn(ids: Array, ground_only := false) -> int:
 	_wear(ids)
 	effects.advance(0.3, Rect2(-500, -500, 1000, 1000))
+	var layer := CosmeticEffectLayer.new()
+	layer.effects = effects
+	layer.ground_only = ground_only
+	add_child_autofree(layer)
+	await wait_process_frames(2)
+	return layer.drawn
+
+
+func test_every_planet_is_drawn_in_the_one_pass_under_the_body():
+	assert_eq(await _drawn([70]), 3, "three planets")
+
+
+func test_a_standing_ring_is_not_laid_on_the_ground():
+	# Standing still: no footprints, and the fixture's ring is not flattened.
+	assert_eq(await _drawn([60]), 2, "both rings, under the body")
+	assert_eq(await _drawn([60], true), 0, "none on the 2.5D floor")
+
+
+func test_only_footprints_and_flattened_rings_lie_on_the_ground():
+	assert_true(CosmeticEffects.on_ground({"type": "ring", "squash": 0.42}))
+	assert_false(CosmeticEffects.on_ground({"type": "ring"}))
+	assert_false(CosmeticEffects.on_ground({"type": "glow"}))
+
+
+func test_a_board_draws_a_shed_particle_where_its_floor_shows():
+	_wear([24])
+	effects.advance(0.3, Rect2(-500, -500, 1000, 1000))
+	assert_gt(effects.count, 0)
+	var canvas := Node2D.new()
+	var view := Rect2(-500, -500, 1000, 1000)
 	var counts := []
-	for under in [true, false]:
-		var layer := CosmeticEffectLayer.new()
-		layer.effects = effects
-		layer.under = under
-		add_child_autofree(layer)
-		await wait_process_frames(2)
-		counts.append(layer.drawn)
-	return counts
-
-
-func test_each_planet_is_drawn_once_behind_or_in_front():
-	var counts: Array = await _drawn([70])
-	assert_eq(counts[0] + counts[1], 3, "three planets between the two passes")
-
-
-func test_rings_draw_in_their_own_pass():
-	# Standing still: no footprints, and the rings are drawn over the body.
-	var counts: Array = await _drawn([60])
-	assert_eq(counts, [0, 2])
+	canvas.draw.connect(func() -> void:
+		counts.assign([effects.draw(canvas, view), effects.draw_standing(canvas, 1, view, Transform2D.IDENTITY),
+			effects.draw_ground(canvas, view)]))
+	add_child_autofree(canvas)
+	await wait_process_frames(2)
+	# Turned by nothing, a board shows the flat view's picture.
+	assert_eq(counts[1], counts[0])
+	assert_eq(counts[2], 0, "no footprints or flat rings")
 
 
 func test_the_preview_shows_an_aura_without_a_world():

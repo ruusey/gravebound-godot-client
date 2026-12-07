@@ -5,12 +5,14 @@ extends RefCounted
 ## cosmetic-effects.json entry is a stack of layers: "glow" (a pulsing soft halo), "light"
 ## (SceneLighting places those), "particles", "arcs" (lightning off the body), "ring" (rings
 ## that keep swelling out of the body, or collapsing into it) and "orbit" (little planets
-## circling the body, behind it on the far side and in front on the near side). Purely
-## visual, and not status effects: StatusTint and StatusChips draw those.
+## circling the body). Purely visual, and not status effects: StatusTint and StatusChips
+## draw those.
 ##
 ## Most particles live in world space, so a moving player leaves them behind; "buzz" ones
-## (flies) keep to their owner, and glows and arcs follow the body. Two CosmeticEffectLayers
-## draw this: one under the bodies, one over them.
+## (flies) keep to their owner, and glows and arcs follow the body. Everything is drawn
+## behind the bodies: the flat view draws it all in one CosmeticEffectLayer under them; the
+## 2.5D view lays what lies on the ground (footprints, flattened rings) on its floor and
+## stands the rest up behind each wearer (AuraBoards).
 
 const MAX_PARTICLES := 1600
 ## How many worn effects of one player are drawn; the server allows the same.
@@ -55,9 +57,6 @@ static var _snowflake: ImageTexture
 var state: RealmState
 var content: GameData
 var time := 0.0
-## Multiplies the "glow" layers' alpha. The 2.5D view lays them flat on the ground, seen at an
-## angle, where the 2D alpha reads faint; it raises this. The 2D view keeps 1.
-var glow_gain := 1.0
 
 var count := 0
 var px := PackedFloat32Array()
@@ -74,9 +73,13 @@ var turn := PackedFloat32Array()
 var tint := PackedColorArray()
 var shape := PackedByteArray()
 var motion := PackedByteArray()
-var behind := PackedByteArray()
 ## The player a "buzz" particle keeps to (its px/py are offsets from that player's centre); 0 otherwise.
 var owner := PackedInt64Array()
+## The player whose Aura shed the particle, and where they stood then (a board draws how far
+## they have walked from it on the floor, and the particle's own drift up the board).
+var source := PackedInt64Array()
+var ax := PackedFloat32Array()
+var ay := PackedFloat32Array()
 
 ## Player id -> {"centre", "size", "ids", "heading", "acc": {layer key -> backlog},
 ## "arcs": {layer key -> bolts}, "foot": {layer key -> which side steps next}, "seen"}.
@@ -86,13 +89,13 @@ var _colours := {}
 
 
 func _init() -> void:
-	for array in [px, py, vx, vy, life, max_life, size_start, size_end, phase, turn]:
+	for array in [px, py, vx, vy, life, max_life, size_start, size_end, phase, turn, ax, ay]:
 		array.resize(MAX_PARTICLES)
 	tint.resize(MAX_PARTICLES)
 	shape.resize(MAX_PARTICLES)
 	motion.resize(MAX_PARTICLES)
-	behind.resize(MAX_PARTICLES)
 	owner.resize(MAX_PARTICLES)
+	source.resize(MAX_PARTICLES)
 
 
 func clear() -> void:
@@ -214,8 +217,10 @@ func _spawn(id: int, layer: Dictionary, centre: Vector2, size: float, facing := 
 	phase[i] = rng.randf() * TAU
 	shape[i] = SHAPES.get(String(layer.get("shape", "dot")), DOT)
 	motion[i] = MOTIONS.get(String(layer.get("motion", "drift")), DRIFT)
-	behind[i] = 1 if bool(layer.get("behind", false)) else 0
 	owner[i] = 0
+	source[i] = id
+	ax[i] = centre.x
+	ay[i] = centre.y
 	turn[i] = facing if shape[i] == FOOTPRINT else 0.0
 	var spread := float(layer.get("spread", 8.0))
 	var speed := float(layer.get("speed", 10.0))
@@ -297,8 +302,10 @@ func _remove(i: int) -> void:
 	tint[i] = tint[count]
 	shape[i] = shape[count]
 	motion[i] = motion[count]
-	behind[i] = behind[count]
 	owner[i] = owner[count]
+	source[i] = source[count]
+	ax[i] = ax[count]
+	ay[i] = ay[count]
 
 
 ## Lightning: every intervalMs, by `chance`, `count` jagged bolts out from the body, shown
@@ -336,31 +343,68 @@ func _bolt(layer: Dictionary, size: float) -> PackedVector2Array:
 	return points
 
 
-## Draws everything on one side of the bodies: under them (`under`) or over them.
-func draw(canvas: CanvasItem, under: bool, view: Rect2) -> int:
+## Which part of the Auras a pass draws: all of it (the flat view), what lies on the ground
+## (the 2.5D floor), or one wearer's standing rest (a 2.5D board).
+enum Part { ALL, GROUND, STANDING }
+
+
+## Every Aura in `view`, whole: the flat view draws this under the bodies.
+func draw(canvas: CanvasItem, view: Rect2) -> int:
 	var drawn := 0
 	for id in players:
-		var record: Dictionary = players[id]
-		var centre: Vector2 = record["centre"]
-		if not view.grow(64.0).has_point(centre):
-			continue
-		var ids: Array = record["ids"]
-		for i in mini(ids.size(), MAX_WORN):
-			var effect_id := int(ids[i])
-			var layers: Array = content.cosmetic_effect(effect_id).get("layers", [])
-			for j in layers.size():
-				var layer: Dictionary = layers[j]
-				var kind := String(layer.get("type", ""))
-				if kind == "glow" and bool(layer.get("behind", true)) == under:
-					_draw_glow(canvas, layer, centre, float(record["size"]))
+		if view.grow(64.0).has_point(players[id]["centre"]):
+			drawn += _draw_layers(canvas, players[id], Part.ALL)
+	return drawn + _draw_particles(canvas, view, Part.ALL)
+
+
+## What lies on the ground -- footprints and flattened rings -- for the 2.5D floor.
+func draw_ground(canvas: CanvasItem, view: Rect2) -> int:
+	var drawn := 0
+	for id in players:
+		if view.grow(64.0).has_point(players[id]["centre"]):
+			drawn += _draw_layers(canvas, players[id], Part.GROUND)
+	return drawn + _draw_particles(canvas, view, Part.GROUND)
+
+
+## The rest of wearer `id`'s Aura, as the flat view draws it round them, for a board that
+## stands behind them. A particle they left behind is drawn where the floor it was shed on
+## shows on screen (`floor_turn` turns a floor offset into a screen one), plus its own drift.
+func draw_standing(canvas: CanvasItem, id: int, view: Rect2, floor_turn: Transform2D) -> int:
+	var record: Dictionary = players.get(id, {})
+	if record.is_empty():
+		return 0
+	return _draw_layers(canvas, record, Part.STANDING) \
+		+ _draw_particles(canvas, view, Part.STANDING, id, floor_turn)
+
+
+## Rings flattened onto the ground lie on it; the rest stands round the body.
+static func on_ground(layer: Dictionary) -> bool:
+	return String(layer.get("type", "")) == "ring" and float(layer.get("squash", 1.0)) < 1.0
+
+
+func _draw_layers(canvas: CanvasItem, record: Dictionary, part: Part) -> int:
+	var drawn := 0
+	var centre: Vector2 = record["centre"]
+	var size := float(record["size"])
+	var ids: Array = record["ids"]
+	for i in mini(ids.size(), MAX_WORN):
+		var effect_id := int(ids[i])
+		var layers: Array = content.cosmetic_effect(effect_id).get("layers", [])
+		for j in layers.size():
+			var layer: Dictionary = layers[j]
+			if part != Part.ALL and on_ground(layer) != (part == Part.GROUND):
+				continue
+			match String(layer.get("type", "")):
+				"glow":
+					_draw_glow(canvas, layer, centre, size)
 					drawn += 1
-				elif kind == "arcs" and not under:
+				"arcs":
 					drawn += _draw_arcs(canvas, layer, record["arcs"].get(effect_id * 64 + j, {}), centre)
-				elif kind == "ring" and bool(layer.get("behind", true)) == under:
-					drawn += _draw_rings(canvas, layer, centre, float(record["size"]))
-				elif kind == "orbit":
-					drawn += _draw_orbit(canvas, layer, centre, under)
-	return drawn + _draw_particles(canvas, under, view)
+				"ring":
+					drawn += _draw_rings(canvas, layer, centre, size)
+				"orbit":
+					drawn += _draw_orbit(canvas, layer, centre)
+	return drawn
 
 
 func _draw_glow(canvas: CanvasItem, layer: Dictionary, centre: Vector2, size: float) -> void:
@@ -369,7 +413,7 @@ func _draw_glow(canvas: CanvasItem, layer: Dictionary, centre: Vector2, size: fl
 	var depth := clampf(float(layer.get("pulseDepth", 0.3)), 0.0, 1.0)
 	var wave := 0.5 + 0.5 * sin(time * TAU / pulse)
 	var tinted := colour(layer.get("color", "#ffffff"))
-	tinted.a = minf(1.0, tinted.a * float(layer.get("alpha", 0.5)) * (1.0 - depth + depth * wave) * glow_gain)
+	tinted.a = minf(1.0, tinted.a * float(layer.get("alpha", 0.5)) * (1.0 - depth + depth * wave))
 	radius *= 1.0 + depth * 0.15 * wave
 	canvas.draw_texture_rect(ParticleRenderer.soft_dot(),
 		Rect2(centre - Vector2(radius, radius), Vector2(radius, radius) * 2.0), false, tinted)
@@ -414,26 +458,25 @@ func _draw_rings(canvas: CanvasItem, layer: Dictionary, centre: Vector2, size: f
 	return rings
 
 
-## Planets on a tilted orbit round the body: on the far half of the orbit they are drawn
-## under the body, on the near half over it. Each is lit on the side facing the wearer.
-func _draw_orbit(canvas: CanvasItem, layer: Dictionary, centre: Vector2, under: bool) -> int:
+## Planets on a tilted orbit round the body, the far ones first so the near ones pass over
+## them. Each is lit on the side facing the wearer.
+func _draw_orbit(canvas: CanvasItem, layer: Dictionary, centre: Vector2) -> int:
 	var tilt := float(layer.get("tilt", 0.45))
-	var drawn := 0
-	if under and layer.has("pathColor"):
+	if layer.has("pathColor"):
 		var path := colour(layer["pathColor"])
 		for body: Dictionary in layer.get("bodies", []):
 			var reach := float(body.get("radius", 24.0))
 			canvas.draw_polyline(ellipse(centre, reach, reach * tilt, 0.0, TAU), path, 1.0)
+	var placed: Array = []
 	for body: Dictionary in layer.get("bodies", []):
 		var angle := TAU * (time * 1000.0 / maxf(100.0, float(body.get("periodMs", 4000)))
 			+ float(body.get("phase", 0.0)))
 		var reach := float(body.get("radius", 24.0))
-		var offset := Vector2(cos(angle) * reach, sin(angle) * reach * tilt)
-		if (offset.y > 0.0) == under:
-			continue
-		_draw_planet(canvas, body, centre + offset, offset.normalized())
-		drawn += 1
-	return drawn
+		placed.append([Vector2(cos(angle) * reach, sin(angle) * reach * tilt), body])
+	placed.sort_custom(func(a: Array, b: Array) -> bool: return a[0].y < b[0].y)
+	for planet: Array in placed:
+		_draw_planet(canvas, planet[1], centre + planet[0], (planet[0] as Vector2).normalized())
+	return placed.size()
 
 
 func _draw_planet(canvas: CanvasItem, body: Dictionary, at: Vector2, outward: Vector2) -> void:
@@ -471,7 +514,9 @@ static func ellipse(at: Vector2, across: float, down: float, from: float, to: fl
 	return points
 
 
-func _draw_particles(canvas: CanvasItem, under: bool, view: Rect2) -> int:
+## `wearer` and `floor_turn` are for a STANDING pass: see draw_standing.
+func _draw_particles(canvas: CanvasItem, view: Rect2, part: Part, wearer := 0,
+		floor_turn := Transform2D.IDENTITY) -> int:
 	var drawn := 0
 	var dot := ParticleRenderer.soft_dot()
 	var heart := heart_texture()
@@ -479,9 +524,10 @@ func _draw_particles(canvas: CanvasItem, under: bool, view: Rect2) -> int:
 	var footprint := footprint_texture()
 	var snowflake := snowflake_texture()
 	var padded := view.grow(32.0)
-	var wanted := 1 if under else 0
 	for i in count:
-		if behind[i] != wanted:
+		if part != Part.ALL and (shape[i] == FOOTPRINT) != (part == Part.GROUND):
+			continue
+		if part == Part.STANDING and source[i] != wearer:
 			continue
 		var at := Vector2(px[i], py[i])
 		if owner[i] != 0:
@@ -489,6 +535,10 @@ func _draw_particles(canvas: CanvasItem, under: bool, view: Rect2) -> int:
 			if record.is_empty():
 				continue
 			at += record["centre"]
+		elif part == Part.STANDING:
+			var centre: Vector2 = players[wearer]["centre"]
+			var shed := Vector2(ax[i], ay[i])
+			at = centre + (at - shed) + floor_turn.basis_xform(shed - centre)
 		if not padded.has_point(at):
 			continue
 		var remaining := life[i] / max_life[i]

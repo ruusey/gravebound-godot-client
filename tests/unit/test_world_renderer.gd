@@ -54,7 +54,7 @@ func test_there_is_a_node_per_layer_not_per_entity():
 	})
 	await _render()
 	var layers := renderer.get_child_count()
-	assert_eq(layers, 11, "liquid, ground, Auras under, entities, hit chips, terrain reveal, Auras over, particles, bullets, effects, the debug view")
+	assert_eq(layers, 10, "liquid, ground, Auras, entities, hit chips, terrain reveal, particles, bullets, effects, the debug view")
 
 	for i in 20:
 		state.apply_packet("LoadPacket", {"enemies": [
@@ -69,7 +69,7 @@ func test_the_layers_stack_in_draw_order():
 	# parent on a CanvasItem, and a stray value is what once put a map layer
 	# over the players.
 	assert_eq(renderer.get_children(), [renderer.liquid, renderer.tiles, renderer.auras_under, renderer.entities,
-		renderer.hit_chips, renderer.reveal, renderer.auras_over, renderer.particles, renderer.bullets, renderer.effects,
+		renderer.hit_chips, renderer.reveal, renderer.particles, renderer.bullets, renderer.effects,
 		renderer.debug])
 	for layer in renderer.get_children():
 		assert_eq(layer.z_index, 0, "%s leans on child order, not z_index" % layer)
@@ -1012,5 +1012,5 @@ func test_a_worn_aura_draws_round_the_wearer():
 	assert_eq(state.entities.players[1].get("cosmetic_effect_ids"), [1, 24])
 	await _render()
 	await _render()
-	assert_gt(renderer.auras_under.drawn, 0, "the glow and the gas, under the body")
-	assert_gt(renderer.auras_over.drawn, 0, "the flies, over it")
+	# The glow, the gas and the flies, all under the body.
+	assert_gt(renderer.auras_under.drawn, 2)
