@@ -4,7 +4,7 @@ extends RefCounted
 ## The vault-chest price the home-screen button and the vault tile confirm before spending.
 ## Mirrors the data service's flat CHEST_FAME_COST (PlayerDataService).
 
-const FAME_COST := 7500
+const FAME_COST := 10000
 
 
 static func button_text(label: String) -> String:
