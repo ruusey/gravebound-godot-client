@@ -45,6 +45,8 @@ var progress := AccountProgress.new()   # masteries, quests, stars: kept across 
 var guild := GuildState.new()           # account-wide guild: roster, dialog, invite
 var social := SocialState.new()         # account-wide friends and guild directory
 var companions := CompanionState.new()  # account-wide AI party roster: kept across realms
+## The tip card the server last pushed (TutorialCardPacket): header, text, until_ms. Empty when none.
+var card := {}
 ## The frame's clock: remote entities and the frame's delta both read it (begin_frame).
 var pacer := FramePacer.new()
 var _frame := -1
@@ -182,6 +184,12 @@ func apply_packet(name: String, data: Dictionary) -> void:
 			companions.apply_roster(data)
 		"SocialStatusPacket":
 			social.apply(data)
+		"TutorialCardPacket":
+			card = {
+				"header": String(data.get("header", "")),
+				"text": String(data.get("text", "")),
+				"until_ms": Time.get_ticks_msec() + int(data.get("durationMs", 0)),
+			}
 
 
 func advance(delta: float, input: Vector2, latency_ms: float) -> Array:

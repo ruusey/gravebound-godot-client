@@ -5,9 +5,11 @@ extends CanvasLayer
 ## dialogueTrigger rect (data-driven, from maps.json). Built for the tutorial:
 ## a header + body that teaches the player based on where they are.
 ##
-## Purely client-side -- the client already loads maps.json and knows the local
-## player's position, so no server packet is involved. A trigger flagged `once`
-## shows only the first time it's entered; the spent set resets on a map change.
+## The rects are client-side -- the client already loads maps.json and knows the
+## local player's position. A trigger flagged `once` shows only the first time
+## it's entered; the spent set resets on a map change. The server can also push
+## a card when something happens (TutorialCardPacket, kept in state.card); it
+## wins over the rects until its time is up.
 
 const MARGIN_TOP := 40.0
 const WIDTH := 520.0
@@ -87,6 +89,8 @@ func _process(_delta: float) -> void:
 		_map_id = map_id
 		_spent.clear()
 		_active = -1
+	if _show_pushed_card():
+		return
 	var triggers := content.maps.triggers(map_id)
 	if triggers.is_empty():
 		visible = false
@@ -102,13 +106,31 @@ func _process(_delta: float) -> void:
 		var trigger: Dictionary = triggers[current]
 		if bool(trigger.get("once", false)):
 			_spent[current] = true
-		_header.text = String(trigger.get("header", ""))
-		_header.visible = _header.text != ""
-		_body.text = String(trigger.get("text", ""))
-		_body.visible = _body.text != ""
+		_set_text(String(trigger.get("header", "")), String(trigger.get("text", "")))
 	if PhoneLayout.on:
 		_fit_phone()
 	visible = true
+
+
+## Shows the card the server pushed while it lasts. False when there is none.
+func _show_pushed_card() -> bool:
+	var card: Dictionary = state.card
+	if card.is_empty() or Time.get_ticks_msec() >= int(card.get("until_ms", 0)):
+		return false
+	# Forget the rect showing, so it is shown again once the card is gone.
+	_active = -1
+	_set_text(String(card.get("header", "")), String(card.get("text", "")))
+	if PhoneLayout.on:
+		_fit_phone()
+	visible = true
+	return true
+
+
+func _set_text(header: String, body: String) -> void:
+	_header.text = header
+	_header.visible = header != ""
+	_body.text = body
+	_body.visible = body != ""
 
 
 ## Clear of the Menu, Bag and Chat column: between it and the vitals, or

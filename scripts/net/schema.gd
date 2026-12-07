@@ -4,8 +4,8 @@
 #   python3 tools/gen_schema.py <java-src-root>
 #
 # Source tree : C:\Users\ruuse\Documents\GitHub\gravebound\src
-# Generated   : 2026-12-06 22:27:23Z
-# Packets     : 63
+# Generated   : 2026-12-07 23:44:54Z
+# Packets     : 64
 # Entities    : 24
 #
 # Field tuples are [name, wire_type, is_collection]; list order is wire order.
@@ -83,6 +83,7 @@ const PACKET_NAMES := {
 	63: "AbilityAimPacket",
 	64: "ArcShieldPacket",
 	65: "WardrobeStatePacket",
+	66: "TutorialCardPacket",
 	101: "TestPacket",
 }
 
@@ -144,6 +145,7 @@ const PACKET_IDS := {
 	"TestPacket": 101,
 	"TextEffectPacket": 14,
 	"TextPacket": 4,
+	"TutorialCardPacket": 66,
 	"UnloadPacket": 10,
 	"UpdatePacket": 2,
 	"UpdatePlayerTradeSelectionPacket": 18,
@@ -455,6 +457,11 @@ const PACKETS := {
 		["from", "string", false],
 		["to", "string", false],
 		["message", "string", false],
+	],
+	"TutorialCardPacket": [
+		["header", "string", false],
+		["text", "string", false],
+		["durationMs", "int", false],
 	],
 	"UnloadPacket": [
 		["players", "long", true],
