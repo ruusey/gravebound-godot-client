@@ -42,7 +42,7 @@ const MAX_SPREAD := 0.5
 ## The freeze-and-jump this exists to catch was 83px; a correction closing
 ## at the native client's 256 px/s is under 4px a frame.
 const MAX_ENEMY_JUMP_PX := 8.0
-const VIEW_PX := 10.0 * GameConstants.TILE_SIZE
+const VIEW_PX := 12.0 * GameConstants.TILE_SIZE
 const NOMINAL_FRAME_MS := 1000.0 / 60.0
 
 var _drive: LiveDriver

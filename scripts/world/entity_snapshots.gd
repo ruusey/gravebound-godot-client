@@ -13,7 +13,7 @@ extends RefCounted
 ## purpose: an enemy is re-sent only when it drifts 4px off its sent
 ## velocity or after 750ms (EntityMotionState), so a 250ms cap was a
 ## freeze followed by a jump. Extrapolation stops when the server has gone
-## quiet for STALE_MS, or the entity is beyond the ten tiles the server
+## quiet for STALE_MS, or the entity is beyond the twelve tiles the server
 ## sends movement for -- it would be a ghost.
 ##
 ## A snapshot that moves the drawn point -- a late packet, a correction --
@@ -33,9 +33,9 @@ const STALE_MS := 1200.0
 ## A moving peer is heard from every four ticks: the web client's rule is
 ## that 300ms of silence means it stopped or left.
 const PEER_STALE_MS := 300.0
-## The server's movement radius, ten tiles, plus half a tile of margin so a
+## The server's entity load radius, twelve tiles, plus half a tile of margin so a
 ## sprite on the edge is not frozen and freed every step.
-const VIEWPORT_FREEZE_PX := 10.0 * GameConstants.TILE_SIZE + 16.0
+const VIEWPORT_FREEZE_PX := 12.0 * GameConstants.TILE_SIZE + 16.0
 const CLOSE_TIME_S := 0.05
 const MAX_CLOSE_PX_PER_S := 256.0
 const SNAP_PX := 5.0 * GameConstants.TILE_SIZE

@@ -146,7 +146,7 @@ func test_zero_length_snapshot_span_does_not_divide_by_zero():
 
 
 func test_outside_the_viewport_an_entity_parks_at_its_last_sent_position():
-	# The server sends no movement for anything past ten tiles of the
+	# The server sends no movement for anything past twelve tiles of the
 	# player, so extrapolating it walks a ghost: both references freeze it.
 	var entity := _entity_with([[9000.0, Vector2(0, 0), Vector2(1, 0)]])
 	var far := Vector2(EntitySnapshots.VIEWPORT_FREEZE_PX + 20.0, 0)
