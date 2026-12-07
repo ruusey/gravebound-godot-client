@@ -46,6 +46,12 @@ func _draw() -> void:
 	var view := Rect2(Vector2.ZERO, size / ZOOM)
 	effects.draw(self, true, view)
 	if body != null:
+		# A wide frame (a side swing) reaches out to the right; the body steps left a sixth of
+		# itself so the weapon, about a third of a cell past it, stays in view.
 		var side := float(GameConstants.PLAYER_SIZE) * body_scale
-		draw_texture_rect(body, Rect2(_centre() - Vector2(side, side) * 0.5, Vector2(side, side)), false)
+		var width := side * float(body.get_width()) / maxf(1.0, float(body.get_height()))
+		var corner := _centre() - Vector2(side, side) * 0.5
+		if width > side:
+			corner.x -= side / 6.0
+		draw_texture_rect(body, Rect2(corner, Vector2(width, side)), false)
 	effects.draw(self, false, view)

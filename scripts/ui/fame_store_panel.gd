@@ -19,10 +19,13 @@ const WIDTH := 640.0
 const PREVIEW_SIDE := 200.0
 const PREVIEW_HINT := "Point at an Aura to preview it"
 ## A skin's close-up in the preview: the body this many times its world size.
-const SKIN_CLOSE_UP := 2.6
-## The close-up turns the skin to each side in turn, this many seconds on each.
-const SKIN_TURN_SECONDS := 1.8
+const SKIN_CLOSE_UP := 2.2
+## The close-up turns the skin to each side in turn: it walks, then swings once.
+const SKIN_WALK_SECONDS := 1.6
+const SKIN_SWING_SECONDS := 0.8
 const SKIN_FACINGS := ["front", "side", "back"]
+## The attack clip for each facing (a swing toward the viewer is "down").
+const SKIN_SWINGS := {"front": "down", "side": "side", "back": "up"}
 const COSMETICS := "Cosmetics"
 const KEYS := "Keys"
 const ENCHANTING := "Enchanting"
@@ -314,8 +317,12 @@ func _build_skins(skins: Array) -> void:
 func _show_skin(class_id: int, skin_id: int, name: String) -> void:
 	_preview_name.text = name
 	_preview.body_frames = func(clock: float) -> Texture2D:
-		var facing: String = SKIN_FACINGS[int(clock / SKIN_TURN_SECONDS) % SKIN_FACINGS.size()]
-		return content.classes_art.frame(class_id, "walk", facing, int(clock / 0.18), 0, skin_id)
+		var turn := SKIN_WALK_SECONDS + SKIN_SWING_SECONDS
+		var facing: String = SKIN_FACINGS[int(clock / turn) % SKIN_FACINGS.size()]
+		var into := fmod(clock, turn) - SKIN_WALK_SECONDS
+		if into < 0.0:
+			return content.classes_art.frame(class_id, "walk", facing, int(clock / 0.18), 0, skin_id)
+		return content.classes_art.frame(class_id, "attack", SKIN_SWINGS[facing], int(into / 0.2), 0, skin_id)
 
 
 func _build_cosmetic(kind: String, rows: Array) -> void:
