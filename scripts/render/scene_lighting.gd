@@ -4,9 +4,9 @@ extends Node2D
 ## Smooth light over pixel-art tiles: an ambient across the world canvas and a
 ## light at each glowing tile near the player. Which tiles glow, and in what colour
 ## and reach, is data -- a tile's data.light in tiles.json -- not a guess from its
-## name. Walls and solid props occlude the light, so a lit room throws shadows past
-## its walls. The player carries no light of their own (they don't emit) -- a
-## lantern item may add one later.
+## name. Every glow is drawn into one screen-sized light layer, never handed to
+## Godot as a Light2D, so no ground chunk can cut one off at its border. The player
+## carries no light of their own (they don't emit) -- a lantern item may add one later.
 ##
 ## The UI sits on its own CanvasLayers, so none of it is darkened. Governed by
 ## the "lighting" graphics setting (Options > Graphics, or F3), on by default, and
@@ -24,8 +24,7 @@ const DUNGEON_DARKEN := 0.375
 ## blowing out the tiles around it.
 const TILE_LIGHT_ENERGY := 1.0
 ## Projectiles whose group carries a data.light get a travelling glow; a small
-## pool follows the nearest of them, coloured and sized from that data. Not
-## shadow-casting -- a fast mover flickering shadows is noise, and cheaper.
+## pool follows the nearest of them, coloured and sized from that data.
 const MAX_BULLET_LIGHTS := 20
 ## Which bullets carry the travelling lights is re-picked every this many frames;
 ## in between, the picked ones' lights only follow them.
@@ -45,24 +44,12 @@ const MAX_TILE_LIGHTS := 24
 ## Only lava tiles carry a data.light, so this is the lava glow and its bloom.
 const LIQUID_GLOW_RANGE_MUL := 1.5
 const LIQUID_GLOW_ENERGY_MUL := 0.57
-## Shadow casting is per-platform (see _shadow_casters): a shadow pass runs per
-## caster per frame, so web casts none and native casts from every visible light.
-## The merge collapses wall runs into a handful of rects, so this cap is only ever
-## approached by a huge open field; 192 covers a native viewport without leaking.
-const MAX_OCCLUDERS := 192
-## Penumbra width for the PCF13 filter. Wide so a shadow edge fades over many
-## pixels into an organic gradient rather than a hard-lined wedge.
-const SHADOW_SMOOTH := 11.0
-## Shadows are drawn as a translucent WARM dark rather than opaque black, so light
-## bleeds through behind an object (it never goes pitch black) and the shaded side
-## reads warm and inviting instead of a cold, cut-out silhouette. Lower the alpha
-## for even gentler shadows; raise it toward 1.0 for deeper ones.
-const SHADOW_COLOR := Color(0.14, 0.11, 0.10, 0.5)
 ## The bloom's glow intensity at a Bloom intensity slider of 100%.
 const BLOOM_INTENSITY := 0.7
-## Lights that cast no shadow are drawn into a screen-sized light layer instead of
-## going to Godot as Light2Ds, which it hands to every ground chunk separately and
-## which cut a glow off at a chunk border. The ground, liquids and bodies add the
+## Every light is drawn into a screen-sized light layer instead of going to Godot as
+## a Light2D, which it hands to every ground chunk separately and which cut a glow
+## off at a chunk border (desktop's wall-shadow tile lights did). The ground, liquids
+## and bodies add the
 ## layer per pixel (scene_light.gdshaderinc). It renders at 1/this of the screen;
 ## the glows are soft, so that costs nothing to look at.
 const LIGHT_LAYER_DOWNSCALE := 2.0
@@ -101,7 +88,6 @@ var _aura_lights_shown := 0
 ## enemy id -> its resolved data.light ({} for none), parsed once.
 var _enemy_light_by_id := {}
 var _enemy_energy := ENEMY_LIGHT_ENERGY
-var _occluders: Array[LightOccluder2D] = []
 ## The light layer: its viewport, the one canvas item every glow is drawn into, the
 ## additive blend it draws with, and whether the world is reading it.
 var _layer := SubViewport.new()
@@ -111,8 +97,6 @@ var _layer_on := false
 var _glow_texture: GradientTexture2D
 ## Every pooled light, walked when the layer is drawn.
 var _all_lights: Array[PointLight2D] = []
-## The rect each occluder last took, so a rescan rebuilds only the ones that moved.
-var _occluder_rects: Array[Rect2i] = []
 ## The nearest light-emitting bullets this frame, nearest first.
 var _near_distance := PackedFloat32Array()
 var _near_at := PackedVector2Array()
@@ -122,8 +106,6 @@ var _bullet_light_frame := 0
 var _bullet_lights_shown := 0
 ## group id -> its resolved data.light ({} for none).
 var _bullet_light_by_group := {}
-## tile id -> whether it casts a wall shadow; reset with the emitters each rescan.
-var _occludes_by_tile := {}
 var _emitters := {}   # GameData.light_emitters(): tile id -> {color, radius, flickers}
 var _frames := 0
 ## Player position at the last tile-light rescan, so a move past RESCAN_MOVE_SQ re-picks
@@ -136,23 +118,19 @@ var _dungeon_dark := false
 ## The Scene brightness and Bloom intensity levels last applied.
 var _brightness := 1.0
 var _bloom_level := 1.0
-## Web GL-compat can't afford the 2D shadow passes, so on web every light is
-## non-casting and no occluders are built (the ambient + additive pools stay).
-## Native has the headroom, so it keeps shadows AND runs the glows slightly brighter.
+## Native runs the glows slightly brighter than web.
 var _web := OS.has_feature("web")
 var _tile_energy := TILE_LIGHT_ENERGY
 var _bullet_energy := BULLET_LIGHT_ENERGY
 ## The 2D scan already covers the whole viewport; this is how many of the emitters
 ## in it get a light. Native lights them all; web keeps the tighter cap.
 var _max_tile_lights := MAX_TILE_LIGHTS if OS.has_feature("web") else 64
-## How many of the nearest tile lights cast wall shadows. Web: 0 (no shadow passes
-## at all). Native: the nearest handful -- each caster is its own shadow-map pass per
-## frame, so lighting them all tanked crowded dungeon fights; the far candles still
-## glow (they just stop throwing a wall shadow once past the nearest casters).
-## Casters stay Light2Ds; at 15 no ground chunk can hold more than Godot lights one with.
-var _shadow_casters := 0 if OS.has_feature("web") else 15
 ## Native ambient runs 10% brighter (overworld and dungeon alike) than web.
 var _ambient_mul := 1.0 if OS.has_feature("web") else 1.1
+## Forward+ (the desktop app) draws HDR 2D in linear colour and converts every colour
+## drawn from sRGB first, which shrank the layer's small values to a tenth: its glows
+## barely showed on desktop. Compatibility (web) draws in sRGB and converts nothing.
+var _linear_2d := RenderingServer.get_current_rendering_method() != "gl_compatibility"
 
 
 func setup(state: RealmState, content: GameData) -> void:
@@ -171,31 +149,21 @@ func setup(state: RealmState, content: GameData) -> void:
 	_build_light_layer()
 	for i in _max_tile_lights:
 		var light := PointLight2D.new()
-		_light(light, glow, Color.WHITE, _tile_energy, 1.0)
-		light.visible = false
+		_light(light, glow, _tile_energy)
 		_pool.append(light)
 	for i in MAX_BULLET_LIGHTS:
 		var light := PointLight2D.new()
-		_light(light, glow, Color.WHITE, _bullet_energy, 1.0)
-		light.shadow_enabled = false
-		light.enabled = false
-		light.visible = false
+		_light(light, glow, _bullet_energy)
 		_bullet_lights.append(light)
 	for i in MAX_ENEMY_LIGHTS:
 		var light := PointLight2D.new()
-		_light(light, glow, Color.WHITE, _enemy_energy, 1.0)
-		light.shadow_enabled = false
-		light.enabled = false
-		light.visible = false
+		_light(light, glow, _enemy_energy)
 		_enemy_lights.append(light)
 	_all_lights.append_array(_pool)
 	_all_lights.append_array(_bullet_lights)
 	for i in MAX_AURA_LIGHTS:
 		var light := PointLight2D.new()
-		_light(light, glow, Color.WHITE, _enemy_energy, 1.0)
-		light.shadow_enabled = false
-		light.enabled = false
-		light.visible = false
+		_light(light, glow, _enemy_energy)
 		_aura_lights.append(light)
 	_all_lights.append_array(_enemy_lights)
 	_all_lights.append_array(_aura_lights)
@@ -203,34 +171,15 @@ func setup(state: RealmState, content: GameData) -> void:
 	_near_at.resize(MAX_BULLET_LIGHTS)
 	_near_light.resize(MAX_BULLET_LIGHTS)
 	_near_id.resize(MAX_BULLET_LIGHTS)
-	# Occluders only matter for shadow-casting lights, which web has none of.
-	if not _web:
-		for i in MAX_OCCLUDERS:
-			var occluder := LightOccluder2D.new()
-			var polygon := OccluderPolygon2D.new()
-			polygon.closed = true
-			occluder.occluder = polygon
-			occluder.visible = false
-			_occluders.append(occluder)
-			_occluder_rects.append(Rect2i())
-			add_child(occluder)
 
 
-## A shadow-casting point light, added as a child.
-func _light(light: PointLight2D, glow: GradientTexture2D, colour: Color, energy: float,
-		scale: float) -> void:
+## A pooled light, added as a child, hidden until placed. It is never enabled: it only
+## holds where and how a glow is drawn into the light layer.
+func _light(light: PointLight2D, glow: GradientTexture2D, energy: float) -> void:
 	light.texture = glow
-	light.color = colour
 	light.energy = energy
-	light.texture_scale = scale
-	light.shadow_enabled = not _web
-	if not _web:
-		# PCF13 + a wide smooth gives a soft penumbra -- the shadow edge fades and
-		# light bleeds gradually behind an object, instead of a hard black wedge. A
-		# translucent warm shadow_color keeps the shaded side from going cold-black.
-		light.shadow_filter = Light2D.SHADOW_FILTER_PCF13
-		light.shadow_filter_smooth = SHADOW_SMOOTH
-		light.shadow_color = SHADOW_COLOR
+	light.enabled = false
+	light.visible = false
 	add_child(light)
 
 
@@ -252,8 +201,6 @@ func _process(delta: float) -> void:
 		for light in _aura_lights:
 			light.visible = false
 		_aura_lights_shown = 0
-		for occluder in _occluders:
-			occluder.visible = false
 		_frames = 0
 	if not live:
 		_set_bloom(false)
@@ -331,22 +278,24 @@ func _set_light_layer(on: bool) -> void:
 		world.set_scene_light(_layer.get_texture() if on else null)
 
 
-## Every shown light that isn't a Light2D, as its glow texture added over black. Each is
+## Every shown light, as its glow texture added over black. Each is
 ## divided by the ambient, since the world multiplies the ambient in after adding it,
 ## and by LIGHT_LAYER_RANGE.
 func _draw_light_layer() -> void:
 	RenderingServer.canvas_item_clear(_layer_item)
-	var ambient := _ambient.color * LIGHT_LAYER_RANGE
+	var ambient := (_ambient.color.srgb_to_linear() if _linear_2d else _ambient.color) * LIGHT_LAYER_RANGE
 	var glow := _glow_texture.get_rid()
 	var side := float(_glow_texture.width)
 	for light in _all_lights:
-		if not light.visible or light.enabled:
+		if not light.visible:
 			continue
 		var span := side * light.texture_scale
-		var tint := light.color * light.energy
+		var tint := (light.color.srgb_to_linear() if _linear_2d else light.color) * light.energy
+		var shade := Color(tint.r / ambient.r, tint.g / ambient.g, tint.b / ambient.b, 1.0)
+		# In linear 2D the engine converts this from sRGB, so it goes in converted the other way.
 		RenderingServer.canvas_item_add_texture_rect(_layer_item,
 			Rect2(light.global_position - Vector2(span, span) * 0.5, Vector2(span, span)), glow, false,
-			Color(tint.r / ambient.r, tint.g / ambient.g, tint.b / ambient.b, 1.0))
+			shade.linear_to_srgb() if _linear_2d else shade)
 
 
 ## Frames the layer on the screen exactly as the world is, at its downscale, once the
@@ -523,19 +472,13 @@ func _place_aura_lights() -> void:
 	_aura_lights_shown = shown
 
 
-## The glowing tiles in view get a light each (nearest the player first), and the
-## walls and solid props an occluder each, so those lights throw shadows.
+## The glowing tiles in view get a light each, nearest the player first.
 func _rescan() -> void:
-	var emitters := _content.light_emitters()
-	if not is_same(emitters, _emitters):
-		_emitters = emitters
-		_occludes_by_tile.clear()
+	_emitters = _content.light_emitters()
 	var tile := float(GameConstants.TILE_SIZE)
-	var solid: Dictionary = _state.tiles.layers.get(GameConstants.COLLISION_LAYER, {})
 	var view := ViewRect.of(self)
 	var centre := _state.local.render_centre()
 	var found := []
-	var walls := []
 	for y in range(floori(view.position.y / tile), ceili(view.end.y / tile)):
 		for x in range(floori(view.position.x / tile), ceili(view.end.x / tile)):
 			var cell := Vector2i(x, y)
@@ -545,8 +488,6 @@ func _rescan() -> void:
 				if kind != null:
 					var at := Vector2(x + 0.5, y + 0.5) * tile
 					found.append([at.distance_squared_to(centre), at, kind, tile_id, cell])
-			if not _web and _occludes(solid.get(cell, -1)):
-				walls.append(cell)
 	found.sort_custom(_nearer)
 	for i in _pool.size():
 		var light := _pool[i]
@@ -565,43 +506,6 @@ func _rescan() -> void:
 			var energy := _tile_energy * (LIQUID_GLOW_ENERGY_MUL if liquid else 1.0)
 			light.energy = energy
 			light.set_meta("energy_base", energy)
-			# found is distance-sorted; the nearest _shadow_casters cast and stay Light2Ds,
-			# the rest glow from the light layer.
-			light.shadow_enabled = i < _shadow_casters
-			light.enabled = light.shadow_enabled
-	var rects := _merge_wall_rects(walls)
-	for i in _occluders.size():
-		var occluder := _occluders[i]
-		var shown := i < rects.size()
-		if occluder.visible != shown:
-			occluder.visible = shown
-		if not shown:
-			continue
-		var rect: Rect2i = rects[i]
-		# A polygon assignment re-uploads the occluder, so only a changed rect pays it.
-		if rect == _occluder_rects[i]:
-			continue
-		_occluder_rects[i] = rect
-		occluder.position = Vector2(rect.position) * tile
-		var wide := float(rect.size.x) * tile
-		var tall := float(rect.size.y) * tile
-		occluder.occluder.polygon = PackedVector2Array([
-			Vector2(0, 0), Vector2(wide, 0), Vector2(wide, tall), Vector2(0, tall)])
-
-
-## Only WALLS cast shadows. Solid decorations (trees, bushes -- hasCollision but
-## not isWall) used to occlude too, which threw hard trapezoidal wedge shadows off
-## every large tree; the web client casts no object shadows and reads far smoother.
-## Now a decoration just gets the soft radial bloom, while walls still block light.
-## A tile that emits its own light is never made to shadow itself.
-func _occludes(tile_id: int) -> bool:
-	if tile_id <= 0:
-		return false
-	var occludes: Variant = _occludes_by_tile.get(tile_id)
-	if occludes == null:
-		occludes = not _emitters.has(tile_id) and _content.tile_is_wall(tile_id)
-		_occludes_by_tile[tile_id] = occludes
-	return occludes
 
 
 ## The CanvasModulate colour: the base ambient (a third darker in a dungeon),
@@ -671,42 +575,6 @@ static func _nearer(a: Array, b: Array) -> bool:
 ## A light `radius` tiles across its bright half, on the 256px texture.
 func _scale_for(radius_tiles: float) -> float:
 	return radius_tiles * 2.0 * GameConstants.TILE_SIZE / 256.0
-
-
-## Contiguous wall/prop cells merged into maximal rectangles, so a wall run casts
-## one clean shadow rather than a stripe of per-tile ones -- and a walled room
-## fits in a handful of occluders instead of blowing the pool's cap and leaking
-## light through the tiles that didn't fit. Cells arrive row-major, so the first
-## unclaimed one is always a rectangle's top-left.
-func _merge_wall_rects(cells: Array) -> Array:
-	var solid := {}
-	for cell in cells:
-		solid[cell] = true
-	var claimed := {}
-	var rects := []
-	for cell in cells:
-		if claimed.has(cell):
-			continue
-		var wide := 1
-		while solid.has(Vector2i(cell.x + wide, cell.y)) \
-				and not claimed.has(Vector2i(cell.x + wide, cell.y)):
-			wide += 1
-		var tall := 1
-		while _row_solid(solid, claimed, cell, wide, tall):
-			tall += 1
-		for dy in tall:
-			for dx in wide:
-				claimed[Vector2i(cell.x + dx, cell.y + dy)] = true
-		rects.append(Rect2i(cell.x, cell.y, wide, tall))
-	return rects
-
-
-func _row_solid(solid: Dictionary, claimed: Dictionary, origin: Vector2i, wide: int, row: int) -> bool:
-	for dx in wide:
-		var cell := Vector2i(origin.x + dx, origin.y + row)
-		if not solid.has(cell) or claimed.has(cell):
-			return false
-	return true
 
 
 ## White at the centre to nothing at the edge, eased so the fall-off has no
