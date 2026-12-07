@@ -7,9 +7,10 @@ extends RefCounted
 ## thread spinning on HTTPClient natively -- never by frame polling, which
 ## would add up to a frame to every reading.
 ##
-## Web goes through the page's origin (/ping/<slug> on nginx, as the game's
-## wss does; a TLS page cannot fetch plain http). Native goes straight to the
-## node's admin port, as its game socket does.
+## A server behind the https ingress is pinged through it (/ping/<slug> on nginx),
+## on web and desktop alike, the way the game's wss reaches it: the registry's
+## host can be the node's own address on that box (127.0.0.1), which no player
+## can reach. Only a plain-http setup goes straight to the node's admin port.
 
 const ADMIN_PORT := 8088
 const ADMIN_PATH := "/admin/ping"
@@ -28,7 +29,7 @@ var _result := PENDING
 static func url(server: Dictionary, base_url: String) -> String:
 	if server.get("local", false):
 		return "http://127.0.0.1:%d%s" % [ADMIN_PORT, ADMIN_PATH]
-	if OS.has_feature("web") and base_url.begins_with("https"):
+	if base_url.begins_with("https"):
 		var authority := base_url.substr(base_url.find("://") + 3)
 		return "https://%s/ping/%s" % [authority, str(server.get("slug", ""))]
 	return "http://%s:%d%s" % [str(server.get("host", "")), ADMIN_PORT, ADMIN_PATH]
@@ -79,18 +80,19 @@ static func _web_probe(key: String, target: String) -> String:
 
 
 static func _native_probe(target: String) -> int:
+	var tls := target.begins_with("https://")
 	var rest := target.substr(target.find("://") + 3)
 	var slash := rest.find("/")
 	var path := rest.substr(slash) if slash >= 0 else "/"
 	var authority := rest.substr(0, slash) if slash >= 0 else rest
 	var colon := authority.rfind(":")
 	var host := authority.substr(0, colon) if colon >= 0 else authority
-	var port := int(authority.substr(colon + 1)) if colon >= 0 else 80
+	var port := int(authority.substr(colon + 1)) if colon >= 0 else (443 if tls else 80)
 	var deadline := Time.get_ticks_msec() + TIMEOUT_MS
 	var http := HTTPClient.new()
 	var best := FAILED
 	for i in PROBES:
-		if http.get_status() != HTTPClient.STATUS_CONNECTED and not _connect(http, host, port, deadline):
+		if http.get_status() != HTTPClient.STATUS_CONNECTED and not _connect(http, host, port, tls, deadline):
 			break
 		var start := Time.get_ticks_usec()
 		if http.request(HTTPClient.METHOD_GET, path, []) != OK:
@@ -109,9 +111,9 @@ static func _native_probe(target: String) -> int:
 	return best
 
 
-static func _connect(http: HTTPClient, host: String, port: int, deadline: int) -> bool:
+static func _connect(http: HTTPClient, host: String, port: int, tls: bool, deadline: int) -> bool:
 	http.close()
-	if http.connect_to_host(host, port) != OK:
+	if http.connect_to_host(host, port, TLSOptions.client() if tls else null) != OK:
 		return false
 	while http.get_status() in [HTTPClient.STATUS_RESOLVING, HTTPClient.STATUS_CONNECTING] \
 			and Time.get_ticks_msec() < deadline:
