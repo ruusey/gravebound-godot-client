@@ -8,8 +8,8 @@ extends CanvasLayer
 ## in the 2.5D view, the camera's rotation speed),
 ## Graphics (a checkbox a setting, in two columns), each flipping its
 ## GameSettings switch the moment it is clicked (and kept for next time), and
-## under them the Lighting sliders (LevelRow), two to a row, and the 2.5D view's
-## own set, shown only while that view is on;
+## under them the lighting sliders (LevelRow), two to a row: the flat view's set, or the
+## 2.5D view's, whichever view is on;
 ## and Controls, a key an action (ControlsTab). Leave game is what Escape used to do on its
 ## own: an accidental Escape now opens a menu instead of dropping the
 ## session. Close, or Escape again, puts it away.
@@ -28,6 +28,7 @@ var scale_row: ScaleRow
 var zoom_row: ScaleRow
 var orbit_row: OrbitSpeedRow
 var level_rows: Array[LevelRow] = []
+var lighting_flat: Container
 var lighting_25d: Container
 var leave_button: Button
 var close_button: Button
@@ -81,7 +82,8 @@ func _ready() -> void:
 	switches.add_theme_constant_override("h_separation", 16)
 	graphics.add_child(switches)
 	_boxes(switches, GameSettings.GRAPHICS)
-	graphics.add_child(_level_section("Lighting", GameSettings.FLAT_LEVELS))
+	lighting_flat = _level_section("Lighting", GameSettings.FLAT_LEVELS)
+	graphics.add_child(lighting_flat)
 	lighting_25d = _level_section("2.5D lighting", GameSettings.LEVELS_25D)
 	graphics.add_child(lighting_25d)
 	var audio := VBoxContainer.new()
@@ -105,7 +107,7 @@ func _process(_delta: float) -> void:
 	if visible:
 		# Follows the 2.5D box, which sits on another tab.
 		orbit_row.visible = settings != null and settings.is_on("view_25d")
-		lighting_25d.visible = orbit_row.visible
+		_show_lighting(orbit_row.visible)
 		PanelFit.shrink(_root)
 
 
@@ -144,7 +146,7 @@ func refresh() -> void:
 	for row in level_rows:
 		row.refresh()
 	if lighting_25d != null:
-		lighting_25d.visible = settings.is_on("view_25d")
+		_show_lighting(settings.is_on("view_25d"))
 	if controls != null and controls.is_inside_tree():
 		controls.refresh()
 
@@ -171,6 +173,12 @@ func _volume_row(into: Container) -> void:
 
 
 ## A rule, a heading and a slider for each of `keys`, two to a row.
+## Only the lighting of the view in use: each view reads its own sliders alone.
+func _show_lighting(view_25d: bool) -> void:
+	lighting_flat.visible = not view_25d
+	lighting_25d.visible = view_25d
+
+
 func _level_section(heading: String, keys: Array) -> VBoxContainer:
 	var section := VBoxContainer.new()
 	section.add_child(HSeparator.new())

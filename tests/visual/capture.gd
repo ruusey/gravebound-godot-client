@@ -393,7 +393,7 @@ func _capture(scenario: String, output: String, content: GameData) -> bool:
 	if scenario.begins_with("options"):
 		options.set_process(false)
 		options.visible = true
-	# The Graphics tab in the 2.5D view, so both lighting sections show.
+	# The Graphics tab in the 2.5D view, so its lighting section shows.
 	if scenario == "options_graphics":
 		state.settings.set_on("view_25d", true)
 		options.refresh()

@@ -44,7 +44,7 @@ func test_a_row_shows_its_level_and_keeps_a_move():
 	assert_eq(row.value_label.text, "50%")
 
 
-func test_the_25d_section_shows_only_with_the_25d_view():
+func test_only_the_lighting_of_the_view_in_use_shows():
 	var settings := GameSettings.new()
 	var options := OptionsPanel.new()
 	options.setup(settings, null)
@@ -52,9 +52,11 @@ func test_the_25d_section_shows_only_with_the_25d_view():
 	await wait_process_frames(1)
 	assert_eq(options.level_rows.size(), GameSettings.LEVELS.size(), "a slider a level")
 	options.refresh()
+	assert_true(options.lighting_flat.visible)
 	assert_false(options.lighting_25d.visible)
 	settings.set_on("view_25d", true)
 	options.refresh()
+	assert_false(options.lighting_flat.visible, "the flat sliders do nothing in the 2.5D view")
 	assert_true(options.lighting_25d.visible)
 
 
