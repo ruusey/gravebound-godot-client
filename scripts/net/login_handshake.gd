@@ -25,6 +25,7 @@ static func login_request(email: String, password: String, character_uuid: Strin
 			# The Java DTO expects an absent token as null, not "".
 			"token": token if token != "" else null,
 			"clientVersion": client_version(),
+			"clientPlatform": client_platform(),
 		}),
 	}
 
@@ -33,6 +34,12 @@ static func login_request(email: String, password: String, character_uuid: Strin
 ## it is built ("dev" from a source checkout). The server turns older ones away.
 static func client_version() -> String:
 	return String(ProjectSettings.get_setting("application/config/version", "dev"))
+
+
+## Which builds this one is held to: a desktop client must match the latest release
+## (its updater installs that at once), a web client the build /play serves.
+static func client_platform() -> String:
+	return "web" if OS.has_feature("web") else "desktop"
 
 
 ## The body is a ServerCommandMessage: the word after the slash and the

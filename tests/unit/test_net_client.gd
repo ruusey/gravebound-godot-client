@@ -164,6 +164,7 @@ func test_login_carries_the_build_version():
 	var body: Dictionary = JSON.parse_string(transport.sent_packets()[0]["data"]["command"])
 	assert_eq(body["clientVersion"], ProjectSettings.get_setting("application/config/version"),
 		"the version stamped into the build, which the server checks")
+	assert_eq(body["clientPlatform"], "desktop", "held to the latest desktop release, not the web build")
 
 
 func test_an_outdated_build_is_told_to_update_not_that_its_login_failed():
