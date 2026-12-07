@@ -927,6 +927,17 @@ func test_a_taller_frame_grows_upward_from_the_feet():
 	assert_eq(rect.position.y, 18.0)
 
 
+func test_a_bigger_skin_spreads_evenly_round_its_cell_from_the_feet():
+	# A 40 px body over a 32 px cell: 4 px out each side, 8 px up, feet unmoved.
+	for flip in [false, true]:
+		assert_eq(EntityRenderer.frame_rect(Vector2(100.0, 50.0), 32.0, Vector2(40.0, 40.0), flip, 8.0),
+			Rect2(96.0, 42.0, 40.0, 40.0), "flip=%s" % flip)
+	# Its strike overhang still hangs off the facing side of the grown body.
+	assert_eq(EntityRenderer.frame_rect(Vector2(100.0, 50.0), 32.0, Vector2(80.0, 40.0), false, 8.0),
+		Rect2(96.0, 42.0, 80.0, 40.0))
+	assert_eq(EntityRenderer.frame_rect(Vector2(100.0, 50.0), 32.0, Vector2(80.0, 40.0), true, 8.0).end.x, 136.0)
+
+
 func test_a_plain_frame_fills_its_cell():
 	for flip in [false, true]:
 		assert_eq(EntityRenderer.frame_rect(Vector2(100.0, 50.0), 32.0, Vector2(32.0, 32.0), flip),

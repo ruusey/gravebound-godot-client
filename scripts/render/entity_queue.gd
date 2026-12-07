@@ -121,6 +121,8 @@ func _queue_players(queue: Array, state: RealmState, content: GameData,
 		# default size renders at the usual PLAYER_RENDER_SIZE.
 		var body_size: float = state.local.size if is_local else float(player.get("size", GameConstants.PLAYER_SIZE))
 		var render_size := PLAYER_RENDER_SIZE * (body_size / float(GameConstants.PLAYER_SIZE))
+		# A skin with a renderSize draws bigger than its cell, growing up and out from the feet.
+		var drawn_size := content.classes_art.render_size(class_id, skin_id) * (body_size / float(GameConstants.PLAYER_SIZE))
 		var effects: Array = state.local.effects if is_local else player.get("effects", NO_EFFECTS)
 		queue.append({
 			"kind": "players",
@@ -130,7 +132,8 @@ func _queue_players(queue: Array, state: RealmState, content: GameData,
 			# The hit body, which the 2.5D view centres the art on.
 			"body": body_size,
 			"draw": frame_size(texture, content.classes_art.cell_size(class_id, skin_id),
-				render_size),
+				drawn_size),
+			"grow": drawn_size - render_size,
 			"texture": texture,
 			"tint": Color(0.4, 1.0, 0.5) if is_local else Color(0.3, 0.6, 1.0),
 			"modulate": _tint(effects),

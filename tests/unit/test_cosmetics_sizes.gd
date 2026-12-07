@@ -122,6 +122,18 @@ func test_every_skin_size_draws_the_same_size_on_screen():
 		assert_eq(EntityQueue.frame_size(strike, data.classes_art.cell_size(0, id), BODY), Vector2(BODY * 2, BODY))
 
 
+func test_a_skin_can_draw_its_wearer_bigger_than_the_usual_size():
+	var big := skin(9, 32, "skin-thirty-two.png")
+	big["renderSize"] = 40
+	publish([skin(8, 16, "skin-sixteen.png"), big], [],
+		{"skin-sixteen.png": sheet(16, 6, 3), "skin-thirty-two.png": sheet(32, 6, 3)})
+	await data._top_up_cosmetics()
+	assert_eq(data.classes_art.render_size(0, 9), 40.0, "the skin's own size")
+	assert_eq(data.classes_art.render_size(0, 8), float(GameConstants.PLAYER_RENDER_SIZE), "no renderSize: the usual")
+	assert_eq(data.classes_art.render_size(0, 0), float(GameConstants.PLAYER_RENDER_SIZE), "the class's own art")
+	assert_eq(data.classes_art.render_size(3, 9), float(GameConstants.PLAYER_RENDER_SIZE), "another class can't wear it")
+
+
 func test_a_skin_published_after_start_is_fetched_when_someone_wears_it():
 	assert_null(data.library.skins.get(7), "not known at start")
 	publish([skin(7, 8, "skin-eight.png")], [], {"skin-eight.png": sheet(8, 6, 3)})

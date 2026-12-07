@@ -116,6 +116,15 @@ func cell_size(class_id: int, skin_id := 0) -> int:
 		"spriteSize", SpriteCache.DEFAULT_SPRITE_SIZE))
 
 
+## How big a class's wearer is drawn, in world px at the default body size: a skin's
+## renderSize when it sets one, else the usual PLAYER_RENDER_SIZE. Only the art grows; the
+## hitbox is the player's size either way.
+func render_size(class_id: int, skin_id := 0) -> float:
+	var chosen := _skin_for(class_id, skin_id)
+	var size := float(_library.skins.get(chosen, {}).get("renderSize", 0)) if chosen > 0 else 0.0
+	return size if size > 0.0 else float(GameConstants.PLAYER_RENDER_SIZE)
+
+
 func display_name(class_id: int) -> String:
 	return _library.classes.get(class_id, {}).get("className", "Class_%d" % class_id)
 
