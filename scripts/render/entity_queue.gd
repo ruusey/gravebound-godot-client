@@ -157,7 +157,9 @@ func _queue_enemies(queue: Array, state: RealmState, content: GameData, view: Re
 		var enemy: Dictionary = state.entities.enemies[id]
 		var position := state.entities.render_position(enemy)
 		var size := int(enemy.get("size", SIMPLE_SIZE))
-		if not view.has_point(position) or Blind.hides(state, position, size):
+		# Culled only once its whole body is off screen: testing the top-left corner
+		# dropped a big body (the 96px Corrupt Lord) with a third of it still showing.
+		if not view.intersects(Rect2(position, Vector2.ONE * size)) or Blind.hides(state, position, size):
 			continue
 		var enemy_id: int = enemy.get("enemy_id", -1)
 		var texture: Texture2D = null
