@@ -3,9 +3,9 @@ extends CanvasLayer
 
 ## The fame store: what is for sale, what it costs, and what you have, in tabs.
 ##
-## Cosmetics holds the dyes, Auras (cosmetic effects drawn round the player; not status
-## effects), class skins and badges, with a live preview beside the list of the Aura under
-## the mouse. Auras, skins and badges are the Wardrobe's own list, bought through the same
+## Cosmetics has a subtab per kind: class skins, dyes, Auras (cosmetic effects drawn round
+## the player; not status effects) and badges, the Auras with a live preview beside the list
+## of the one under the mouse. Auras, skins and badges are the Wardrobe's own list, bought through the same
 ## /wardrobe commands. Keys and Enchanting hold the rest of `fame-store.json`, cheapest
 ## first, each item with its icon, name, price and a Buy button that is only live when
 ## the balance covers it; Other catches an item that fits neither. A tab with nothing in it
@@ -23,6 +23,11 @@ const KEYS := "Keys"
 const ENCHANTING := "Enchanting"
 const OTHER := "Other"
 const TAB_ORDER := [COSMETICS, KEYS, ENCHANTING, OTHER]
+const SKINS := "Skins"
+const DYES := "Dyes"
+const AURAS := "Auras"
+const BADGES := "Badges"
+const COSMETIC_ORDER := [SKINS, DYES, AURAS, BADGES]
 const OWNED := Color("7be39b")
 
 var state: RealmState
@@ -32,6 +37,8 @@ var shop: ShopActions
 var _root: PanelContainer
 var _balance: Label
 var _tab_bar: TabBar
+## The Cosmetics tab's own tabs, one per kind of cosmetic.
+var _sub_bar: TabBar
 var _list: VBoxContainer
 ## The item rows of the shown tab: {item_id, cost, button}.
 var _rows: Array = []
@@ -45,6 +52,8 @@ var _preview: AuraPreview
 var _preview_name: Label
 var _tabs: Array = []
 var _tab := ""
+var _subs: Array = []
+var _sub := ""
 var _drawn := -1
 var _built_wardrobe := -1
 var _built := false
@@ -82,6 +91,13 @@ func _ready() -> void:
 			_tab = _tabs[index]
 			_build())
 	column.add_child(_tab_bar)
+	_sub_bar = TabBar.new()
+	_sub_bar.visible = false
+	_sub_bar.tab_changed.connect(func(index: int) -> void:
+		if index >= 0 and index < _subs.size() and _subs[index] != _sub:
+			_sub = _subs[index]
+			_build())
+	column.add_child(_sub_bar)
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", 10)
 	column.add_child(body)
@@ -175,24 +191,16 @@ func _for_sale(rows: Array) -> Array:
 func _build() -> void:
 	_built_wardrobe = state.progress.wardrobe_version
 	var items := _items_by_tab()
-	var wardrobe := not (_aura_rows().is_empty() and _for_sale(state.progress.badges).is_empty()
-		and _for_sale(state.progress.skins).is_empty())
+	var cosmetics := _cosmetics(items.get(COSMETICS, []))
 	var tabs := TAB_ORDER.filter(func(tab: String) -> bool:
-		return items.has(tab) or (tab == COSMETICS and wardrobe))
+		return items.has(tab) if tab != COSMETICS else not cosmetics.is_empty())
 	_built = not tabs.is_empty()
-	if not tabs.has(_tab):
-		_tab = tabs[0] if not tabs.is_empty() else ""
-	# Only a changed set of tabs is laid out again, and silently: removing tabs moves the
-	# current one, and its tab_changed would switch the store to whichever tab slid under it.
-	_tab_bar.set_block_signals(true)
-	if tabs != _tabs:
-		_tabs = tabs
-		_tab_bar.clear_tabs()
-		for tab in _tabs:
-			_tab_bar.add_tab(tab)
-	if not _tabs.is_empty():
-		_tab_bar.current_tab = _tabs.find(_tab)
-	_tab_bar.set_block_signals(false)
+	_tab = _kept(tabs, _tab)
+	_tabs = _lay_out(_tab_bar, _tabs, tabs, _tab)
+	var subs := COSMETIC_ORDER.filter(func(sub: String) -> bool: return cosmetics.has(sub))
+	_sub = _kept(subs, _sub)
+	_subs = _lay_out(_sub_bar, _subs, subs, _sub)
+	_sub_bar.visible = _tab == COSMETICS
 	for child in _list.get_children():
 		_list.remove_child(child)
 		child.queue_free()
@@ -200,11 +208,49 @@ func _build() -> void:
 	_cosmetic_rows.clear()
 	_preview_pane.visible = false
 	if _tab == COSMETICS:
-		_build_cosmetics(items.get(COSMETICS, []))
+		_build_cosmetic(_sub, cosmetics.get(_sub, []))
 	else:
 		for entry in items.get(_tab, []):
 			_item_row(entry)
 	_drawn = -1
+
+
+## The shown tab while it is still there, else the first.
+static func _kept(tabs: Array, shown: String) -> String:
+	if tabs.has(shown):
+		return shown
+	return tabs[0] if not tabs.is_empty() else ""
+
+
+## Puts `tabs` on the bar with `current` picked, and returns them. Only a changed set is laid
+## out again, and silently: removing tabs moves the current one, and its tab_changed would
+## switch the store to whichever tab slid under it.
+static func _lay_out(bar: TabBar, shown: Array, tabs: Array, current: String) -> Array:
+	bar.set_block_signals(true)
+	if tabs != shown:
+		bar.clear_tabs()
+		for tab in tabs:
+			bar.add_tab(tab)
+	if not tabs.is_empty():
+		bar.current_tab = tabs.find(current)
+	bar.set_block_signals(false)
+	return tabs
+
+
+## Each kind of cosmetic for sale, by its subtab; a kind with none for sale is left out.
+func _cosmetics(dyes: Array) -> Dictionary:
+	var kinds := {
+		SKINS: _for_sale(state.progress.skins).filter(func(row: Dictionary) -> bool:
+			return not content.library.skins.get(int(row.get("id", 0)), {}).is_empty()),
+		DYES: dyes,
+		AURAS: _aura_rows(),
+		BADGES: _for_sale(state.progress.badges),
+	}
+	var out := {}
+	for kind in kinds:
+		if not kinds[kind].is_empty():
+			out[kind] = kinds[kind]
+	return out
 
 
 func _aura_rows() -> Array:
@@ -213,17 +259,13 @@ func _aura_rows() -> Array:
 
 
 ## The Auras for sale, and the preview beside the list showing the first until another is pointed at.
-func _build_auras() -> void:
-	var auras := _aura_rows()
-	if auras.is_empty():
-		return
+func _build_auras(auras: Array) -> void:
 	_preview_pane.visible = true
 	_preview.setup(content, [])
 	var class_id := state.local.class_id
 	var skin_id := state.progress.worn_skin
 	_preview.body_frames = func(clock: float) -> Texture2D:
 		return content.classes_art.frame(class_id, "walk", "side", int(clock / 0.18), 0, skin_id)
-	_section("Auras")
 	for row in auras:
 		var aura_id := int(row.get("id", 0))
 		var effect := content.cosmetic_effect(aura_id)
@@ -243,35 +285,27 @@ func _show_aura(aura_id: int, name: String) -> void:
 		_preview.effect_ids = [aura_id]
 
 
-func _build_cosmetics(dyes: Array) -> void:
-	if not dyes.is_empty():
-		_section("Dyes")
-		for entry in dyes:
-			_item_row(entry)
-	_build_auras()
-	var skins := _for_sale(state.progress.skins).filter(func(row: Dictionary) -> bool:
-		return not content.library.skins.get(int(row.get("id", 0)), {}).is_empty())
-	if not skins.is_empty():
-		_section("Skins")
-		for row in skins:
-			var skin_id := int(row.get("id", 0))
-			var class_id := int(row.get("classId", 0))
-			var name := String(content.library.skins[skin_id].get("objectName", "Skin %d" % skin_id))
-			_wardrobe_row(content.classes_art.frame(class_id, "idle", "front", 0, 0, skin_id), Color.WHITE, name,
-				"For the %s." % content.classes_art.display_name(class_id), row, "buyskin %d" % skin_id, name)
-	var badges := _for_sale(state.progress.badges)
-	if not badges.is_empty():
-		_section("Badges")
-		for row in badges:
-			var badge_id := int(row.get("id", 0))
-			var name := String(content.library.badges.get(badge_id, {}).get("name", "Badge %d" % badge_id))
-			_wardrobe_row(content.badge_texture(badge_id), Color.WHITE, name, "Worn beside your name.", row,
-				"buybadge %d" % badge_id, "the %s badge" % name)
-
-
-func _section(title: String) -> void:
-	var label := InventoryLayout.heading(_list, title)
-	label.add_theme_color_override("font_color", PlayerHud.GOLD)
+func _build_cosmetic(kind: String, rows: Array) -> void:
+	match kind:
+		SKINS:
+			for row in rows:
+				var skin_id := int(row.get("id", 0))
+				var class_id := int(row.get("classId", 0))
+				var name := String(content.library.skins[skin_id].get("objectName", "Skin %d" % skin_id))
+				_wardrobe_row(content.classes_art.frame(class_id, "idle", "front", 0, 0, skin_id), Color.WHITE,
+					name, "For the %s." % content.classes_art.display_name(class_id), row, "buyskin %d" % skin_id,
+					name)
+		DYES:
+			for entry in rows:
+				_item_row(entry)
+		AURAS:
+			_build_auras(rows)
+		BADGES:
+			for row in rows:
+				var badge_id := int(row.get("id", 0))
+				var name := String(content.library.badges.get(badge_id, {}).get("name", "Badge %d" % badge_id))
+				_wardrobe_row(content.badge_texture(badge_id), Color.WHITE, name, "Worn beside your name.", row,
+					"buybadge %d" % badge_id, "the %s badge" % name)
 
 
 func _icon(texture: Texture2D, tint: Color) -> TextureRect:

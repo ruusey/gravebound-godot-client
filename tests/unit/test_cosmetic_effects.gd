@@ -156,6 +156,27 @@ func test_the_fame_store_has_tabs_and_a_cosmetics_tab_for_auras():
 	assert_eq(FameStorePanel.tab_for({"category": "dye"}), FameStorePanel.COSMETICS)
 
 
+func test_the_fame_store_cosmetics_have_a_subtab_per_kind():
+	var fame := _open_fame_store()
+	state.apply_packet("WardrobeStatePacket", {"playerId": 1, "open": false, "json": JSON.stringify({
+		"fame": 20000, "classId": 0, "skins": [],
+		"badges": [{"id": 3, "owned": false, "cost": 1500}, {"id": 4, "owned": true, "cost": 1500}],
+		"cosmeticEffects": [{"id": 1, "owned": false, "cost": 2000}], "wornCosmeticEffects": []})})
+	fame._process(0.0)
+	assert_eq(fame._subs, [FameStorePanel.AURAS, FameStorePanel.BADGES], "only the kinds for sale, in order")
+	assert_true(fame._sub_bar.visible)
+	assert_eq(fame._sub, FameStorePanel.AURAS)
+	assert_true(fame._preview_pane.visible)
+	fame._sub_bar.current_tab = 1
+	fame._process(0.0)
+	assert_eq(fame._sub, FameStorePanel.BADGES)
+	assert_eq(fame._cosmetic_rows.size(), 2, "just the badges")
+	assert_false(fame._preview_pane.visible, "the preview is for Auras only")
+	fame._tab_bar.current_tab = 1
+	fame._process(0.0)
+	assert_false(fame._sub_bar.visible, "the subtabs belong to Cosmetics")
+
+
 func test_the_fame_store_switches_tabs_away_from_cosmetics_and_back():
 	var fame := _open_fame_store()
 	assert_gt(fame._tabs.size(), 1, "the fixture's catalogue items make a second tab")
