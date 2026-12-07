@@ -107,7 +107,9 @@ func test_a_holy_beam_stands_on_its_spot_while_its_impact_stays_on_the_floor():
 	assert_true(standing.sprite.visible)
 	assert_eq(standing.slot.part, Callable(FxHolyBeam.raised))
 	assert_eq(standing.sprite.position, Vector3(40, 0, 60), "planted at the effect's spot")
-	assert_eq(standing.sprite.billboard, BaseMaterial3D.BILLBOARD_ENABLED, "facing the camera like the props")
+	var material := standing.sprite.material_override as StandardMaterial3D
+	assert_eq(material.billboard_mode, BaseMaterial3D.BILLBOARD_ENABLED, "facing the camera like the props")
+	assert_eq(material.blend_mode, BaseMaterial3D.BLEND_MODE_PREMULT_ALPHA, "soft glows stay light")
 	# The effect's pos is the canvas's ground line, which the offset puts at the node.
 	var reach := FxHolyBeam.standing_size(state.abilities.effects[0])
 	var scale := 1.0 / standing.sprite.pixel_size
@@ -144,11 +146,16 @@ func test_standing_effects_past_the_cap_lie_whole_on_the_floor_and_go_when_they_
 func test_every_standing_type_draws_both_halves_without_error():
 	var log := ErrorLog.new()
 	OS.add_logger(log)
+	var standing := EffectType.NAMES.keys().filter(func(kind: int) -> bool:
+		return not FxStanding.parts(kind).is_empty())
+	# These stood before the parts were read off the drawers; none may drop out.
 	for kind in [EffectType.HOLY_BEAM, EffectType.DRUID_MOONLIGHT, EffectType.DIVINE_BEAM,
 			EffectType.PALADIN_DIVINE_BEAM, EffectType.FIRE_PILLAR, EffectType.WIZARD_FROST_SPIKE,
 			EffectType.WIZARD_SUPERNOVA, EffectType.BANNER_RAISE, EffectType.SMITE_FLASH,
-			EffectType.KNIGHT_HOLD_YOUR_GROUND]:
-		assert_false(FxStanding.parts(kind).is_empty(), EffectType.NAMES[kind])
+			EffectType.KNIGHT_HOLD_YOUR_GROUND, EffectType.TRAP_THROW, EffectType.POISON_SPLASH,
+			EffectType.TRAPPER_BEAR_TRAP, EffectType.TRAPPER_TAR_SHOT]:
+		assert_true(kind in standing, EffectType.NAMES[kind])
+	for kind in standing:
 		for progress in [0.0, 0.2, 0.5, 0.9]:
 			state.abilities.effects.clear()
 			_standing_effect(kind, Vector2(20, 20))

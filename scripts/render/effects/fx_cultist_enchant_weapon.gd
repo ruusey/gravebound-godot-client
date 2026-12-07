@@ -7,6 +7,10 @@ extends RefCounted
 ## meet at the centre in a violet-crimson flash, and a blade of light
 ## stands up out of it, burning violet, shedding crimson motes upward
 ## before it fades.
+##
+## In the 2.5D view (FxStanding) the blade stands up out of the body, its
+## motes climbing off it; the runes wheel round the feet and meet in the
+## flash on the floor.
 
 const VIOLET := Color("a855f7")
 const VIOLET_DARK := Color("3b0f5c")
@@ -23,12 +27,44 @@ const GLYPHS := [
 ]
 
 
-static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, _elapsed_ms: int) -> void:
+static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, colour: Color, elapsed_ms: int) -> void:
+	ground(canvas, fx, progress, colour, elapsed_ms)
+	_blade(canvas, fx["pos"], _radius(fx), progress, FxKit.seed_of(fx))
+
+
+## The 2.5D view's halves of draw (FxStanding): the runes wheel round the
+## feet and meet in the flash on the floor...
+static func ground(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, _elapsed_ms: int) -> void:
 	var at: Vector2 = fx["pos"]
-	var radius: float = maxf(fx["radius"], 20.0)
+	var radius := _radius(fx)
 	_runes(canvas, at, radius, progress)
 	_flash(canvas, at, radius, progress)
-	_blade(canvas, at, radius, progress, FxKit.seed_of(fx))
+
+
+## ...and the blade stands up out of the body. The flat view's `pos` is the
+## body's middle, the billboard's the floor, so it is drawn BODY_MID higher.
+static func raised(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, _elapsed_ms: int) -> void:
+	var middle: Vector2 = fx["pos"] - Vector2(0.0, FxStanding.BODY_MID)
+	_blade(canvas, middle, _radius(fx), progress, FxKit.seed_of(fx))
+
+
+## How far the blade and its motes reach: (half their width, their height
+## off the floor).
+static func standing_size(fx: Dictionary) -> Vector2:
+	var radius := _radius(fx)
+	return Vector2(_blade_width(radius) * 2.0 + 4.0, FxStanding.BODY_MID + _blade_length(radius) + radius * 0.6 + 4.0)
+
+
+static func _radius(fx: Dictionary) -> float:
+	return maxf(fx["radius"], 20.0)
+
+
+static func _blade_length(radius: float) -> float:
+	return clampf(radius * 1.3, 26.0, 72.0)
+
+
+static func _blade_width(radius: float) -> float:
+	return clampf(radius * 0.22, 6.0, 14.0)
 
 
 ## The orbit: in fast at the start, then wheeling inward ever quicker until
@@ -75,14 +111,15 @@ static func _flash(canvas: CanvasItem, at: Vector2, radius: float, progress: flo
 
 
 ## The blade of light rising out of the flash: a violet wedge with a pale
-## core and a crimson guard, motes climbing off it as it burns out.
+## core and a crimson guard, motes climbing off it as it burns out. `at` is
+## the body's middle.
 static func _blade(canvas: CanvasItem, at: Vector2, radius: float, progress: float, seed: int) -> void:
 	var rise := FxKit.ease_out(FxKit.phase(progress, MEET, MEET + 0.12))
 	if rise <= 0.0:
 		return
 	var alpha := 1.0 - FxKit.phase(progress, 0.8, 1.0)
-	var length := clampf(radius * 1.3, 26.0, 72.0) * rise
-	var width := clampf(radius * 0.22, 6.0, 14.0)
+	var length := _blade_length(radius) * rise
+	var width := _blade_width(radius)
 	var hilt := at + Vector2(0.0, width * 0.8)
 	var tip := hilt + Vector2(0.0, -length)
 	FxKit.taper(canvas, hilt, tip, width * 2.4, 0.0, Color(VIOLET, alpha * 0.3))

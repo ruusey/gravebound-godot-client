@@ -9,7 +9,7 @@ extends RefCounted
 const DESCRIPTIONS := {
 	1: "Heals 1.5% of damage dealt on basic attack hits, up to 4% of max HP per second.",
 	2: "+15% chance per shot to deal double damage.",
-	3: "Splits your basic attack into 2 spread projectiles.",
+	3: "Splits your basic attack into 2 spread projectiles at 75% damage each.",
 	4: "Basic attacks poison targets for 4s.",
 	5: "Basic attacks slow targets for 2s.",
 	6: "Reflects 20% of damage taken back to enemy attackers.",
@@ -35,7 +35,7 @@ const SOCKET_SLOTS := {
 ## sends, and counting it here would count it twice.
 const SHOT_EFFECTS := {
 	2: {"crit_pct": 15},
-	3: {"extra_projectiles": 1},
+	3: {"extra_projectiles": 1, "damage_pct": -25},
 	7: {"damage_pct": 15},
 }
 

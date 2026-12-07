@@ -6,6 +6,9 @@ extends RefCounted
 ## a spark running along it. Over the foe two rapiers swing in and cross
 ## with a clash of light, and a crimson dueling circle draws itself round it,
 ## tick-marked like a fencing piste, before everything fades but the circle.
+##
+## In the 2.5D view (FxStanding) the rapiers cross on a billboard standing at
+## the foe, over its head; the thread and the circle lie on the floor.
 
 const GOLD := Color("f4d27a")
 const IVORY := Color("fff6e0")
@@ -14,14 +17,47 @@ const STEEL := Color("c9d3de")
 const TICKS := 12
 
 
-static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, _elapsed_ms: int) -> void:
-	var from: Vector2 = fx["pos"]
-	var foe := FxKit.line_end(fx, 96.0)
-	var radius: float = clampf(fx["radius"], 20.0, 80.0)
-	var fade := 1.0 - FxKit.phase(progress, 0.75, 1.0)
-	_thread(canvas, from, foe, progress)
-	_circle(canvas, foe, radius, progress, fade)
-	_blades(canvas, foe + Vector2(0.0, -radius * 0.55), radius * 0.6, progress, fade)
+static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, colour: Color, elapsed_ms: int) -> void:
+	ground(canvas, fx, progress, colour, elapsed_ms)
+	var radius := _radius(fx)
+	_blades(canvas, anchor(fx, progress) + Vector2(0.0, -radius * 0.55), radius * 0.6, progress, _fade(progress))
+
+
+## The 2.5D view's halves of draw (FxStanding): the thread runs along the
+## floor to the foe and the circle draws itself round its feet...
+static func ground(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, _elapsed_ms: int) -> void:
+	var foe := anchor(fx, progress)
+	_thread(canvas, fx["pos"], foe, progress)
+	_circle(canvas, foe, _radius(fx), progress, _fade(progress))
+
+
+## ...and the rapiers cross over its head. The flat view's foe is its body's
+## middle, the billboard's the floor, so they are drawn BODY_MID higher.
+static func raised(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, _elapsed_ms: int) -> void:
+	var radius := _radius(fx)
+	var over := anchor(fx, progress) - Vector2(0.0, FxStanding.BODY_MID + radius * 0.55)
+	_blades(canvas, over, radius * 0.6, progress, _fade(progress))
+
+
+## The rapiers stand at the foe.
+static func anchor(fx: Dictionary, _progress: float) -> Vector2:
+	return FxKit.line_end(fx, 96.0)
+
+
+## How far the rapiers and their clash reach: (half their width, their
+## height off the floor).
+static func standing_size(fx: Dictionary) -> Vector2:
+	var radius := _radius(fx)
+	var size := radius * 0.6
+	return Vector2(size * 1.4 + 4.0, FxStanding.BODY_MID + radius * 0.55 + size * 1.4 + 4.0)
+
+
+static func _radius(fx: Dictionary) -> float:
+	return clampf(fx["radius"], 20.0, 80.0)
+
+
+static func _fade(progress: float) -> float:
+	return 1.0 - FxKit.phase(progress, 0.75, 1.0)
 
 
 ## A gold thread from the Duelist to the foe, laid down in the first

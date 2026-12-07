@@ -76,7 +76,9 @@ static func _parse_spin(fx: Variant) -> Dictionary:
 
 ## The group's particle effects and its afterimage, resolved once:
 ## `trail`, `impact` and `muzzle` are the raw fx entries of that type (or
-## {}), and `afterimage` is the group's trailColor, transparent when it has
+## {}), `trigger` a trap's ring (TrapRings), `landing` how long its shots
+## stay hidden (landing_ms), and `afterimage` is the group's
+## trailColor, transparent when it has
 ## none. The particles are the web client's data-driven fx list; the
 ## afterimage is a separate group property, five tinted copies behind a
 ## straight shot, that the same four groups mostly also carry.
@@ -86,8 +88,24 @@ func fx(group_id: int) -> Dictionary:
 	return _fx[group_id]
 
 
+## How long after it appears a group's shot stays hidden: a thrown trap is on
+## the ground the moment it is cast (the server's, and our prediction of it),
+## while the cast effect that carries it is still in the air -- shown at once,
+## it lay there under its own throw, and the throw's landing came down on it.
+## Its fx says {"type": "landing", "delayMs": ...}, the throw's flight time.
+func landing_ms(group_id: int) -> int:
+	return int(fx(group_id)["landing"].get("delayMs", 0))
+
+
+## Whether `bullet` is still on its way down (landing_ms), at `now_ms` on the
+## clock its created_ms was read from (the realm's).
+func landing(bullet: Projectile, now_ms: int) -> bool:
+	var delay := landing_ms(bullet.group_id)
+	return delay > 0 and now_ms - bullet.created_ms < delay
+
+
 static func _parse_fx(group: Dictionary) -> Dictionary:
-	var out := {"trail": {}, "impact": {}, "muzzle": {}, "afterimage": Color.TRANSPARENT}
+	var out := {"trail": {}, "impact": {}, "muzzle": {}, "trigger": {}, "landing": {}, "afterimage": Color.TRANSPARENT}
 	var entries: Variant = group.get("fx")
 	if entries is Array:
 		for entry in entries:

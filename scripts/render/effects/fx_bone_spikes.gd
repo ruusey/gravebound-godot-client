@@ -7,6 +7,12 @@ extends RefCounted
 ## dark edge and a shadowed side, overshooting its height as it breaks the
 ## surface and flinging clods of dirt off its base. They hold, then sink
 ## back into the ground over the last fifth.
+##
+## In the 2.5D view (FxStanding) the darkened earth and the hole under each
+## spike lie on the floor, and the spikes and their clods stand up out of the
+## ground across a billboard: each at its sideways place in the ring, the
+## farther ones drawn first and a little smaller so the near ones stand over
+## them.
 
 const IVORY := Color("efe6c8")
 const EDGE := Color("2a2216")
@@ -79,20 +85,73 @@ static func fang(base: Vector2, width: float, height: float, lean: float) -> Arr
 static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, _elapsed_ms: int) -> void:
 	var at: Vector2 = fx["pos"]
 	var radius: float = maxf(fx["radius"], 16.0)
-	var ground := clampf(progress / 0.08, 0.0, 1.0) * clampf((1.0 - progress) / 0.2, 0.0, 1.0)
-	CircleStamp.disc(canvas, at, radius * 1.05, Color(Color.BLACK, ground * 0.28))
-	CircleStamp.disc(canvas, at, radius * 0.6, Color(DIRT, ground * 0.25))
+	var earth := _earth_alpha(progress)
+	_earth(canvas, at, radius, earth)
 	for i in depth_order(radius):
 		var base := at + spike_offset(radius, i)
-		var start := delay(radius, i)
-		var up := rise(progress, start)
-		var height := spike_height(radius, i)
-		var width := height * 0.22
-		CircleStamp.disc(canvas, base, width * 1.5, Color(DIRT, ground * 0.85))
-		# A spike barely out of the ground is a sliver the triangulator rejects.
-		if height * up > 3.0:
-			_spike(canvas, base, width, height * up, sin(i * 1.9) * 0.3, ground)
-		_clods(canvas, base, width, (progress - start) / (RISE * 2.0), ground)
+		_hole(canvas, base, radius, i, earth)
+		_erupt(canvas, base, radius, i, progress, earth, 1.0)
+
+
+## The 2.5D view's halves of draw (FxStanding): the darkened earth and the
+## holes the spikes break out of lie on the floor...
+static func ground(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, _elapsed_ms: int) -> void:
+	var at: Vector2 = fx["pos"]
+	var radius: float = maxf(fx["radius"], 16.0)
+	var earth := _earth_alpha(progress)
+	_earth(canvas, at, radius, earth)
+	for i in depth_order(radius):
+		_hole(canvas, at + spike_offset(radius, i), radius, i, earth)
+
+
+## ...and the spikes stand on the billboard's ground line, each at its
+## sideways place in the ring. A billboard is one flat plane, so the ring's
+## depth is told by drawing back to front and shrinking the far side a little.
+static func raised(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, _elapsed_ms: int) -> void:
+	var at: Vector2 = fx["pos"]
+	var radius: float = maxf(fx["radius"], 16.0)
+	var earth := _earth_alpha(progress)
+	for i in depth_order(radius):
+		var offset := spike_offset(radius, i)
+		var near := clampf(offset.y / (radius * 0.85), -1.0, 1.0)
+		_erupt(canvas, at + Vector2(offset.x, 0.0), radius, i, progress, earth, 0.9 + 0.1 * near)
+
+
+## How far the standing half reaches: (half its width, its height), the
+## widest spike's foot and lean and the tallest one's overshoot.
+static func standing_size(fx: Dictionary) -> Vector2:
+	var radius: float = maxf(fx["radius"], 16.0)
+	var tallest := clampf(radius * 0.55, 14.0, 48.0) * 1.2 * 1.2
+	return Vector2(radius * 0.92 + tallest * 0.55 + 8.0, tallest + 8.0)
+
+
+## How dark the earth is: in over the first 8%, out over the last fifth.
+static func _earth_alpha(progress: float) -> float:
+	return clampf(progress / 0.08, 0.0, 1.0) * clampf((1.0 - progress) / 0.2, 0.0, 1.0)
+
+
+static func _earth(canvas: CanvasItem, at: Vector2, radius: float, a: float) -> void:
+	CircleStamp.disc(canvas, at, radius * 1.05, Color(Color.BLACK, a * 0.28))
+	CircleStamp.disc(canvas, at, radius * 0.6, Color(DIRT, a * 0.25))
+
+
+## The dirt hole spike `i` breaks out of.
+static func _hole(canvas: CanvasItem, base: Vector2, radius: float, i: int, a: float) -> void:
+	CircleStamp.disc(canvas, base, spike_height(radius, i) * 0.22 * 1.5, Color(DIRT, a * 0.85))
+
+
+## Spike `i` rising on `base`, `scale` times its size, and the dirt flung
+## off it as it breaks through.
+static func _erupt(canvas: CanvasItem, base: Vector2, radius: float, i: int, progress: float, a: float,
+		scale: float) -> void:
+	var start := delay(radius, i)
+	var up := rise(progress, start)
+	var height := spike_height(radius, i) * scale
+	var width := height * 0.22
+	# A spike barely out of the ground is a sliver the triangulator rejects.
+	if height * up > 3.0:
+		_spike(canvas, base, width, height * up, sin(i * 1.9) * 0.3, a)
+	_clods(canvas, base, width, (progress - start) / (RISE * 2.0), a)
 
 
 static func _spike(canvas: CanvasItem, base: Vector2, width: float, height: float, lean: float,

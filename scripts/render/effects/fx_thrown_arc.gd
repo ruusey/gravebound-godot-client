@@ -10,6 +10,9 @@ extends RefCounted
 ## The path is the web client's parabola: straight from end to end, lifted
 ## by 4h·f·(1-f) where the peak h is half the throw's length. The trail is
 ## twenty segments up to the head, thickening and brightening toward it.
+## In the 2.5D view the lift is real height instead (FxStanding): the thing
+## flies on a billboard over its shadow, and the trail, a line up the
+## screen, is left to the flat view.
 
 const STEPS := 20
 
@@ -25,7 +28,59 @@ static func arc_height(from: Vector2, to: Vector2) -> float:
 
 ## Where the thrown thing is `f` of the way along, 0..1.
 static func point(from: Vector2, to: Vector2, f: float) -> Vector2:
-	return from + (to - from) * f - Vector2(0.0, 4.0 * arc_height(from, to) * f * (1.0 - f))
+	return from + (to - from) * f - Vector2(0.0, lift(from, to, f))
+
+
+## How high over the floor the thrown thing is `f` of the way along: the
+## flat view draws this as a rise up the screen, the 2.5D view as height.
+static func lift(from: Vector2, to: Vector2, f: float) -> float:
+	return 4.0 * arc_height(from, to) * f * (1.0 - f)
+
+
+# ── The 2.5D view (FxStanding): the thrown thing on a billboard over its shadow ──
+
+## The billboard's thing stands this far over the floor at either end of the
+## throw, about a hand's height, so it leaves and lands at the thrower's side
+## rather than at their feet.
+const HAND := 14.0
+## Room each side of the thrown thing on its billboard.
+const THING := 24.0
+
+
+## FxStanding's anchor for a throw that flies the whole effect: the floor
+## under the thing.
+static func anchor(fx: Dictionary, progress: float) -> Vector2:
+	return under(fx, minf(progress, 1.0))
+
+
+## The floor point under the thing `f` of the way along.
+static func under(fx: Dictionary, f: float) -> Vector2:
+	var from: Vector2 = fx["pos"]
+	return from.lerp(FxKit.line_end(fx), f)
+
+
+## The thing's place on its billboard `f` of the way along: over its anchor
+## by the arc, at hand height at the ends.
+static func aloft(fx: Dictionary, f: float) -> Vector2:
+	var from: Vector2 = fx["pos"]
+	var to := FxKit.line_end(fx)
+	return under(fx, f) - Vector2(0.0, HAND + lift(from, to, f))
+
+
+## FxStanding's size: wide enough for the thing, tall enough for the peak.
+static func standing_size(fx: Dictionary) -> Vector2:
+	var from: Vector2 = fx["pos"]
+	return Vector2(THING, HAND + arc_height(from, FxKit.line_end(fx)) + THING)
+
+
+## The thing's shadow on the floor `f` of the way along: darker and tighter
+## the nearer the ground it is.
+static func shadow(canvas: CanvasItem, fx: Dictionary, f: float, size: float) -> void:
+	var from: Vector2 = fx["pos"]
+	var to := FxKit.line_end(fx)
+	var peak := maxf(arc_height(from, to), 1.0)
+	var low := 1.0 - lift(from, to, f) / peak
+	CircleStamp.disc(canvas, under(fx, f), size * (0.7 + 0.3 * low), Color(0.0, 0.0, 0.0, 0.18 + 0.22 * low))
 
 
 ## How far along the trail a segment ending at `f1` is, 0 at the thrower

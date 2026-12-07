@@ -428,7 +428,7 @@ func test_projectile_fx_resolves_the_trail_impact_and_afterimage():
 	assert_eq(data.projectiles_art.fx(22)["trail"], {"type": "trail", "particle": "spark"}, "beside a spin")
 	assert_eq(data.projectiles_art.fx(20)["trail"], {}, "a spin alone")
 	assert_eq(data.projectiles_art.fx(9999), {"trail": {}, "impact": {}, "muzzle": {},
-		"afterimage": Color.TRANSPARENT})
+		"trigger": {}, "landing": {}, "afterimage": Color.TRANSPARENT})
 	assert_same(data.projectiles_art.fx(24), spark, "resolved once and cached")
 
 

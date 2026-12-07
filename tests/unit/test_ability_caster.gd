@@ -125,7 +125,7 @@ func test_a_projectile_group_is_predicted_from_the_caster():
 	assert_lt(id, 0, "a local id, out of the server's space")
 	var bullet: Projectile = state.projectiles.bullets[id]
 	assert_eq(bullet["group_id"], 12)
-	assert_eq(bullet["pos"], state.local.position, "from the caster")
+	assert_eq(bullet["pos"], _centre() - Vector2(4, 4), "from the caster's centre, centred by its size")
 	assert_almost_eq(bullet["angle"], ProjectileAngle.aim(_centre(), target), 0.0001, "aimed at the point")
 	# The content says [12] as a float; a flag test on the bullet must still
 	# find it, or a predicted wall draws as a straight shot.
@@ -133,14 +133,17 @@ func test_a_projectile_group_is_predicted_from_the_caster():
 
 
 func test_cursor_spawned_shots_and_homing_ones():
-	# Supernova's group: one shot that spawns at the point on its own preset
-	# heading, and one homing shot that is left to the server.
-	var target := _centre() + Vector2(100, 0)
+	# Supernova's group: one shot that spawns at the point, turned by the aim
+	# plus its preset angle as the server turns it, and one homing shot that
+	# is left to the server. Aimed off the x axis, so a prediction that left
+	# the aim out (the doubled bear trap) can't pass.
+	var target := _centre() + Vector2(60, 80)
 	caster.cast(2, target)
 	assert_eq(state.projectiles.bullets.size(), 1)
 	var bullet: Projectile = state.projectiles.bullets.values()[0]
-	assert_eq(bullet["pos"], target - Vector2.ONE * GameConstants.PLAYER_SIZE * 0.5)
-	assert_almost_eq(bullet["angle"], PI / 2.0, 0.0001, "the preset heading, not the aim")
+	assert_eq(bullet["pos"], target - Vector2(4, 4), "at the point, centred by its size")
+	assert_almost_eq(bullet["angle"], ProjectileAngle.aim(_centre(), target) + PI / 2.0, 0.0001,
+		"the aim plus the preset angle")
 	assert_false(ProjectileKind.HOMING in bullet["flags"])
 
 

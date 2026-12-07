@@ -133,11 +133,15 @@ func cast(slot: int, target: Vector2) -> bool:
 	return true
 
 
-## The projectiles the cast fires, drawn now rather than a round trip later.
-## The server's two spawn rules: a TARGET_PLAYER projectile leaves the caster
-## aimed at the point, anything else spawns at the point on its own preset
-## heading. A homing shot is left to the server, whose copy would otherwise
-## snap and flip the prediction the moment it arrived.
+## The projectiles the cast fires, drawn now rather than a round trip later,
+## exactly where the server puts them (ServerAbilityHelper): a TARGET_PLAYER
+## projectile leaves the caster's centre, anything else is placed at the
+## point, each centred there by its own size, and every one is turned by the
+## aim plus its preset angle -- a trap laid at the point too. The server's
+## copy claims this one by its angle, so a heading off by more than the
+## claim's tolerance left both on screen: two traps, a little apart and
+## turned differently. A homing shot is left to the server, whose copy would
+## otherwise snap and flip the prediction the moment it arrived.
 func _predict(ability_id: int, centre: Vector2, target: Vector2) -> void:
 	var group_id := content.abilities.projectile_group(ability_id)
 	if group_id == 0:
@@ -147,7 +151,6 @@ func _predict(ability_id: int, centre: Vector2, target: Vector2) -> void:
 		return
 	var shot := state.projectiles.claim_shot_number()
 	var aimed := ProjectileAngle.aim(centre, target)
-	var half := Vector2.ONE * GameConstants.PLAYER_SIZE * 0.5
 	var now := state.abilities.now()
 	for i in definitions.size():
 		var definition: Dictionary = definitions[i]
@@ -155,8 +158,9 @@ func _predict(ability_id: int, centre: Vector2, target: Vector2) -> void:
 		if ProjectileKind.HOMING in Array(definition.get("flags", [])).map(func(flag: Variant) -> int: return int(flag)):
 			continue
 		var at_caster := int(definition.get("positionMode", 0)) == 0
-		var origin := state.local.position if at_caster else target - half
-		var angle := float(definition.get("angle", 0.0)) + (aimed if at_caster else 0.0)
+		var half := Vector2.ONE * float(int(definition.get("size", 8)) / 2)
+		var origin := (centre if at_caster else target) - half
+		var angle := float(definition.get("angle", 0.0)) + aimed
 		var local_id := -(shot * 100 + i)
 		state.projectiles.add_prediction(local_id, Projectile.predicted_shot(local_id, group_id, origin,
 			angle, definition, now))

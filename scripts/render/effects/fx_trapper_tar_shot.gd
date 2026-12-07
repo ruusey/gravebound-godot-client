@@ -1,104 +1,94 @@
 class_name FxTrapperTarShot
 extends RefCounted
 
-## TRAPPER_TAR_SHOT (88): a glob of tar spat from the Trapper (`pos`) in a
-## lobbed arc to `target`. The glob wobbles as it flies, stringy drips
-## falling off behind it; it lands with a heavy splat -- an irregular black
-## splash with a glossy amber sheen, droplets thrown out round it that
-## land as spots -- and the sticky puddle lingers, a slow bubble rising in
-## it, as everything sinks away.
+## TRAPPER_TAR_SHOT (88): the muzzle blast of the Trapper's tar shot, fired
+## from `pos` straight at `target`. The shot itself is the projectile, which
+## flies dead straight trailing its black tar smoke (projectile group 1019's
+## "tar" trail); this is only what the firing leaves at the Trapper: a gout
+## of pitch-black smoke billowing out along the aim and rising as it thins,
+## an amber flash at the muzzle, a scorch of tar on the ground there, and a
+## spray of tar flecks spat straight down the line after the shot. Nothing
+## arcs: the shot used to be drawn as a glob lobbed in a high arc, which read
+## as a grenade and doubled the real, straight projectile.
+##
+## In the 2.5D view (FxStanding) the smoke and the flash stand at the muzzle,
+## at hand height, and the scorch and the flecks lie on the floor.
 
-const TAR := Color("16120e")
-const PITCH := Color("2e241a")
-const AMBER := Color("d89a3a")
-const GLOSS := Color("fff0c8")
-const FLIGHT := 0.4
-const LOBES := 9
+const TAR := Color("0c0a08")
+const PITCH := Color("241c14")
+const SMOKE := Color("38302a")
+const AMBER := Color("e0a040")
+const MUZZLE := 18.0
+## A shot leaves the body about this high off the floor (FxThrownArc.HAND).
+const HAND := 14.0
+const PUFFS := 7
+const FLECKS := 6
 
 
-static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, _elapsed_ms: int) -> void:
+static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, colour: Color, elapsed_ms: int) -> void:
+	ground(canvas, fx, progress, colour, elapsed_ms)
+	_smoke(canvas, fx, progress, anchor(fx, progress), _aim(fx))
+
+
+## The 2.5D view's halves (FxStanding): the scorch and the flecks spat down
+## the line lie on the floor...
+static func ground(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, _elapsed_ms: int) -> void:
 	var from: Vector2 = fx["pos"]
-	var to := FxKit.line_end(fx)
-	var size: float = clampf(fx["radius"], 16.0, 48.0)
-	var seed := FxKit.seed_of(fx)
-	if progress < FLIGHT:
-		_glob_flight(canvas, fx, from, to, size, progress / FLIGHT)
-	else:
-		_splat(canvas, to, size, (progress - FLIGHT) / (1.0 - FLIGHT), seed)
-
-
-## A point on the lob, `f` 0..1 along it.
-static func _lob(from: Vector2, to: Vector2, f: float) -> Vector2:
-	var height := maxf(24.0, from.distance_to(to) * 0.3)
-	return from.lerp(to, f) + Vector2(0.0, -height * 4.0 * f * (1.0 - f))
-
-
-## In flight: a wobbling glob with a gloss fleck and drips stringing off.
-static func _glob_flight(canvas: CanvasItem, fx: Dictionary, from: Vector2, to: Vector2, size: float,
-		t: float) -> void:
-	var at := _lob(from, to, t)
+	var aim := _aim(fx)
+	var muzzle := from + aim * MUZZLE
+	var fade := 1.0 - FxKit.phase(progress, 0.55, 1.0)
+	var splash := FxKit.ease_out(FxKit.phase(progress, 0.0, 0.2))
+	CircleStamp.disc(canvas, muzzle + aim * 6.0, 10.0 * splash, Color(TAR, 0.45 * fade))
 	var rng := FxKit.rng_seeded(FxKit.seed_of(fx))
-	for i in 5:
-		var born := rng.randf_range(0.0, 0.8)
-		var age := (t - born) * 2.5
+	var across := aim.orthogonal()
+	var fly := FxKit.ease_out(FxKit.phase(progress, 0.0, 0.6))
+	for i in FLECKS:
+		var reach := rng.randf_range(40.0, 110.0)
+		var side := rng.randf_range(-5.0, 5.0)
+		var at := muzzle + aim * reach * fly + across * side * fly
+		Fx.line(canvas, at - aim * 5.0, at, 2.5, Color(TAR, 0.85 * fade))
+
+
+## ...and the smoke billows out and up at the muzzle, round its flash.
+static func raised(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, _elapsed_ms: int) -> void:
+	# At hand height, billowing straight up: a billboard turns with the camera,
+	# so a sideways drift toward the shot would point the wrong way once the
+	# view is orbited. The flecks on the floor show the aim.
+	_smoke(canvas, fx, progress, anchor(fx, progress) - Vector2(0.0, HAND), Vector2.ZERO)
+
+
+static func _smoke(canvas: CanvasItem, fx: Dictionary, progress: float, muzzle: Vector2, drift: Vector2) -> void:
+	var flash := 1.0 - FxKit.phase(progress, 0.0, 0.18)
+	if flash > 0.0:
+		Fx.dot(canvas, muzzle, 9.0 * flash, Color(AMBER, 0.7 * flash))
+		Fx.dot(canvas, muzzle, 4.0 * flash, Color(Color.WHITE, 0.8 * flash))
+	var rng := FxKit.rng_seeded(FxKit.seed_of(fx) + 1)
+	for i in PUFFS:
+		var born := float(i) / PUFFS * 0.35
+		var age := FxKit.phase(progress, born, born + 0.65)
 		if age <= 0.0 or age >= 1.0:
 			continue
-		var drop := _lob(from, to, born) + Vector2(0.0, 30.0 * age * age)
-		Fx.line(canvas, drop - Vector2(0.0, 4.0), drop, 2.5, Color(TAR, 1.0 - age))
-		Fx.dot(canvas, drop, 4.0, Color(TAR, 1.0 - age))
-	var wobble := sin(t * 30.0) * 0.2
-	var glob := size * 0.35
-	var points: Array = []
-	for i in 12:
-		var angle := TAU * i / 12.0
-		var squish := 1.0 + wobble * cos(angle * 2.0)
-		points.append(at + Vector2(cos(angle) * glob * squish, sin(angle) * glob / squish))
-	Fx.polygon(canvas, points, Color(TAR, 1.0))
-	Fx.dot(canvas, at + Vector2(-glob * 0.3, -glob * 0.35), glob * 0.6, Color(AMBER, 0.6))
-	Fx.dot(canvas, at + Vector2(-glob * 0.35, -glob * 0.4), glob * 0.25, Color(GLOSS, 0.9))
+		var out := FxKit.ease_out(age)
+		var spread := rng.randf_range(-0.5, 0.5)
+		var at := muzzle + drift * (8.0 + 26.0 * out + spread * 10.0) \
+			+ Vector2(spread * 8.0, -22.0 * age * age - 4.0 * out)
+		var size := 5.0 + 9.0 * out
+		var alpha := (1.0 - age) * 0.85
+		Fx.dot(canvas, at, size, Color(PITCH, alpha))
+		Fx.dot(canvas, at + Vector2(-size * 0.25, -size * 0.25), size * 0.6, Color(SMOKE, alpha * 0.7))
 
 
-## The splat: a lobed puddle that slaps out fast, droplets thrown out that
-## land as spots, a gloss sheen, a bubble rising late, then sinking away.
-static func _splat(canvas: CanvasItem, at: Vector2, size: float, t: float, seed: int) -> void:
-	var slap := FxKit.ease_out(FxKit.phase(t, 0.0, 0.15))
-	var fade := 1.0 - FxKit.phase(t, 0.7, 1.0)
-	if slap < 0.05:
-		return
-	var rng := FxKit.rng_seeded(seed)
-	var points: Array = []
-	for i in LOBES * 2:
-		var angle := TAU * i / (LOBES * 2)
-		var reach := size * (1.0 if i % 2 == 0 else 0.7) * rng.randf_range(0.75, 1.15) * slap
-		points.append(at + Vector2(cos(angle) * reach, sin(angle) * reach * 0.6))
-	Fx.polygon(canvas, points, Color(PITCH, 0.9 * fade))
-	var inner: Array = []
-	for p: Vector2 in points:
-		inner.append(at + (p - at) * 0.8)
-	Fx.polygon(canvas, inner, Color(TAR, fade))
-	Fx.arc(canvas, at + Vector2(-size * 0.1, -size * 0.08), PI * 1.1, PI * 1.6, size * 0.45 * slap, 6, 3.0,
-		Color(AMBER, 0.7 * fade))
-	Fx.dot(canvas, at + Vector2(-size * 0.3, -size * 0.2), 4.0 * slap, Color(GLOSS, 0.9 * fade))
-	_droplets(canvas, at, size, t, fade, rng)
-	var bubble := FxKit.phase(t, 0.4, 0.75)
-	if bubble > 0.0 and bubble < 1.0:
-		var spot := at + Vector2(size * 0.2, size * 0.05)
-		if bubble < 0.8:
-			Fx.dot(canvas, spot, 3.0 + 7.0 * bubble, Color(PITCH, fade))
-			Fx.dot(canvas, spot + Vector2(-1.5, -2.0), 2.5, Color(GLOSS, 0.8 * fade))
-		else:
-			Fx.ring(canvas, spot, 6.0 + 6.0 * (bubble - 0.8) * 5.0, 2.0, Color(AMBER, (1.0 - bubble) * 5.0 * fade))
-	var flash := 1.0 - FxKit.phase(t, 0.0, 0.2)
-	Fx.ring(canvas, at, size * (0.4 + 0.9 * (1.0 - flash)), 3.0, Color(AMBER, flash * 0.6))
+## The smoke stands at the muzzle, just ahead of the Trapper along the aim.
+static func anchor(fx: Dictionary, _progress: float) -> Vector2:
+	var from: Vector2 = fx["pos"]
+	return from + _aim(fx) * MUZZLE
 
 
-## Droplets thrown up out of the splat, landing as small spots that stay.
-static func _droplets(canvas: CanvasItem, at: Vector2, size: float, t: float, fade: float,
-		rng: RandomNumberGenerator) -> void:
-	var fly := FxKit.phase(t, 0.0, 0.3)
-	for i in 8:
-		var angle := rng.randf_range(0.0, TAU)
-		var dist := size * rng.randf_range(1.0, 1.6)
-		var land := at + Vector2(cos(angle) * dist, sin(angle) * dist * 0.6)
-		var pos := at.lerp(land, fly) + Vector2(0.0, -size * 0.5 * 4.0 * fly * (1.0 - fly))
-		Fx.dot(canvas, pos, 5.0 if fly < 1.0 else 6.0, Color(TAR, fade))
+static func standing_size(_fx: Dictionary) -> Vector2:
+	return Vector2(56.0, HAND + 48.0)
+
+
+static func _aim(fx: Dictionary) -> Vector2:
+	var from: Vector2 = fx["pos"]
+	var to := FxKit.line_end(fx)
+	return (to - from).normalized() if to != from else Vector2.RIGHT

@@ -119,7 +119,7 @@ const MAP_CHUNK_BUILDS_PER_FRAME := 8
 ## the floor), the largest side of each one's canvas, and how far below its
 ## ground line it draws -- that strip sinks under the floor, so a foot that dips
 ## a little lower is hidden rather than cut flat.
-const MAX_STANDING := 8
+const MAX_STANDING := 16
 const STANDING_MAX_PX := 1024
 const STANDING_SINK := 8.0
 const GROUND_VIEWPORT_PX := 2048
@@ -277,6 +277,7 @@ var _fx_slot_root: Node2D
 var _fx_slots: Array[EffectSlot] = []
 var _fx_particles: ParticleRenderer
 var _fx_chips: HitBurstRenderer
+var _fx_traps: TrapRingLayer
 ## Players' Auras (cosmetic effects; not status effects), drawn on the ground effects plane.
 var _auras := CosmeticEffects.new()
 var _auras_under := CosmeticEffectLayer.new()
@@ -308,7 +309,7 @@ var _torch_energy := TORCH_ENERGY * (1.0 if OS.has_feature("web") else 1.5)
 var _lava_energy := 1.0 if OS.has_feature("web") else NATIVE_LAVA_ENERGY
 ## Effect target: native renders the cast animations at 2048, web at 1024.
 var _fx_px := 1024 if OS.has_feature("web") else 2048
-var _max_standing := 4 if OS.has_feature("web") else MAX_STANDING
+var _max_standing := 6 if OS.has_feature("web") else MAX_STANDING
 ## The smoothed point the camera orbits. INF until the first frame, when it snaps
 ## to the player; thereafter it eases toward them (see CAM_FOLLOW_RATE).
 var _cam_follow := Vector2(INF, INF)
@@ -1049,12 +1050,14 @@ func _place_projectiles(centre: Vector2) -> void:
 	var trail_budget := 0 if OS.has_feature("web") else BulletRenderer.AFTERIMAGE_BUDGET
 	var visibility := BulletVisibility.of(state)
 	var art := content.projectiles_art
+	var realm_now := state.abilities.now()
 	for bullet: Projectile in state.projectiles.bullets.values():
 		var traits := bullet.traits
 		if traits < 0:
 			traits = ProjectileKind.traits(bullet)
-		# The wielder's swing animation stands in for a melee arc.
-		if traits & ProjectileKind.TRAIT_MELEE_SWING or visibility.hides(bullet):
+		# The wielder's swing animation stands in for a melee arc; a thrown trap
+		# shows once its throw lands (ProjectileArt.landing_ms).
+		if traits & ProjectileKind.TRAIT_MELEE_SWING or visibility.hides(bullet) or art.landing(bullet, realm_now):
 			continue
 		var group_id := bullet.group_id
 		var texture := content.projectile_texture(group_id)
@@ -1094,7 +1097,11 @@ func _place_projectiles(centre: Vector2) -> void:
 				var copy_size: float = copy["size"]
 				trails = _emit_trail(trails, texture, copy["at"],
 					Transform2D(rotation, Vector2(copy_size, copy_size), 0.0, Vector2.ZERO), copy["colour"], heading)
-		used = _emit_projectile(used, texture, mid, Transform2D(rotation, Vector2(size, size), 0.0, Vector2.ZERO), heading)
+		# A trap lying in wait lies flat on the floor even under a low camera, where
+		# the moving shots stand up: stood up it read as a sign, not a trap.
+		var lying: bool = not art.fx(group_id)["trigger"].is_empty()
+		used = _emit_projectile(used, texture, mid, Transform2D(rotation, Vector2(size, size), 0.0, Vector2.ZERO), heading,
+			lying)
 	for i in range(used, _projectiles.size()):
 		_projectiles[i].visible = false
 		_projectile_shadows[i].visible = false
@@ -1105,7 +1112,8 @@ func _place_projectiles(centre: Vector2) -> void:
 ## `shape` takes the sprite's unit square (x right, y down, centred) to world pixels,
 ## exactly as the flat view draws it. A shadow shows only under an upright shot: a
 ## flat one lies on its own.
-func _emit_projectile(index: int, texture: Texture2D, xz: Vector2, shape: Transform2D, heading: Vector2) -> int:
+func _emit_projectile(index: int, texture: Texture2D, xz: Vector2, shape: Transform2D, heading: Vector2,
+		lying := false) -> int:
 	while _projectiles.size() <= index:
 		var made := _sprite_node(BaseMaterial3D.BILLBOARD_DISABLED)
 		_sprite_root.add_child(made)
@@ -1128,12 +1136,13 @@ func _emit_projectile(index: int, texture: Texture2D, xz: Vector2, shape: Transf
 				shape.y * (float(texture.get_height()) / float(art_h * scale)), shape.origin)
 	sprite.texture = texture
 	sprite.pixel_size = 1.0 / float(texture.get_height())
-	var origin := _projectile_origin(xz, shape, BULLET_LIFT)
-	sprite.transform = Transform3D(_projectile_basis(texture, drawn, heading, origin), origin)
+	var upright := _bullets_upright and not lying
+	var origin := _projectile_origin(xz, shape, BULLET_LIFT, upright)
+	sprite.transform = Transform3D(_projectile_basis(texture, drawn, heading, origin, upright), origin)
 	sprite.visible = true
 	var shadow := _projectile_shadows[index]
-	shadow.visible = _bullets_upright
-	if _bullets_upright:
+	shadow.visible = upright
+	if upright:
 		shadow.pixel_size = shape.x.length() / float(SHADOW_SIZE)
 		shadow.position = Vector3(xz.x, 0.2, xz.y)
 	return index + 1
@@ -1161,11 +1170,12 @@ func _emit_trail(index: int, texture: Texture2D, xz: Vector2, shape: Transform2D
 ## the camera, turned in the screen plane: it turns by however much the camera bends `heading` on screen at
 ## `at`, so its art rotation (angleOffset, spin) stays relative to where it is seen
 ## going. A ZERO heading keeps the drawn orientation.
-func _projectile_basis(texture: Texture2D, shape: Transform2D, heading: Vector2, at := Vector3.ZERO) -> Basis:
+func _projectile_basis(texture: Texture2D, shape: Transform2D, heading: Vector2, at := Vector3.ZERO,
+		upright := _bullets_upright) -> Basis:
 	var across := shape.x
 	var down := shape.y
 	var basis: Basis
-	if _bullets_upright:
+	if upright:
 		var view := _camera.global_transform.basis
 		if heading != Vector2.ZERO:
 			var turn := _screen_heading(view, heading, at) - heading.angle()
@@ -1195,8 +1205,8 @@ func _screen_heading(view: Basis, heading: Vector2, at: Vector3) -> float:
 
 
 ## On the floor flat; upright, its base on that spot.
-func _projectile_origin(xz: Vector2, shape: Transform2D, lift: float) -> Vector3:
-	return Vector3(xz.x, shape.y.length() * 0.5 if _bullets_upright else lift, xz.y)
+func _projectile_origin(xz: Vector2, shape: Transform2D, lift: float, upright := _bullets_upright) -> Vector3:
+	return Vector3(xz.x, shape.y.length() * 0.5 if upright else lift, xz.y)
 
 
 # ── Cast bars: over the casting player's head, as in the flat view ────────────
@@ -1267,6 +1277,15 @@ class EffectSlot extends Node2D:
 			EffectRenderer.draw_effect(self, fx, now, part)
 
 
+## The traps' trigger rings (TrapRings), on the floor under the trap sprites.
+class TrapRingLayer extends Node2D:
+	var state: RealmState
+	var content: GameData
+
+	func _draw() -> void:
+		TrapRings.paint(self, state, content, ViewRect.of(self), Time.get_ticks_msec())
+
+
 ## The raised half of a standing effect (FxStanding): drawn into a canvas of its
 ## own and shown on a sprite planted at the effect's spot, facing the camera
 ## like the props.
@@ -1297,6 +1316,10 @@ func _build_effect_ground() -> void:
 	_auras_under.effects = _auras
 	_auras_under.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_fx_viewport.add_child(_auras_under)
+	_fx_traps = TrapRingLayer.new()
+	_fx_traps.state = state
+	_fx_traps.content = content
+	_fx_viewport.add_child(_fx_traps)
 	_fx_slot_root = Node2D.new()
 	_fx_viewport.add_child(_fx_slot_root)
 	_fx_chips = HitBurstRenderer.new()
@@ -1356,7 +1379,7 @@ func _update_effects(centre: Vector2) -> void:
 	var abilities := state.abilities
 	var has_fx := _collision.show_collision or not (abilities.effects.is_empty()
 		and abilities.rings.is_empty() and abilities.shields.is_empty() and abilities.local_shield.is_empty()) or state.particles.count > 0 or state.hit_burst.chips.count > 0 \
-		or not _auras.players.is_empty() or _auras.count > 0
+		or not _auras.players.is_empty() or _auras.count > 0 or TrapRings.any(state, content)
 	if has_fx:
 		_fx_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		_fx_camera.position = centre
@@ -1367,7 +1390,7 @@ func _update_effects(centre: Vector2) -> void:
 	else:
 		return
 	_place_effect_slots(centre)
-	for layer: CanvasItem in [_auras_under, _fx_chips, _fx_particles, _fx_renderer, _collision]:
+	for layer: CanvasItem in [_auras_under, _fx_traps, _fx_chips, _fx_particles, _fx_renderer, _collision]:
 		layer.queue_redraw()
 
 
@@ -1394,7 +1417,7 @@ func _place_effect_slots(centre: Vector2) -> void:
 		slot.fx = fx
 		slot.now = now
 		# What stands goes on a billboard, and only its ground half stays here.
-		var parts := FxStanding.parts(fx["type"])
+		var parts := FxStanding.parts_for(fx)
 		slot.part = Callable()
 		if not parts.is_empty() and standing < _max_standing:
 			_stand(standing, fx, now, parts)
@@ -1428,6 +1451,10 @@ func _stand(index: int, fx: Dictionary, now: int, parts: Array) -> void:
 	if standing.viewport.size != px:
 		standing.viewport.size = px
 	var at: Vector2 = fx["pos"]
+	if parts.size() > 3:
+		# A thrown thing's billboard rides under it (FxStanding's anchor).
+		var progress := clampf(float(now - fx["started"]) / maxf(float(fx["duration_ms"]), 1.0), 0.0, 1.0)
+		at = parts[3].call(fx, progress)
 	var corner := Vector2(at.x - reach.x, at.y - reach.y)
 	standing.slot.transform = Transform2D(0.0, Vector2(scale, scale), 0.0, -corner * scale)
 	standing.slot.fx = fx
@@ -1451,13 +1478,23 @@ func _new_standing() -> StandingEffect:
 	standing.viewport.add_child(standing.slot)
 	standing.sprite = Sprite3D.new()
 	standing.sprite.texture = standing.viewport.get_texture()
-	standing.sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	standing.sprite.shaded = false
-	standing.sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
-	standing.sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
 	standing.sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# A transparent 2D viewport's colours come out already multiplied by their
+	# alpha (as on the floor's effect plane): the sprite's own material blended
+	# them as plain alpha, multiplying again, so every soft glow on a standing
+	# effect drew as a dark, muddy smudge instead of light.
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = standing.viewport.get_texture()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_PREMULT_ALPHA
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	material.billboard_keep_scale = true
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	# After the floor's effect plane, so the beam is never painted over by it.
-	standing.sprite.render_priority = 1
+	material.render_priority = 1
+	standing.sprite.material_override = material
 	_sprite_root.add_child(standing.sprite)
 	return standing
 

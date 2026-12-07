@@ -7,6 +7,10 @@ extends RefCounted
 ## (smoke-red outside, orange body, white-gold core) that billow wider with
 ## distance and lick forward, embers spitting off the edges, and a curl of
 ## smoke rolling off the far end as it dies.
+##
+## In the 2.5D view (FxStanding) the smoke rises on a billboard standing at
+## the cone's far end; the cone, the jaws and the embers, all laid along the
+## aim, lie on the floor, the embers without their drift up the screen.
 
 const SMOKE := Color("4a2018")
 const RED := Color("d83a10")
@@ -20,19 +24,80 @@ const SPREAD := 0.42
 
 static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, elapsed_ms: int) -> void:
 	var from: Vector2 = fx["pos"]
-	var to := FxKit.line_end(fx, 96.0)
-	var span := to - from
-	var dir := span.normalized() if span.length() > 1.0 else Vector2.RIGHT
-	var width: float = maxf(fx["radius"], 16.0)
-	# The aim can be the whole cast range away; the breath stays at the mouth.
-	var length := clampf(span.length(), 32.0, width * 3.0)
+	var dir := _dir(fx)
+	var width := _width(fx)
+	var length := _length(fx)
+	_smoke(canvas, from, dir, length, width, progress, FxKit.seed_of(fx))
+	_flames(canvas, fx, progress, elapsed_ms, 1.0)
+
+
+## The 2.5D view's halves of draw (FxStanding): the cone, the jaws and the
+## embers lie along the aim on the floor, the embers not drifting, as up the
+## screen is across the floor there...
+static func ground(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, elapsed_ms: int) -> void:
+	_flames(canvas, fx, progress, elapsed_ms, 0.0)
+
+
+## ...and the smoke rises off the far end. The billboard turns with the
+## camera, so the puffs keep only their spread across the aim, which is
+## even either side, and rise straight up from just over the flames.
+static func raised(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, _elapsed_ms: int) -> void:
+	var t := FxKit.phase(progress, 0.4, 1.0)
+	if t <= 0.0 or t >= 1.0:
+		return
+	var base := anchor(fx, progress)
+	var length := _length(fx)
+	var width := _width(fx)
+	var rng := FxKit.rng_seeded(FxKit.seed_of(fx) + 5)
+	for i in 5:
+		var angle := rng.randf_range(-SPREAD, SPREAD)
+		var out := length * rng.randf_range(0.6, 1.0)
+		var at := base + Vector2(sin(angle) * out, -width * (0.25 + 0.8 * t))
+		Fx.dot(canvas, at, width * (0.5 + 0.8 * t), Color(SMOKE, 0.45 * sin(PI * t)))
+
+
+## The smoke stands at the cone's far end.
+static func anchor(fx: Dictionary, _progress: float) -> Vector2:
+	var from: Vector2 = fx["pos"]
+	return from + _dir(fx) * _length(fx) * 0.8
+
+
+## How far the smoke reaches: (half its width, its height off the floor).
+static func standing_size(fx: Dictionary) -> Vector2:
+	var width := _width(fx)
+	var puff := width * 1.3 * Fx.S
+	return Vector2(_length(fx) * sin(SPREAD) + puff + 2.0, width * 1.05 + puff + 2.0)
+
+
+static func _dir(fx: Dictionary) -> Vector2:
+	var from: Vector2 = fx["pos"]
+	var span := FxKit.line_end(fx, 96.0) - from
+	return span.normalized() if span.length() > 1.0 else Vector2.RIGHT
+
+
+static func _width(fx: Dictionary) -> float:
+	return maxf(fx["radius"], 16.0)
+
+
+## How far the breath reaches: the aim can be the whole cast range away, but
+## the breath stays at the mouth.
+static func _length(fx: Dictionary) -> float:
+	var from: Vector2 = fx["pos"]
+	return clampf(from.distance_to(FxKit.line_end(fx, 96.0)), 32.0, _width(fx) * 3.0)
+
+
+## The cone, the jaws and the embers, the embers drifting `rise` of their
+## way up the screen.
+static func _flames(canvas: CanvasItem, fx: Dictionary, progress: float, elapsed_ms: int, rise: float) -> void:
+	var from: Vector2 = fx["pos"]
+	var dir := _dir(fx)
+	var width := _width(fx)
+	var length := _length(fx)
 	var reach := FxKit.ease_out(FxKit.phase(progress, 0.05, 0.35))
 	var fade := 1.0 - FxKit.phase(progress, 0.6, 1.0)
-	var seed := FxKit.seed_of(fx)
-	_smoke(canvas, from, dir, length, width, progress, seed)
 	_cone(canvas, from, dir, length * reach, width, fade, elapsed_ms)
 	_jaws(canvas, from, dir, width, progress)
-	_embers(canvas, from, dir, length, width, progress, seed)
+	_embers(canvas, from, dir, length, width, progress, FxKit.seed_of(fx), rise)
 
 
 ## The roaring cone: tongues fanned across the spread, each a flame
@@ -82,9 +147,10 @@ static func _jaws(canvas: CanvasItem, from: Vector2, dir: Vector2, width: float,
 		FxKit.taper(canvas, fang, fang + fang_dir.rotated(-s * 1.2) * width * 0.35, 5.0, 0.0, Color(CORE, open))
 
 
-## Embers spat off the cone's edges, drifting up as they cool.
+## Embers spat off the cone's edges, drifting `rise` of the way up as they
+## cool.
 static func _embers(canvas: CanvasItem, from: Vector2, dir: Vector2, length: float, width: float,
-		progress: float, seed: int) -> void:
+		progress: float, seed: int, rise: float) -> void:
 	var rng := FxKit.rng_seeded(seed)
 	for i in EMBERS:
 		var born := rng.randf_range(0.08, 0.5)
@@ -93,7 +159,7 @@ static func _embers(canvas: CanvasItem, from: Vector2, dir: Vector2, length: flo
 		var travel := length * rng.randf_range(0.4, 1.1)
 		if t <= 0.0 or t >= 1.0:
 			continue
-		var at := from + heading * travel * FxKit.ease_out(t) + Vector2(0.0, -width * 0.6 * t)
+		var at := from + heading * travel * FxKit.ease_out(t) + Vector2(0.0, -width * 0.6 * t * rise)
 		var colour := GOLD.lerp(RED, t)
 		Fx.dot(canvas, at, 4.0 * (1.0 - t) + 1.5, Color(colour, 1.0 - t))
 

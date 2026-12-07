@@ -110,6 +110,8 @@ func paint(canvas: CanvasItem, state: RealmState, content: GameData,
 	# stays inside these loops: a call into another script costs as much as ten
 	# dictionary reads, which is the whole frame at bullet-hell counts.
 	var now_ms: int = clock.call()
+	# A trap's trigger ring lies under it, so it goes down before any bullet.
+	TrapRings.paint(canvas, state, content, view, now_ms)
 	var visibility := BulletVisibility.of(state)
 	var any_hidden := visibility.any
 	# What survives the cull, bucketed by group and then the groups by sprite
@@ -149,10 +151,17 @@ func paint(canvas: CanvasItem, state: RealmState, content: GameData,
 	if _art_content != content:
 		_art_content = content
 		_art.clear()
+	var realm_now := state.abilities.now()
 	for group_id in _groups:
 		var bucket: Array = _groups[group_id]
 		if bucket.is_empty():
 			continue
+		# A thrown trap is drawn once its throw has landed (ProjectileArt.landing_ms).
+		if content.projectiles_art.landing_ms(group_id) > 0:
+			bucket = bucket.filter(func(bullet: Projectile) -> bool:
+				return not content.projectiles_art.landing(bullet, realm_now))
+			if bucket.is_empty():
+				continue
 		var art: Array = _art.get(group_id, NO_ART)
 		if art.is_empty():
 			art = _resolve_group(content, group_id, now_ms)

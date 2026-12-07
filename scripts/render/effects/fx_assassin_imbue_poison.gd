@@ -6,6 +6,10 @@ extends RefCounted
 ## over, the back strand dimmer), a sickly pool spreads at the feet with
 ## bubbles welling up and popping, and fat drops gather at the blade hand
 ## and fall, each splashing a tiny ring in the pool.
+##
+## In the 2.5D view (FxStanding) the helix coils up round the standing body
+## and the drops fall from the hand to the floor; the pool, its bubbles and
+## the drops' splashes lie on the floor.
 
 const VENOM := Color("7cf040")
 const BILE := Color("3a9a20")
@@ -17,16 +21,58 @@ const DROPS := 3
 
 
 static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, elapsed_ms: int) -> void:
-	var at: Vector2 = fx["pos"]
-	var radius: float = maxf(fx["radius"], 20.0)
-	var grow := FxKit.ease_out(FxKit.phase(progress, 0.0, 0.25))
-	var fade := 1.0 - FxKit.phase(progress, 0.75, 1.0)
-	var feet := at + Vector2(0.0, radius * 0.5)
+	var radius := _radius(fx)
+	var grow := _grow(progress)
+	var fade := _fade(progress)
+	# The flat view's `pos` is the body's middle; everything hangs off the feet.
+	var feet: Vector2 = fx["pos"] + Vector2(0.0, radius * 0.5)
 	_pool(canvas, feet, radius, grow * fade, elapsed_ms)
 	_helix(canvas, feet, radius, progress, grow, fade, elapsed_ms, false)
 	_bubbles(canvas, fx, feet, radius, progress, fade)
-	_drops(canvas, at, feet, radius, progress, fade)
+	_drops(canvas, feet, radius, progress, fade, true, true)
 	_helix(canvas, feet, radius, progress, grow, fade, elapsed_ms, true)
+
+
+## The 2.5D view's halves of draw (FxStanding), each from the billboard's
+## `pos`, which is already the floor: the pool, its bubbles and the drops'
+## splashes lie on the floor...
+static func ground(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, elapsed_ms: int) -> void:
+	var feet: Vector2 = fx["pos"]
+	var radius := _radius(fx)
+	var fade := _fade(progress)
+	_pool(canvas, feet, radius, _grow(progress) * fade, elapsed_ms)
+	_bubbles(canvas, fx, feet, radius, progress, fade)
+	_drops(canvas, feet, radius, progress, fade, false, true)
+
+
+## ...and the helix coils up round the standing body, the drops falling
+## from the hand between its back and front strands.
+static func raised(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, elapsed_ms: int) -> void:
+	var feet: Vector2 = fx["pos"]
+	var radius := _radius(fx)
+	var grow := _grow(progress)
+	var fade := _fade(progress)
+	_helix(canvas, feet, radius, progress, grow, fade, elapsed_ms, false)
+	_drops(canvas, feet, radius, progress, fade, true, false)
+	_helix(canvas, feet, radius, progress, grow, fade, elapsed_ms, true)
+
+
+## How far the helix reaches: (half its width, its height off the floor).
+static func standing_size(fx: Dictionary) -> Vector2:
+	var radius := _radius(fx)
+	return Vector2(radius * 0.8 + 6.0, radius * 1.95 + 6.0)
+
+
+static func _radius(fx: Dictionary) -> float:
+	return maxf(fx["radius"], 20.0)
+
+
+static func _grow(progress: float) -> float:
+	return FxKit.ease_out(FxKit.phase(progress, 0.0, 0.25))
+
+
+static func _fade(progress: float) -> float:
+	return 1.0 - FxKit.phase(progress, 0.75, 1.0)
 
 
 ## The pool at the feet: a dark flattened disc with a lit green rim that
@@ -97,13 +143,16 @@ static func _bubbles(canvas: CanvasItem, fx: Dictionary, feet: Vector2, radius: 
 
 
 ## Venom gathering at the blade hand and dropping into the pool in turn,
-## a splash ring where each lands.
-static func _drops(canvas: CanvasItem, at: Vector2, feet: Vector2, radius: float, progress: float,
-		fade: float) -> void:
-	var hand := at + Vector2(radius * 0.55, -radius * 0.1)
+## a splash ring where each lands: `aloft` draws the drops, `landed` the
+## splashes.
+static func _drops(canvas: CanvasItem, feet: Vector2, radius: float, progress: float, fade: float,
+		aloft: bool, landed: bool) -> void:
+	var hand := feet + Vector2(radius * 0.55, -radius * 0.6)
 	var floor_y := feet.y
 	for i in DROPS:
 		var t := fposmod(progress * 2.0 - i / float(DROPS), 1.0)
+		if not (aloft if t < 0.75 else landed):
+			continue
 		if t < 0.45:
 			var swell := t / 0.45
 			Fx.dot(canvas, hand + Vector2(0.0, swell * 2.0), 4.0 + 4.0 * swell, Color(VENOM, fade))

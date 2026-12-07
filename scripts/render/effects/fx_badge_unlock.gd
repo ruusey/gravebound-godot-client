@@ -8,6 +8,10 @@ extends RefCounted
 ## overhead one after another, confetti tumbling down through it all, and a
 ## crown of stars circling the head. Everything is seeded by index, so a
 ## scripted render draws the same frame twice.
+##
+## In the 2.5D view (FxStanding) the flash, the shock rings and the god rays
+## lie on the floor round the player, and the pillar, the fountain, the
+## fireworks, the confetti and the crown stand up over them.
 
 const GOLD := Color("ffd040")
 const WHITE_HOT := Color("fff6d0")
@@ -42,8 +46,45 @@ static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: C
 	var radius: float = fx["radius"]
 	var seconds := elapsed_ms / 1000.0
 	_rays(canvas, at, radius, progress, seconds)
-	_pillar(canvas, at, radius, progress, seconds)
+	_pillar(canvas, at, at + Vector2(0.0, 4.0), radius, progress, seconds)
 	_shock(canvas, at, radius, seconds)
+	_overhead(canvas, at, radius, progress, seconds)
+
+
+## The 2.5D view's halves of draw (FxStanding): the god rays, the flash and
+## the shock rings lie on the floor...
+static func ground(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, elapsed_ms: int) -> void:
+	var at: Vector2 = fx["pos"]
+	var radius: float = fx["radius"]
+	var seconds := elapsed_ms / 1000.0
+	_rays(canvas, at, radius, progress, seconds)
+	_shock(canvas, at, radius, seconds)
+
+
+## ...and the rest stands: the pillar from the player's feet, and the
+## fountain, fireworks, confetti and crown placed from their middle, so the
+## crown still circles the head rather than the knees.
+static func raised(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, elapsed_ms: int) -> void:
+	var foot: Vector2 = fx["pos"]
+	var at := foot - Vector2(0.0, FxStanding.BODY_MID)
+	var radius: float = fx["radius"]
+	var seconds := elapsed_ms / 1000.0
+	_pillar(canvas, at, foot, radius, progress, seconds)
+	_overhead(canvas, at, radius, progress, seconds)
+
+
+## How far the standing half reaches: (half its width, its height). The
+## fountain's widest sparks land about 210px out; the last firework bursts
+## about 180 over the middle, the pillar and the confetti reach 2.4 and 1.9
+## radii.
+static func standing_size(fx: Dictionary) -> Vector2:
+	var radius: float = fx["radius"]
+	return Vector2(maxf(215.0, radius * 1.5 + 16.0), FxStanding.BODY_MID + maxf(190.0, radius * 2.4 + 8.0))
+
+
+## Everything thrown up over the player's middle `at`: the fountain, the
+## fireworks, the confetti and the crown.
+static func _overhead(canvas: CanvasItem, at: Vector2, radius: float, progress: float, seconds: float) -> void:
 	_fountain(canvas, at, seconds)
 	for i in FIREWORKS.size():
 		_firework(canvas, at, i, seconds)
@@ -77,8 +118,10 @@ static func _rays(canvas: CanvasItem, at: Vector2, radius: float, progress: floa
 		Fx.polygon(canvas, [at, Fx.polar(at, angle - spread, length), Fx.polar(at, angle + spread, length)], colour)
 
 
-## A column of light rising from the player, brightest at its core.
-static func _pillar(canvas: CanvasItem, at: Vector2, radius: float, progress: float, seconds: float) -> void:
+## A column of light rising from the player, brightest at its core: from
+## `foot` up to 2.4 radii over `at`, the player's middle.
+static func _pillar(canvas: CanvasItem, at: Vector2, foot: Vector2, radius: float, progress: float,
+		seconds: float) -> void:
 	var strength := envelope(progress, 0.06, 0.45) * (0.85 + 0.15 * sin(seconds * 9.0))
 	if strength <= 0.0:
 		return
@@ -87,7 +130,7 @@ static func _pillar(canvas: CanvasItem, at: Vector2, radius: float, progress: fl
 		var half := 10.0 - layer * 3.5
 		var alpha := (0.16 + layer * 0.12) * strength
 		var colour := GOLD if layer < 2 else WHITE_HOT
-		Fx.polygon(canvas, [at + Vector2(-half, 4.0), at + Vector2(half, 4.0), at + Vector2(half * 0.4, -height),
+		Fx.polygon(canvas, [foot + Vector2(-half, 0.0), foot + Vector2(half, 0.0), at + Vector2(half * 0.4, -height),
 			at + Vector2(-half * 0.4, -height)], Color(colour, alpha))
 
 

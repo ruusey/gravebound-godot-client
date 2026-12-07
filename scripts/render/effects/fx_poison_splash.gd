@@ -48,10 +48,35 @@ static func _throw(canvas: CanvasItem, from: Vector2, to: Vector2, head: float, 
 			var top := p + Vector2(-2.0, drip_fall_px(i, head)) * Fx.S
 			canvas.draw_rect(Rect2(top, Vector2(4.0, 3.0 + i) * Fx.S), Fx.fade(colours[1], drip_alpha))
 	if head < 1.0:
-		var vial := FxThrownArc.point(from, to, head)
-		Fx.dot(canvas, vial, 10.0, Fx.fade(colours[2], 0.4))
-		Fx.dot(canvas, vial, 7.0, Fx.fade(colours[3], 0.9))
-		Fx.dot(canvas, vial - Vector2(2.0, 2.0) * Fx.S, 3.0, Fx.fade(colours[4], 0.7))
+		_vial(canvas, FxThrownArc.point(from, to, head), colours)
+
+
+## The 2.5D view's halves (FxStanding): the vial's shadow runs along the floor...
+static func ground(canvas: CanvasItem, fx: Dictionary, progress: float, colour: Color, elapsed_ms: int) -> void:
+	if not FxThrownArc.is_throw(fx):
+		draw(canvas, fx, progress, colour, elapsed_ms)
+	elif progress < 1.0:
+		FxThrownArc.shadow(canvas, fx, progress, 8.0)
+
+
+## ...and the vial flies over it, dripping straight down as it goes.
+static func raised(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, _elapsed_ms: int) -> void:
+	if not FxThrownArc.is_throw(fx) or progress >= 1.0:
+		return
+	var colours := throw_colours(fx)
+	var vial := FxThrownArc.aloft(fx, progress)
+	var drip_alpha := maxf(0.0, 0.5 - progress * 0.6)
+	if drip_alpha > 0.0:
+		for i in 3:
+			var top := vial + Vector2(-2.0 + i * 2.0, 8.0 + drip_fall_px(i, progress)) * Fx.S
+			canvas.draw_rect(Rect2(top, Vector2(3.0, 3.0 + i) * Fx.S), Fx.fade(colours[1], drip_alpha))
+	_vial(canvas, vial, colours)
+
+
+static func _vial(canvas: CanvasItem, vial: Vector2, colours: Array) -> void:
+	Fx.dot(canvas, vial, 10.0, Fx.fade(colours[2], 0.4))
+	Fx.dot(canvas, vial, 7.0, Fx.fade(colours[3], 0.9))
+	Fx.dot(canvas, vial - Vector2(2.0, 2.0) * Fx.S, 3.0, Fx.fade(colours[4], 0.7))
 
 
 static func _splash(canvas: CanvasItem, at: Vector2, cloud: float, alpha: float, colour: Color, elapsed_ms: int) -> void:
@@ -67,3 +92,12 @@ static func _splash(canvas: CanvasItem, at: Vector2, cloud: float, alpha: float,
 		Fx.dot(canvas, bubble, 4.0, Color("c0ff80", alpha * 0.85))
 	var fume := 0.5 + 0.5 * sin(elapsed_ms * 0.012)
 	CircleStamp.disc(canvas, at, cloud * 0.25, Color("60ff40", alpha * 0.7 * fume))
+
+
+## FxStanding: the billboard rides under the thrown thing (FxThrownArc).
+static func anchor(fx: Dictionary, progress: float) -> Vector2:
+	return FxThrownArc.anchor(fx, progress)
+
+
+static func standing_size(fx: Dictionary) -> Vector2:
+	return FxThrownArc.standing_size(fx)

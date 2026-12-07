@@ -8,6 +8,10 @@ extends RefCounted
 ## ember, with a few twinkles drifting up through it. Every spark is seeded
 ## by its index, so a scripted render draws the same frame twice. Each
 ## spark sits on a dark ember outline so it reads on gold sand as on stone.
+##
+## In the 2.5D view (FxStanding) the glow, the flash, the shock ring and the
+## ring of sparks bursting outwards lie on the floor, and the fountain and
+## the twinkles stand, thrown up from the player's middle.
 
 const GOLD := Color("ffd040")
 const EMBER := Color("ff7a28")
@@ -53,7 +57,14 @@ static func spark_colour(t: float) -> Color:
 	return WHITE_HOT.lerp(GOLD, minf(1.0, t * 1.8)).lerp(EMBER, maxf(0.0, t - 0.6) * 2.5)
 
 
-static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, elapsed_ms: int) -> void:
+static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, colour: Color, elapsed_ms: int) -> void:
+	ground(canvas, fx, progress, colour, elapsed_ms)
+	_rising(canvas, fx["pos"], fx["radius"], progress, elapsed_ms)
+
+
+## The 2.5D view's halves of draw (FxStanding): the glow, the flash, the
+## shock ring and the outward burst of sparks lie on the floor...
+static func ground(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, elapsed_ms: int) -> void:
 	var at: Vector2 = fx["pos"]
 	var radius: float = fx["radius"]
 	var seconds := elapsed_ms / 1000.0
@@ -66,7 +77,26 @@ static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: C
 		var k := seconds / (FLASH * 3.0)
 		Fx.ring(canvas, at, radius * 1.15 * sqrt(k), 4.0, Color(GOLD, 0.9 * (1.0 - k)))
 	_burst(canvas, at, radius, seconds)
-	_fountain(canvas, at, seconds)
+
+
+## ...and the fountain and the twinkles stand, from the player's middle
+## rather than their feet.
+static func raised(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, elapsed_ms: int) -> void:
+	_rising(canvas, fx["pos"] - Vector2(0.0, FxStanding.BODY_MID), fx["radius"], progress, elapsed_ms)
+
+
+## How far the standing half reaches: (half its width, its height). The
+## widest sparks fly about 180px out before they die, the highest climb about
+## 70 over the mouth; the twinkles drift up to 18 over the radius.
+static func standing_size(fx: Dictionary) -> Vector2:
+	var radius: float = fx["radius"]
+	return Vector2(maxf(180.0, radius + 8.0),
+		FxStanding.BODY_MID + maxf(80.0 - MOUTH.y, radius + 24.0))
+
+
+## What rises from `at`, the player's middle: the fountain and the twinkles.
+static func _rising(canvas: CanvasItem, at: Vector2, radius: float, progress: float, elapsed_ms: int) -> void:
+	_fountain(canvas, at, elapsed_ms / 1000.0)
 	_twinkles(canvas, at, radius, progress)
 
 

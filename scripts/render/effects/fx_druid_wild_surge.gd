@@ -6,6 +6,10 @@ extends RefCounted
 ## one after the other and sink back, a vortex of leaves is flung spinning
 ## outward, and a pair of glowing spirit antlers grows from the Druid's head,
 ## branching tine by tine, and burns on until the surge fades.
+##
+## In the 2.5D view (FxStanding) the antlers stand on the Druid's head; the
+## glow, the shockwave, the thorn rings and the leaf vortex, all spread
+## round the feet, lie on the floor.
 
 const BARK := Color("3b2a17")
 const MOSS := Color("2f7a2a")
@@ -18,17 +22,48 @@ const LEAVES := 22
 const TINES: Array[Vector3] = [Vector3(0.3, -0.35, 0.55), Vector3(0.55, -0.2, 0.6), Vector3(0.78, -0.05, 0.45)]
 
 
-static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, elapsed_ms: int) -> void:
+static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, colour: Color, elapsed_ms: int) -> void:
+	ground(canvas, fx, progress, colour, elapsed_ms)
+	_antlers(canvas, fx["pos"], _radius(fx), progress, _fade(progress), elapsed_ms)
+
+
+## The 2.5D view's halves of draw (FxStanding): the glow, the shockwave, the
+## thorn rings and the leaves, all spread round the feet, lie on the floor...
+static func ground(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, _elapsed_ms: int) -> void:
 	var at: Vector2 = fx["pos"]
-	var radius: float = maxf(fx["radius"], 48.0)
-	var fade := 1.0 - FxKit.phase(progress, 0.8, 1.0)
-	var floor_glow := FxKit.ease_out(FxKit.phase(progress, 0.0, 0.25)) * fade
+	var radius := _radius(fx)
+	var floor_glow := FxKit.ease_out(FxKit.phase(progress, 0.0, 0.25)) * _fade(progress)
 	Fx.dot(canvas, at, radius * 2.0 * floor_glow, Color(MOSS, 0.14 * floor_glow))
 	_shockwave(canvas, at, radius, progress)
 	for ring in 2:
 		_thorns(canvas, fx, at, radius, progress, ring)
 	_leaves(canvas, fx, at, radius, progress)
-	_antlers(canvas, at, radius, progress, fade, elapsed_ms)
+
+
+## ...and the antlers stand on the head. The flat view's `pos` is the body's
+## middle, the billboard's the floor, so they are drawn BODY_MID higher.
+static func raised(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, elapsed_ms: int) -> void:
+	var middle: Vector2 = fx["pos"] - Vector2(0.0, FxStanding.BODY_MID)
+	_antlers(canvas, middle, _radius(fx), progress, _fade(progress), elapsed_ms)
+
+
+## How far the antlers reach: (half their width, their height off the floor),
+## their glow included.
+static func standing_size(fx: Dictionary) -> Vector2:
+	var size := _antler_size(_radius(fx))
+	return Vector2(size * 1.8, FxStanding.BODY_MID + size * 2.75 + 4.0)
+
+
+static func _radius(fx: Dictionary) -> float:
+	return maxf(fx["radius"], 48.0)
+
+
+static func _fade(progress: float) -> float:
+	return 1.0 - FxKit.phase(progress, 0.8, 1.0)
+
+
+static func _antler_size(radius: float) -> float:
+	return clampf(radius * 0.3, 22.0, 40.0)
 
 
 ## How far ring `ring`'s thorns stand out of the ground, 0..1: the inner
@@ -99,13 +134,14 @@ static func _leaves(canvas: CanvasItem, fx: Dictionary, at: Vector2, radius: flo
 
 
 ## Spirit antlers rising from the Druid's head: each beam sweeps up and out,
-## its tines sprouting in turn as it grows, all glowing and flickering.
+## its tines sprouting in turn as it grows, all glowing and flickering. `at`
+## is the body's middle.
 static func _antlers(canvas: CanvasItem, at: Vector2, radius: float, progress: float, fade: float,
 		elapsed_ms: int) -> void:
 	var grow := FxKit.ease_out(FxKit.phase(progress, 0.08, 0.45))
 	if grow <= 0.0 or fade <= 0.0:
 		return
-	var size := clampf(radius * 0.3, 22.0, 40.0)
+	var size := _antler_size(radius)
 	var head := at + Vector2(0.0, -size * 0.55)
 	var flicker := 0.85 + 0.15 * sin(elapsed_ms * 0.02)
 	var alpha := fade * flicker

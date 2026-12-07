@@ -6,6 +6,10 @@ extends RefCounted
 ## blood-red flame tongues lick up round the feet and a heart-beat aura
 ## throbs twice, steam wisps curling off the shoulders, until the fury
 ## settles into the body at the end.
+##
+## In the 2.5D view (FxStanding) the roar and the heart-beat aura lie on the
+## floor, and the flames stand up from it round the feet, the steam rising
+## off the shoulders above them.
 
 const BLOOD := Color("9a1010")
 const CRIMSON := Color("e83020")
@@ -15,15 +19,49 @@ const TONGUES := 9
 const WISPS := 4
 
 
-static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, elapsed_ms: int) -> void:
+static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, colour: Color, elapsed_ms: int) -> void:
 	var at: Vector2 = fx["pos"]
 	var radius: float = maxf(fx["radius"], 20.0)
-	var swell := FxKit.ease_out(FxKit.phase(progress, 0.0, 0.15))
-	var fade := 1.0 - FxKit.phase(progress, 0.75, 1.0)
+	ground(canvas, fx, progress, colour, elapsed_ms)
+	_flames(canvas, at + Vector2(0.0, radius * 0.45), radius, _swell(progress) * _fade(progress), elapsed_ms, 0.3)
+	_steam(canvas, fx, at, radius, progress, _fade(progress))
+
+
+## The 2.5D view's halves of draw (FxStanding): the roar and the heart-beat
+## aura lie on the floor...
+static func ground(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, _elapsed_ms: int) -> void:
+	var at: Vector2 = fx["pos"]
+	var radius: float = maxf(fx["radius"], 20.0)
 	_roar(canvas, at, radius, progress)
-	_heartbeat(canvas, at, radius, progress, fade)
-	_flames(canvas, at, radius, swell * fade, elapsed_ms)
-	_steam(canvas, fx, at, radius, progress, fade)
+	_heartbeat(canvas, at, radius, progress, _fade(progress))
+
+
+## ...and the flames stand on the floor round the feet, their ellipse laid
+## out across the billboard (the back row still first and shorter), with the
+## steam curling off the shoulders a body's middle higher than the flat
+## view's `pos`.
+static func raised(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, elapsed_ms: int) -> void:
+	var at: Vector2 = fx["pos"]
+	var radius: float = maxf(fx["radius"], 20.0)
+	_flames(canvas, at, radius, _swell(progress) * _fade(progress), elapsed_ms, 0.0)
+	_steam(canvas, fx, at - Vector2(0.0, FxStanding.BODY_MID), radius, progress, _fade(progress))
+
+
+## How far the standing half reaches: (half its width, its height), the
+## outermost swaying tongue and the top of the steam.
+static func standing_size(fx: Dictionary) -> Vector2:
+	var radius: float = maxf(fx["radius"], 20.0)
+	return Vector2(radius * 1.5 + 4.0, FxStanding.BODY_MID + radius * 1.9 + 6.0)
+
+
+## The fury flaring up over the first 15%.
+static func _swell(progress: float) -> float:
+	return FxKit.ease_out(FxKit.phase(progress, 0.0, 0.15))
+
+
+## And settling into the body over the last quarter.
+static func _fade(progress: float) -> float:
+	return 1.0 - FxKit.phase(progress, 0.75, 1.0)
 
 
 ## The roar: a crimson ring and burst lines punched out in the first fifth.
@@ -50,20 +88,22 @@ static func _heartbeat(canvas: CanvasItem, at: Vector2, radius: float, progress:
 	Fx.ring(canvas, at, radius * (0.9 + 0.35 * beat), 3.0 + 4.0 * beat, Color(CRIMSON, (0.3 + 0.6 * beat) * fade))
 
 
-## Flame tongues licking up from an ellipse round the feet, each flickering
+## Flame tongues licking up from an ellipse round `feet`, each flickering
 ## on its own phase and bending as it sways: dark blood outer, crimson body,
-## ember heart. The back row is drawn first and shorter.
-static func _flames(canvas: CanvasItem, at: Vector2, radius: float, alpha: float, elapsed_ms: int) -> void:
+## ember heart. The back row is drawn first and shorter. `depth` is how deep
+## the ellipse is as a share of the radius: 0.3 on the flat view's floor, 0
+## across a billboard, which has no depth.
+static func _flames(canvas: CanvasItem, feet: Vector2, radius: float, alpha: float, elapsed_ms: int,
+		depth: float) -> void:
 	if alpha <= 0.0:
 		return
-	var feet := at + Vector2(0.0, radius * 0.45)
 	var time := elapsed_ms * 0.001
 	for row: int in [0, 1]:
 		for i in TONGUES:
 			var angle := TAU * (i + 0.5 * row) / TONGUES
 			if (sin(angle) > 0.0) != (row == 1):
 				continue
-			var base := feet + Vector2(cos(angle) * radius * 0.85, sin(angle) * radius * 0.3)
+			var base := feet + Vector2(cos(angle) * radius * 0.85, sin(angle) * radius * depth)
 			var flicker := 0.5 + 0.5 * sin(time * 13.0 + i * 2.3) * sin(time * 7.0 + i * 1.7)
 			var height := radius * (0.7 + 0.9 * flicker) * (0.8 if row == 0 else 1.0)
 			var sway := sin(time * 6.0 + i * 1.3) * radius * 0.3

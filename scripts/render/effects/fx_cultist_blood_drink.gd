@@ -7,6 +7,10 @@ extends RefCounted
 ## blood spiral in from far out, each a dark ribbon with a bright head,
 ## and pour into the body; as the last arrives the body glows and a pale
 ## crimson pulse rings out -- the drink taken -- before it all fades.
+##
+## In the 2.5D view (FxStanding) the moon hangs over the standing Cultist's
+## head; the pool, the streams spiralling in across the floor and the glow
+## and pulse of the drink lie on the floor.
 
 const BLOOD := Color("9a0c1c")
 const BLOOD_DARK := Color("2a0008")
@@ -17,14 +21,52 @@ const STREAMS := 5
 const ARRIVE := 0.7
 
 
-static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, elapsed_ms: int) -> void:
+static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, colour: Color, elapsed_ms: int) -> void:
+	ground(canvas, fx, progress, colour, elapsed_ms)
+	_moon(canvas, _moon_at(fx["pos"], _radius(fx)), _radius(fx), progress, _fade(progress))
+
+
+## The 2.5D view's halves of draw (FxStanding): the pool, the streams and
+## the drink's glow and pulse lie on the floor...
+static func ground(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, elapsed_ms: int) -> void:
 	var at: Vector2 = fx["pos"]
-	var radius: float = maxf(fx["radius"], 20.0)
-	var fade := 1.0 - FxKit.phase(progress, 0.82, 1.0)
-	_pool(canvas, at + Vector2(0.0, radius * 0.3), radius, progress, fade, elapsed_ms)
+	var radius := _radius(fx)
+	_pool(canvas, at + Vector2(0.0, radius * 0.3), radius, progress, _fade(progress), elapsed_ms)
 	_streams(canvas, at, radius, progress)
 	_drink(canvas, at, radius, progress)
-	_moon(canvas, at + Vector2(0.0, -radius * 1.05), radius, progress, fade)
+
+
+## ...and the moon hangs over the head. The flat view's `pos` is the body's
+## middle, the billboard's the floor, so it is drawn BODY_MID higher.
+static func raised(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, _elapsed_ms: int) -> void:
+	var radius := _radius(fx)
+	var middle: Vector2 = fx["pos"] - Vector2(0.0, FxStanding.BODY_MID)
+	_moon(canvas, _moon_at(middle, radius), radius, progress, _fade(progress))
+
+
+## How far the moon and its haze reach: (half their width, their height off
+## the floor).
+static func standing_size(fx: Dictionary) -> Vector2:
+	var radius := _radius(fx)
+	var haze := _moon_size(radius) * 1.5 + 4.0
+	return Vector2(haze, FxStanding.BODY_MID + radius * 1.05 + haze)
+
+
+static func _radius(fx: Dictionary) -> float:
+	return maxf(fx["radius"], 20.0)
+
+
+static func _fade(progress: float) -> float:
+	return 1.0 - FxKit.phase(progress, 0.82, 1.0)
+
+
+## Where the moon hangs over a body whose middle is `middle`.
+static func _moon_at(middle: Vector2, radius: float) -> Vector2:
+	return middle + Vector2(0.0, -radius * 1.05)
+
+
+static func _moon_size(radius: float) -> float:
+	return clampf(radius * 0.38, 9.0, 22.0)
 
 
 ## A flat dark pool spreading under the feet, a crimson sheen on its rim
@@ -102,7 +144,7 @@ static func _moon(canvas: CanvasItem, at: Vector2, radius: float, progress: floa
 	var rise := FxKit.ease_out(FxKit.phase(progress, 0.05, 0.3))
 	if rise <= 0.0:
 		return
-	var size := clampf(radius * 0.38, 9.0, 22.0)
+	var size := _moon_size(radius)
 	var centre := at + Vector2(0.0, size * 0.8 * (1.0 - rise))
 	var alpha := rise * fade
 	CircleStamp.disc(canvas, centre, size * 1.5, Color(MOON, alpha * 0.2))

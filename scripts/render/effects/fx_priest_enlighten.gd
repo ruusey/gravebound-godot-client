@@ -5,6 +5,9 @@ extends RefCounted
 ## Priest and turn slowly, a white wash sweeps out to the range blowing the
 ## dark specks it meets out past the edge, and a halo lifts from the ground
 ## to hang over the Priest's head as the light settles.
+##
+## In the 2.5D view (FxStanding) the shafts, the wash and the specks spread
+## across the floor, and only the halo stands, lifting up to the head.
 
 const WHITE := Color("ffffff")
 const LIGHT := Color("fff3c4")
@@ -16,7 +19,15 @@ const WASH_END := 0.45
 const SQUASH := 0.38
 
 
-static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, elapsed_ms: int) -> void:
+static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, colour: Color, elapsed_ms: int) -> void:
+	ground(canvas, fx, progress, colour, elapsed_ms)
+	var fade := 1.0 - FxKit.phase(progress, 0.75, 1.0)
+	_halo(canvas, fx["pos"], maxf(fx["radius"], 40.0), progress, fade)
+
+
+## The 2.5D view's halves of draw (FxStanding): the shafts, the wash and the
+## specks it blows out all lie on the floor...
+static func ground(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, elapsed_ms: int) -> void:
 	var at: Vector2 = fx["pos"]
 	var radius: float = maxf(fx["radius"], 40.0)
 	var fade := 1.0 - FxKit.phase(progress, 0.75, 1.0)
@@ -24,7 +35,20 @@ static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: C
 	_shafts(canvas, at, radius, progress, fade, elapsed_ms)
 	_wash(canvas, at, wash, progress)
 	_specks(canvas, fx, at, radius, wash, progress)
-	_halo(canvas, at, radius, progress, fade)
+
+
+## ...and the halo stands, rising round the Priest's middle to their head
+## rather than from below their knees.
+static func raised(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, _elapsed_ms: int) -> void:
+	var fade := 1.0 - FxKit.phase(progress, 0.75, 1.0)
+	_halo(canvas, fx["pos"] - Vector2(0.0, FxStanding.BODY_MID), maxf(fx["radius"], 40.0), progress, fade)
+
+
+## How far the standing half reaches: (half its width, its height), the
+## halo's glow at the top of its climb, 18px over the middle.
+static func standing_size(fx: Dictionary) -> Vector2:
+	var radius: float = maxf(fx["radius"], 40.0)
+	return Vector2(radius * 0.42 + 6.0, FxStanding.BODY_MID + 18.0 + radius * 0.42 + 6.0)
 
 
 ## Wedges of light from the centre, bright at the root and fading to
