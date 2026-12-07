@@ -26,6 +26,7 @@ const GRAPHICS := {
 	"show_other_players": ["Show other players", true],
 	"show_other_bullets": ["Show other players' bullets", true],
 	"show_ally_effects": ["Show other players' ability effects", true],
+	"show_other_auras": ["Show other players' Auras", true],
 	"ability_animations": ["Play ability animations", true],
 	"show_names": ["Show player names", true],
 	"show_status_chips": ["Show status effects", true],

@@ -485,6 +485,7 @@ const PACKETS := {
 		["badgeId", "short", false],
 		["skinId", "short", false],
 		["guildBadge", "string", false],
+		["cosmeticEffectIds", "short", true],
 	],
 	"UpdatePlayerTradeSelectionPacket": [
 		["selection", "NetInventorySelection", false],
@@ -710,6 +711,7 @@ const ENTITIES := {
 		["dyeId", "int", false],
 		["badgeId", "short", false],
 		["skinId", "short", false],
+		["cosmeticEffectIds", "short", true],
 	],
 	"NetPlayerPosition": [
 		["playerId", "long", false],

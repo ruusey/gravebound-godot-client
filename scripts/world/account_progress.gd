@@ -31,6 +31,11 @@ var badges: Array = []
 var skins: Array = []
 var worn_badge := 0
 var worn_skin := 0
+## Auras (cosmetic effects; not status effects): every one with owned/cost, the ids this
+## character wears, and how many it may wear at once.
+var auras: Array = []
+var worn_auras: Array = []
+var max_worn_auras := 3
 var wardrobe_class := 0
 var wardrobe_fame := 0
 ## The player's guild in the wardrobe: {name, key} ("" key when it has no badge yet); {} when not in one.
@@ -64,6 +69,10 @@ func apply(name: String, data: Dictionary, local_id: int) -> void:
 			var skin_rows: Variant = snapshot.get("skins")
 			badges = badge_rows if badge_rows is Array else []
 			skins = skin_rows if skin_rows is Array else []
+			var aura_rows: Variant = snapshot.get("cosmeticEffects")
+			auras = aura_rows if aura_rows is Array else []
+			worn_auras = CosmeticEffects.ids_from_wire(snapshot.get("wornCosmeticEffects"))
+			max_worn_auras = int(snapshot.get("maxWornCosmeticEffects", 3))
 			worn_badge = int(snapshot.get("worn", 0))
 			worn_skin = int(snapshot.get("skin", 0))
 			wardrobe_class = int(snapshot.get("classId", 0))

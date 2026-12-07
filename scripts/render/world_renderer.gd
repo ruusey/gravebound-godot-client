@@ -27,6 +27,11 @@ var tiles := TileRenderer.new()
 var liquid := LiquidRenderer.new()
 var entities := EntityRenderer.new()
 var particles := ParticleRenderer.new()
+## Players' Auras (cosmetic effects; not status effects): one simulation, drawn half under
+## the bodies and half over them.
+var auras := CosmeticEffects.new()
+var auras_under := CosmeticEffectLayer.new()
+var auras_over := CosmeticEffectLayer.new()
 ## Hit chips, drawn over the bodies and centred on whatever was hit. RealmState.hit_burst.
 var hit_chips := HitBurstRenderer.new()
 ## Newly walked-into terrain dissolving in from black, over both layers and the bodies.
@@ -59,7 +64,10 @@ func _ready() -> void:
 	# Liquid sits under the ground: the ground leaves its cells transparent, so the
 	# animated water/lava shows through and props/walls on it still draw over it.
 	# hit_chips sits just over the bodies, so a burst reads on top of the sprite.
-	for layer in [liquid, tiles, entities, hit_chips, reveal, particles, bullets, effects, debug]:
+	auras_under.under = true
+	auras_under.effects = auras
+	auras_over.effects = auras
+	for layer in [liquid, tiles, auras_under, entities, hit_chips, reveal, auras_over, particles, bullets, effects, debug]:
 		layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		add_child(layer)
 	# Projectiles are bright overlays, not part of the lit scene. Unshaded, each bullet
@@ -75,14 +83,14 @@ func _ready() -> void:
 	# each a single pass instead of being re-shaded once per overlapping scene light
 	# (dozens in a torch-lined dungeon) -- the per-light multiply those layers paid
 	# was pure cost, since none of them is meant to be darkened by the ambient.
-	for overlay in [bullets, particles, effects, debug, hit_chips]:
+	for overlay in [bullets, particles, effects, debug, hit_chips, auras_under, auras_over]:
 		overlay.material = unlit
 	# The lit layers also take SceneLighting's light buffer (see set_scene_light).
 	_scene_lit.shader = SCENE_LIT_SHADER
 	tiles.material = _scene_lit
 	entities.material = _scene_lit
 	# Liquid is chunk-cached and animates on the GPU, so it is not redrawn per frame.
-	_redraw_layers = [entities, hit_chips, particles, bullets, effects, debug]
+	_redraw_layers = [auras_under, entities, hit_chips, auras_over, particles, bullets, effects, debug]
 	_wire()
 
 
@@ -109,6 +117,7 @@ var draw_stats: Dictionary:
 		stats["feathers"] = tiles.feathers_drawn
 		stats["bullets"] = bullets.drawn
 		stats["particles"] = particles.drawn
+		stats["auras"] = auras_under.drawn + auras_over.drawn
 		stats["effects"] = effects.drawn + entities.effects.drawn
 		stats["wall_tops"] = entities.covers.drawn
 		stats["object_shadows"] = int(tiles.stats.get("shadows", 0))
@@ -119,7 +128,7 @@ var draw_stats: Dictionary:
 
 
 ## Everything that moves, every frame; the ground only where it changed.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	# The liquid layer refreshes BEFORE the ground, while tiles.changed_cells is
 	# still populated (the ground clears it). Off => the ground draws liquids static.
 	var animate_liquids := state != null and state.settings.is_on("animated_liquids")
@@ -130,6 +139,7 @@ func _process(_delta: float) -> void:
 	# Before the ground, which resets tiles.cleared.
 	reveal.refresh()
 	tiles.refresh()
+	auras.advance(delta, ViewRect.of(auras_over))
 	for layer in _redraw_layers:
 		layer.queue_redraw()
 
@@ -142,6 +152,8 @@ func _wire() -> void:
 	entities.state = state
 	entities.content = game_data
 	particles.state = state
+	auras.state = state
+	auras.content = game_data
 	hit_chips.field = state.hit_burst.chips if state != null else null
 	reveal.state = state
 	reveal.content = game_data

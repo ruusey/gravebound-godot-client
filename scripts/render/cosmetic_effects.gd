@@ -1,0 +1,454 @@
+class_name CosmeticEffects
+extends RefCounted
+
+## Cosmetic effects -- players call them Auras -- drawn around players. Each worn
+## cosmetic-effects.json entry is a stack of layers: "glow" (a pulsing soft halo), "light"
+## (SceneLighting places those), "particles" and "arcs" (lightning off the body). Purely
+## visual, and not status effects: StatusTint and StatusChips draw those.
+##
+## Most particles live in world space, so a moving player leaves them behind; "buzz" ones
+## (flies) keep to their owner, and glows and arcs follow the body. Two CosmeticEffectLayers
+## draw this: one under the bodies, one over them.
+
+const MAX_PARTICLES := 1600
+## How many worn effects of one player are drawn; the server allows the same.
+const MAX_WORN := 3
+## A hitch doesn't release a burst of particles at once.
+const MAX_BACKLOG := 4.0
+const MAX_STEP := 0.05
+## Where a layer's "anchor" sits, as a fraction of the body size below the centre.
+const ANCHORS := {"feet": 0.42, "centre": 0.0, "head": -0.45}
+const MOTIONS := {"rise": 0, "fall": 1, "drift": 2, "swirl": 3, "inward": 4, "ooze": 5, "still": 6, "buzz": 7}
+const RISE := 0
+const FALL := 1
+const DRIFT := 2
+const SWIRL := 3
+const INWARD := 4
+const OOZE := 5
+const STILL := 6
+const BUZZ := 7
+const SHAPES := {"dot": 0, "heart": 1, "sparkle": 2, "fly": 3}
+const DOT := 0
+const HEART := 1
+const SPARKLE := 2
+const FLY := 3
+const HEART_MASK := [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."]
+const SPARKLE_MASK := ["...#...", "...#...", "..###..", "#######", "..###..", "...#...", "...#..."]
+const ARC_HALO_ALPHA := 0.35
+## The id the Wardrobe preview's wearer goes by (real player ids are random longs, never this).
+const PREVIEW_ID := 1
+
+static var _heart: ImageTexture
+static var _sparkle: ImageTexture
+
+var state: RealmState
+var content: GameData
+var time := 0.0
+
+var count := 0
+var px := PackedFloat32Array()
+var py := PackedFloat32Array()
+var vx := PackedFloat32Array()
+var vy := PackedFloat32Array()
+var life := PackedFloat32Array()
+var max_life := PackedFloat32Array()
+var size_start := PackedFloat32Array()
+var size_end := PackedFloat32Array()
+var phase := PackedFloat32Array()
+var tint := PackedColorArray()
+var shape := PackedByteArray()
+var motion := PackedByteArray()
+var behind := PackedByteArray()
+## The player a "buzz" particle keeps to (its px/py are offsets from that player's centre); 0 otherwise.
+var owner := PackedInt64Array()
+
+## Player id -> {"centre", "size", "ids", "acc": {layer key -> backlog}, "arcs": {layer key -> bolts}, "seen"}.
+var players := {}
+var rng := RandomNumberGenerator.new()
+var _colours := {}
+
+
+func _init() -> void:
+	for array in [px, py, vx, vy, life, max_life, size_start, size_end, phase]:
+		array.resize(MAX_PARTICLES)
+	tint.resize(MAX_PARTICLES)
+	shape.resize(MAX_PARTICLES)
+	motion.resize(MAX_PARTICLES)
+	behind.resize(MAX_PARTICLES)
+	owner.resize(MAX_PARTICLES)
+
+
+func clear() -> void:
+	count = 0
+	players.clear()
+
+
+## One frame: moves the particles, then has every wearer in `view` emit.
+func advance(delta: float, view: Rect2) -> void:
+	time += delta
+	_step(minf(delta, MAX_STEP))
+	if state == null or content == null:
+		return
+	var show_others := state.settings.is_on("show_other_players") and state.settings.is_on("show_other_auras")
+	var reach := view.grow(96.0)
+	for id in state.entities.players:
+		var player: Dictionary = state.entities.players[id]
+		var ids: Array = player.get("cosmetic_effect_ids", [])
+		if ids.is_empty():
+			continue
+		var is_local: bool = id == state.local.id
+		if not is_local and not show_others:
+			continue
+		var size := float(player.get("size", GameConstants.PLAYER_SIZE))
+		var centre: Vector2 = state.local.render_centre() if is_local \
+			else state.entities.render_position(player) + Vector2(size, size) * 0.5
+		if not reach.has_point(centre):
+			continue
+		_wear(id, ids, centre, size, _is_moving(player, is_local), delta)
+	for id in players.keys():
+		if players[id]["seen"] != time:
+			players.erase(id)
+
+
+## The Wardrobe's preview: one wearer, `ids`, standing at `centre` while the ground scrolls
+## by `scroll` px a second, so trails stream away as if they walked.
+func preview(delta: float, ids: Array, centre: Vector2, size: float, scroll: Vector2) -> void:
+	time += delta
+	var step := minf(delta, MAX_STEP)
+	_step(step)
+	for i in count:
+		if owner[i] == 0:
+			px[i] += scroll.x * step
+			py[i] += scroll.y * step
+	if content != null:
+		_wear(PREVIEW_ID, ids, centre, size, scroll != Vector2.ZERO, delta)
+
+
+func _wear(id: int, ids: Array, centre: Vector2, size: float, moving: bool, delta: float) -> void:
+	var record: Dictionary = players.get(id, {})
+	if record.is_empty():
+		record = {"acc": {}, "arcs": {}}
+		players[id] = record
+	record["centre"] = centre
+	record["size"] = size
+	record["seen"] = time
+	record["ids"] = ids
+	for i in mini(ids.size(), MAX_WORN):
+		var effect_id := int(ids[i])
+		var layers: Array = content.cosmetic_effect(effect_id).get("layers", [])
+		for j in layers.size():
+			var layer: Dictionary = layers[j]
+			var key := effect_id * 64 + j
+			match String(layer.get("type", "")):
+				"particles":
+					_emit(id, record, key, layer, centre, size, moving, delta)
+				"arcs":
+					_arc(record, key, layer, size)
+
+
+func _is_moving(player: Dictionary, is_local: bool) -> bool:
+	if is_local:
+		return state.local.moving
+	var snapshots: Array = player.get("snaps", [])
+	return not snapshots.is_empty() and snapshots[-1]["vel"].length_squared() > 0.0001
+
+
+func _emit(id: int, record: Dictionary, key: int, layer: Dictionary, centre: Vector2, size: float,
+		moving: bool, delta: float) -> void:
+	var rate := float(layer.get("rate", 0.0))
+	if moving:
+		rate += float(layer.get("movingRate", 0.0))
+	var backlog: float = minf(float(record["acc"].get(key, 0.0)) + rate * delta, MAX_BACKLOG)
+	var due := int(backlog)
+	record["acc"][key] = backlog - due
+	for k in due:
+		_spawn(id, layer, centre, size)
+
+
+func _spawn(id: int, layer: Dictionary, centre: Vector2, size: float) -> void:
+	if count >= MAX_PARTICLES:
+		return
+	var i := count
+	count += 1
+	var colours: Array = layer.get("colors", [])
+	tint[i] = colour(colours[rng.randi() % colours.size()]) if not colours.is_empty() else Color.WHITE
+	tint[i].a *= float(layer.get("alpha", 1.0))
+	var seconds := maxf(0.05, float(layer.get("lifeMs", 1000)) / 1000.0)
+	life[i] = seconds * rng.randf_range(0.8, 1.2)
+	max_life[i] = life[i]
+	size_start[i] = float(layer.get("size", 4.0))
+	size_end[i] = float(layer.get("sizeEnd", size_start[i]))
+	phase[i] = rng.randf() * TAU
+	shape[i] = SHAPES.get(String(layer.get("shape", "dot")), DOT)
+	motion[i] = MOTIONS.get(String(layer.get("motion", "drift")), DRIFT)
+	behind[i] = 1 if bool(layer.get("behind", false)) else 0
+	owner[i] = 0
+	var spread := float(layer.get("spread", 8.0))
+	var speed := float(layer.get("speed", 10.0))
+	var anchor := centre + Vector2(0.0, size * float(ANCHORS.get(String(layer.get("anchor", "centre")), 0.0)))
+	var angle := rng.randf() * TAU
+	var at := anchor + Vector2.from_angle(angle) * spread * sqrt(rng.randf())
+	var velocity := Vector2.ZERO
+	match motion[i]:
+		RISE:
+			velocity = Vector2(rng.randf_range(-0.25, 0.25) * speed, -speed * rng.randf_range(0.7, 1.2))
+		FALL:
+			velocity = Vector2(rng.randf_range(-0.3, 0.3) * speed, speed * rng.randf_range(0.7, 1.2))
+		DRIFT:
+			velocity = Vector2.from_angle(rng.randf() * TAU) * speed * rng.randf_range(0.3, 1.0)
+		SWIRL:
+			velocity = Vector2.from_angle(angle + PI * 0.5) * speed
+		INWARD:
+			at = anchor + Vector2.from_angle(angle) * spread
+			velocity = (anchor - at) / life[i]
+		OOZE:
+			at = anchor + Vector2.from_angle(angle) * spread * rng.randf_range(0.6, 1.0)
+			velocity = Vector2.from_angle(angle) * speed * 0.4 + Vector2(0.0, speed * 0.2)
+		BUZZ:
+			# Kept as an offset from the owner, so the swarm goes where they go.
+			owner[i] = id
+			at = at - centre
+			velocity = Vector2.from_angle(rng.randf() * TAU) * speed
+	px[i] = at.x
+	py[i] = at.y
+	vx[i] = velocity.x
+	vy[i] = velocity.y
+
+
+func _step(delta: float) -> void:
+	var i := 0
+	while i < count:
+		life[i] -= delta
+		if life[i] <= 0.0 or (owner[i] != 0 and not players.has(owner[i])):
+			_remove(i)
+			continue
+		match motion[i]:
+			RISE, FALL:
+				px[i] += sin(time * 2.5 + phase[i]) * 4.0 * delta
+			SWIRL:
+				var turned := Vector2(vx[i], vy[i]).rotated(2.4 * delta)
+				vx[i] = turned.x
+				vy[i] = turned.y - 6.0 * delta
+			DRIFT:
+				vx[i] *= 1.0 - 1.5 * delta
+				vy[i] *= 1.0 - 1.5 * delta
+			OOZE:
+				vy[i] += 30.0 * delta
+				vx[i] *= 1.0 - 2.0 * delta
+			BUZZ:
+				# Jinks at random, pulled back toward the body so it circles it.
+				vx[i] += (rng.randf_range(-1.0, 1.0) * 900.0 - px[i] * 14.0) * delta
+				vy[i] += (rng.randf_range(-1.0, 1.0) * 900.0 - py[i] * 14.0) * delta
+				vx[i] *= 1.0 - 2.5 * delta
+				vy[i] *= 1.0 - 2.5 * delta
+		px[i] += vx[i] * delta
+		py[i] += vy[i] * delta
+		i += 1
+
+
+func _remove(i: int) -> void:
+	count -= 1
+	if i == count:
+		return
+	px[i] = px[count]
+	py[i] = py[count]
+	vx[i] = vx[count]
+	vy[i] = vy[count]
+	life[i] = life[count]
+	max_life[i] = max_life[count]
+	size_start[i] = size_start[count]
+	size_end[i] = size_end[count]
+	phase[i] = phase[count]
+	tint[i] = tint[count]
+	shape[i] = shape[count]
+	motion[i] = motion[count]
+	behind[i] = behind[count]
+	owner[i] = owner[count]
+
+
+## Lightning: every intervalMs, by `chance`, `count` jagged bolts out from the body, shown
+## for the first part of the interval so they flicker.
+func _arc(record: Dictionary, key: int, layer: Dictionary, size: float) -> void:
+	var entry: Dictionary = record["arcs"].get(key, {})
+	if entry.is_empty():
+		entry = {"next": 0.0, "until": 0.0, "bolts": []}
+		record["arcs"][key] = entry
+	if time < float(entry["next"]):
+		return
+	var interval := maxf(0.03, float(layer.get("intervalMs", 150)) / 1000.0)
+	entry["next"] = time + interval
+	entry["until"] = time + interval * 0.6
+	var bolts: Array = []
+	if rng.randf() < float(layer.get("chance", 1.0)):
+		for b in int(layer.get("count", 1)):
+			bolts.append(_bolt(layer, size))
+	entry["bolts"] = bolts
+
+
+func _bolt(layer: Dictionary, size: float) -> PackedVector2Array:
+	var angle := rng.randf() * TAU
+	var start := Vector2.from_angle(angle) * size * 0.3
+	var direction := Vector2.from_angle(angle + rng.randf_range(-0.5, 0.5))
+	var across := direction.orthogonal()
+	var length := float(layer.get("length", 24.0)) * rng.randf_range(0.6, 1.0)
+	var segments := maxi(2, int(layer.get("segments", 5)))
+	var jag := float(layer.get("jag", 5.0))
+	var points := PackedVector2Array()
+	for s in segments + 1:
+		var along := start + direction * length * float(s) / segments
+		var wobble := 0.0 if s == 0 or s == segments else rng.randf_range(-jag, jag)
+		points.append(along + across * wobble)
+	return points
+
+
+## Draws everything on one side of the bodies: under them (`under`) or over them.
+func draw(canvas: CanvasItem, under: bool, view: Rect2) -> int:
+	var drawn := 0
+	for id in players:
+		var record: Dictionary = players[id]
+		var centre: Vector2 = record["centre"]
+		if not view.grow(64.0).has_point(centre):
+			continue
+		var ids: Array = record["ids"]
+		for i in mini(ids.size(), MAX_WORN):
+			var effect_id := int(ids[i])
+			var layers: Array = content.cosmetic_effect(effect_id).get("layers", [])
+			for j in layers.size():
+				var layer: Dictionary = layers[j]
+				var kind := String(layer.get("type", ""))
+				if kind == "glow" and bool(layer.get("behind", true)) == under:
+					_draw_glow(canvas, layer, centre, float(record["size"]))
+					drawn += 1
+				elif kind == "arcs" and not under:
+					drawn += _draw_arcs(canvas, layer, record["arcs"].get(effect_id * 64 + j, {}), centre)
+	return drawn + _draw_particles(canvas, under, view)
+
+
+func _draw_glow(canvas: CanvasItem, layer: Dictionary, centre: Vector2, size: float) -> void:
+	var radius := float(layer.get("radius", size))
+	var pulse := maxf(0.1, float(layer.get("pulseSeconds", 1.6)))
+	var depth := clampf(float(layer.get("pulseDepth", 0.3)), 0.0, 1.0)
+	var wave := 0.5 + 0.5 * sin(time * TAU / pulse)
+	var tinted := colour(layer.get("color", "#ffffff"))
+	tinted.a *= float(layer.get("alpha", 0.5)) * (1.0 - depth + depth * wave)
+	radius *= 1.0 + depth * 0.15 * wave
+	canvas.draw_texture_rect(ParticleRenderer.soft_dot(),
+		Rect2(centre - Vector2(radius, radius), Vector2(radius, radius) * 2.0), false, tinted)
+
+
+func _draw_arcs(canvas: CanvasItem, layer: Dictionary, entry: Dictionary, centre: Vector2) -> int:
+	if entry.is_empty() or time > float(entry["until"]):
+		return 0
+	var core := colour(layer.get("color", "#ffffff"))
+	var halo := colour(layer.get("glowColor", layer.get("color", "#ffffff")))
+	halo.a *= ARC_HALO_ALPHA
+	var width := float(layer.get("width", 1.5))
+	for bolt: PackedVector2Array in entry["bolts"]:
+		var placed := PackedVector2Array()
+		for point in bolt:
+			placed.append(centre + point)
+		canvas.draw_polyline(placed, halo, width * 3.0)
+		canvas.draw_polyline(placed, core, width)
+	return entry["bolts"].size()
+
+
+func _draw_particles(canvas: CanvasItem, under: bool, view: Rect2) -> int:
+	var drawn := 0
+	var dot := ParticleRenderer.soft_dot()
+	var heart := heart_texture()
+	var sparkle := sparkle_texture()
+	var padded := view.grow(32.0)
+	var wanted := 1 if under else 0
+	for i in count:
+		if behind[i] != wanted:
+			continue
+		var at := Vector2(px[i], py[i])
+		if owner[i] != 0:
+			var record: Dictionary = players.get(owner[i], {})
+			if record.is_empty():
+				continue
+			at += record["centre"]
+		if not padded.has_point(at):
+			continue
+		var remaining := life[i] / max_life[i]
+		var size := lerpf(size_end[i], size_start[i], remaining)
+		var tinted: Color = tint[i]
+		tinted.a *= minf(1.0, (1.0 - remaining) * 6.0) * minf(1.0, remaining * 2.5)
+		match shape[i]:
+			HEART:
+				canvas.draw_texture_rect(heart, Rect2(at - Vector2(size, size * 6.0 / 7.0) * 0.5,
+					Vector2(size, size * 6.0 / 7.0)), false, tinted)
+			SPARKLE:
+				tinted.a *= 0.55 + 0.45 * sin(time * 14.0 + phase[i])
+				canvas.draw_texture_rect(sparkle, Rect2(at - Vector2(size, size) * 0.5, Vector2(size, size)),
+					false, tinted)
+			FLY:
+				canvas.draw_rect(Rect2(at - Vector2(size, size) * 0.5, Vector2(size, size)), tinted)
+				# Wings: a pale blink above the body.
+				if sin(time * 60.0 + phase[i]) > 0.0:
+					canvas.draw_rect(Rect2(at + Vector2(-size, -size * 1.2), Vector2(size * 2.0, size * 0.6)),
+						Color(0.85, 0.9, 0.95, tinted.a * 0.45))
+			_:
+				canvas.draw_texture_rect(dot, Rect2(at - Vector2(size, size) * 0.5, Vector2(size, size)),
+					false, tinted)
+		drawn += 1
+	return drawn
+
+
+func colour(value: Variant) -> Color:
+	var text := String(value)
+	if not _colours.has(text):
+		_colours[text] = Color.html(text) if Color.html_is_valid(text) else Color.WHITE
+	return _colours[text]
+
+
+static func heart_texture() -> ImageTexture:
+	if _heart == null:
+		_heart = _mask_texture(HEART_MASK)
+	return _heart
+
+
+static func sparkle_texture() -> ImageTexture:
+	if _sparkle == null:
+		_sparkle = _mask_texture(SPARKLE_MASK)
+	return _sparkle
+
+
+static func _mask_texture(rows: Array) -> ImageTexture:
+	var image := Image.create(String(rows[0]).length(), rows.size(), false, Image.FORMAT_RGBA8)
+	for y in rows.size():
+		var row := String(rows[y])
+		for x in row.length():
+			image.set_pixel(x, y, Color.WHITE if row[x] == "#" else Color(1, 1, 1, 0))
+	return ImageTexture.create_from_image(image)
+
+
+## A list icon for an effect: its shape's texture and the colour it shows most.
+static func icon_for(effect: Dictionary) -> Array:
+	var texture: Texture2D = ParticleRenderer.soft_dot()
+	var tinted := Color.WHITE
+	for layer: Dictionary in effect.get("layers", []):
+		var kind := String(layer.get("type", ""))
+		if kind == "particles":
+			var colours: Array = layer.get("colors", [])
+			if not colours.is_empty():
+				tinted = Color.html(String(colours[0]))
+			match String(layer.get("shape", "dot")):
+				"heart":
+					return [heart_texture(), tinted]
+				"sparkle":
+					return [sparkle_texture(), tinted]
+		elif kind == "glow" or kind == "arcs":
+			tinted = Color.html(String(layer.get("color", "#ffffff")))
+			if kind == "glow":
+				return [texture, tinted]
+	return [texture, tinted]
+
+
+## The wire's cosmeticEffectIds (a list of shorts, or nothing) as plain ints.
+static func ids_from_wire(value: Variant) -> Array:
+	var ids: Array = []
+	if value is Array:
+		for id in value:
+			ids.append(int(id))
+	return ids

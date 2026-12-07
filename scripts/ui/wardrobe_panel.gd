@@ -1,10 +1,11 @@
 class_name WardrobePanel
 extends CanvasLayer
 
-## The Wardrobe: every badge and class skin, what you own, and what you wear.
+## The Wardrobe: every badge, class skin and Aura, what you own, and what you wear.
 ##
 ## Opened by the server (a Wardrobe tile, or /wardrobe open) through
-## WardrobeStatePacket's open flag. Two tabs, Badges and Skins, each a list on
+## WardrobeStatePacket's open flag. Three tabs, Badges, Skins and Auras (cosmetic
+## effects drawn round the player; not status effects), each a list on
 ## the right and the picked entry on the left: a preview (the badge beside your
 ## name, or the skin walking round), what it takes -- requirement bars, a
 ## supporter tier or a fame price -- and its buttons. Every button is a
@@ -14,6 +15,7 @@ extends CanvasLayer
 const TITLE := "WARDROBE"
 const TAB_BADGES := 0
 const TAB_SKINS := 1
+const TAB_AURAS := 2
 const LIST_WIDTH := 300.0
 const DETAIL_WIDTH := 300.0
 const LIST_HEIGHT := 380.0
@@ -49,6 +51,7 @@ var _skin_preview_class := 0
 var _tab := TAB_BADGES
 var _picked_badge := 0
 var _picked_skin := -1
+var _picked_aura := -1
 var _requests := 0
 var _drawn := -1
 var _opened_at := Vector2.ZERO
@@ -86,6 +89,7 @@ func _ready() -> void:
 	_tabs = TabBar.new()
 	_tabs.add_tab("Badges")
 	_tabs.add_tab("Skins")
+	_tabs.add_tab("Auras")
 	_tabs.tab_changed.connect(func(tab: int) -> void:
 		_tab = tab
 		_drawn = -1)
@@ -143,10 +147,13 @@ func refresh() -> void:
 	for child in _list.get_children():
 		_list.remove_child(child)
 		child.queue_free()
-	if _tab == TAB_BADGES:
-		_fill_badges()
-	else:
-		_fill_skins()
+	match _tab:
+		TAB_BADGES:
+			_fill_badges()
+		TAB_SKINS:
+			_fill_skins()
+		_:
+			_fill_auras()
 
 
 func close() -> void:
@@ -422,6 +429,95 @@ func _animate_skin_preview() -> void:
 	var frame := int(_clock / WALK_FRAME)
 	_skin_preview.texture = content.classes_art.frame(_skin_preview_class, "walk", facing, frame, 0, _skin_preview_id)
 	_skin_preview.flip_h = facing == "side" and int(_clock / (FACING_TIME * FACINGS.size())) % 2 == 1
+
+
+# --- Auras (cosmetic effects) -------------------------------------------------
+
+
+func _aura_rows() -> Array:
+	var rows: Array = []
+	for row in state.progress.auras:
+		if not content.cosmetic_effect(int(row.get("id", 0))).is_empty():
+			rows.append(row)
+	return rows
+
+
+func _fill_auras() -> void:
+	var rows := _aura_rows()
+	if rows.is_empty():
+		_clear_detail()
+		_detail.add_child(_wrapped("No Auras yet.", 13, MUTED))
+		return
+	if not rows.any(func(row: Dictionary) -> bool: return int(row.get("id", 0)) == _picked_aura):
+		_picked_aura = int(state.progress.worn_auras[0]) if not state.progress.worn_auras.is_empty() 			else int(rows[0].get("id", 0))
+	for row in rows:
+		var aura_id := int(row.get("id", 0))
+		var effect := content.cosmetic_effect(aura_id)
+		var icon := CosmeticEffects.icon_for(effect)
+		var status := _aura_status(row)
+		var entry := _row(icon[0], String(effect.get("name", "Aura %d" % aura_id)), status[0], status[1],
+			aura_id == _picked_aura, func() -> void:
+				_picked_aura = aura_id
+				_drawn = -1)
+		_list.add_child(entry)
+		# The icon takes the Aura's colour.
+		var line: HBoxContainer = entry.get_child(0)
+		line.get_child(0).modulate = icon[1]
+	for row in rows:
+		if int(row.get("id", 0)) == _picked_aura:
+			_aura_detail(row)
+
+
+func _aura_status(row: Dictionary) -> Array:
+	if state.progress.worn_auras.has(int(row.get("id", 0))):
+		return ["EQUIPPED", GOLD]
+	if bool(row.get("owned", false)):
+		return ["OWNED", OWNED]
+	if int(row.get("cost", 0)) > 0:
+		return ["%s fame" % Mastery.thousands(int(row.get("cost", 0))), PlayerHud.GOLD]
+	return ["LOCKED", LOCKED]
+
+
+func _aura_detail(row: Dictionary) -> void:
+	_clear_detail()
+	var aura_id := int(row.get("id", 0))
+	var effect := content.cosmetic_effect(aura_id)
+	var name := String(effect.get("name", "Aura %d" % aura_id))
+	var preview := AuraPreview.new()
+	preview.custom_minimum_size = Vector2(DETAIL_WIDTH - 24, 150)
+	preview.setup(content, [aura_id])
+	var class_id := state.progress.wardrobe_class
+	var skin_id := state.progress.worn_skin
+	preview.body_frames = func(clock: float) -> Texture2D:
+		return content.classes_art.frame(class_id, "walk", "side", int(clock / WALK_FRAME), 0, skin_id)
+	_detail.add_child(preview)
+	_detail.add_child(_wrapped(name, 16, Color.WHITE))
+	var description := String(effect.get("description", ""))
+	if description != "":
+		_detail.add_child(_wrapped(description, 12, MUTED))
+	var worn: Array = state.progress.worn_auras
+	var limit: int = state.progress.max_worn_auras
+	_detail.add_child(HudWidgets.label("Auras equipped: %d of %d" % [worn.size(), limit], 12, MUTED))
+	var owned := bool(row.get("owned", false))
+	var cost := int(row.get("cost", 0))
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 8)
+	_detail.add_child(buttons)
+	if worn.has(aura_id):
+		InventoryLayout.gold_button(buttons, "Take Off", func() -> void: _command("aura %d" % aura_id))
+	elif owned:
+		var equip := InventoryLayout.gold_button(buttons, "Equip Aura", func() -> void: _command("aura %d" % aura_id))
+		equip.disabled = worn.size() >= limit
+		if equip.disabled:
+			_detail.add_child(_wrapped("You have %d Auras equipped. Take one off first." % limit, 12, LOCKED))
+	elif cost > 0:
+		var buy := InventoryLayout.gold_button(buttons, "Buy for %s fame" % Mastery.thousands(cost), func() -> void:
+			_confirm.request("Buy the %s Aura for %s fame?" % [name, Mastery.thousands(cost)], "Buy",
+				func() -> void: _command("buyaura %d" % aura_id)))
+		buy.disabled = state.progress.wardrobe_fame < cost
+		_short_of_fame(cost)
+	else:
+		_detail.add_child(_wrapped("Not for sale.", 12, MUTED))
 
 
 # --- shared ------------------------------------------------------------------

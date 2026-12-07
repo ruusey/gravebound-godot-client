@@ -25,6 +25,7 @@ static func apply(registry: EntityRegistry, data: Dictionary, now: float) -> int
 		player["chat_role"] = wire.get("chatRole", "")
 		player["badge_id"] = int(wire.get("badgeId", 0))
 		player["skin_id"] = int(wire.get("skinId", 0))
+		player["cosmetic_effect_ids"] = CosmeticEffects.ids_from_wire(wire.get("cosmeticEffectIds"))
 		registry.register_short_id(wire.get("shortId", 0), player["id"])
 		registry.snapshot_from_wire(player, wire, now)
 

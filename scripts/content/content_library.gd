@@ -26,9 +26,10 @@ const SOURCES := {
 	"dye-assets.json": ["dyes", "dyeId"],
 	"character-class-masks.json": ["class_masks", "classId"],
 	"badges.json": ["badges", "badgeId"],
+	"cosmetic-effects.json": ["cosmetic_effects", "effectId"],
 }
 ## SOURCES a data service without them still loads: an absent one leaves its table empty.
-const OPTIONAL_SOURCES := ["badges.json"]
+const OPTIONAL_SOURCES := ["badges.json", "cosmetic-effects.json"]
 ## The content files read outside SOURCES; prefetched together with them.
 const OTHER_FILES := ["fame-store.json", "exp-levels.json", "animations.json", "dungeons.json",
 		"dungeon-rooms.json", "terrains.json", "sounds.json"]
@@ -62,6 +63,9 @@ var dyes := {}
 var class_masks := {}
 ## Account badges by id: the one worn beside a name, and the badge board's list.
 var badges := {}
+## Cosmetic effects (Auras) by effectId: layers of glow, light, particles and arcs drawn
+## around a player. Not status effects. Optional, like badges.
+var cosmetic_effects := {}
 ## itemId -> fame cost; the one content file that is an object, not a list.
 var fame_store := {}
 ## exp-levels.json as it comes: level -> "min-max". ExperienceLevels reads it.
@@ -176,6 +180,12 @@ func reload_cosmetics(source: ContentSource) -> Array:
 		for entry in badge_rows:
 			fresh_badges[int(entry.get("badgeId", -1))] = entry
 		badges = fresh_badges
+	var effect_rows := await _read_optional_array(source, "cosmetic-effects.json")
+	if not effect_rows.is_empty():
+		var fresh_effects := {}
+		for entry in effect_rows:
+			fresh_effects[int(entry.get("effectId", -1))] = entry
+		cosmetic_effects = fresh_effects
 	var animation_rows := await _read_optional_array(source, "animations.json")
 	if not animation_rows.is_empty():
 		var fresh_skins := {}

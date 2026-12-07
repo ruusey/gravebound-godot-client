@@ -1,0 +1,12 @@
+[
+	{"effectId": 1, "name": "Red Glow", "description": "A soft red glow.", "fameCost": 2000,
+		"layers": [{"type": "glow", "color": "#ff3b3b", "radius": 26, "pulseSeconds": 1.6, "pulseDepth": 0.35, "alpha": 0.55, "behind": true}]},
+	{"effectId": 24, "name": "Toxic Miasma", "description": "Gas and flies.", "fameCost": 10000,
+		"layers": [
+			{"type": "particles", "shape": "dot", "colors": ["#5fd13a"], "motion": "swirl", "rate": 20, "lifeMs": 1000, "size": 8, "sizeEnd": 20, "speed": 8, "spread": 14, "anchor": "feet", "alpha": 0.45, "behind": true},
+			{"type": "particles", "shape": "fly", "colors": ["#141414"], "motion": "buzz", "rate": 20, "lifeMs": 4000, "size": 2.5, "speed": 50, "spread": 14, "anchor": "centre", "alpha": 1.0}
+		]},
+	{"effectId": 26, "name": "Stormcaller", "description": "Lightning.", "fameCost": 10000,
+		"layers": [{"type": "arcs", "color": "#bfe4ff", "glowColor": "#4f8cff", "count": 2, "length": 26, "jag": 6, "segments": 5, "intervalMs": 140, "width": 1.5, "chance": 1.0},
+			{"type": "light", "color": "#6fa8ff", "energy": 0.9, "radius": 2.4, "flicker": true}]}
+]

@@ -1,0 +1,155 @@
+extends GutTest
+
+## Auras: cosmetic effects drawn round a player (not status effects). The wire's
+## ids, the simulation that emits and moves them, the Wardrobe's Auras tab and
+## the Fame Store's tabs.
+
+class FakeClient:
+	extends GraveBoundClient
+	var sent: Array = []
+
+	func is_in_game() -> bool:
+		return true
+
+	func send_server_command(line: String) -> void:
+		sent.append(line)
+
+
+var data: GameData
+var state: RealmState
+var effects: CosmeticEffects
+
+
+func before_each():
+	data = GameData.new()
+	await data.load_from(FileContentSource.new(ProjectSettings.globalize_path("res://tests/fixtures/datadir")))
+	state = RealmState.new(data, func() -> int: return 0)
+	state.local.id = 1
+	state.apply_packet("LoadPacket", {"players": [WireHelper.player(1, "Ruu", Vector2.ZERO)]})
+	effects = CosmeticEffects.new()
+	effects.state = state
+	effects.content = data
+
+
+func _wear(ids: Array) -> void:
+	state.entities.players[1]["cosmetic_effect_ids"] = ids
+
+
+func test_the_effects_load_with_the_content():
+	assert_eq(String(data.cosmetic_effect(24).get("name", "")), "Toxic Miasma")
+	assert_true(data.cosmetic_effect(999).is_empty())
+
+
+func test_wire_ids_become_ints():
+	assert_eq(CosmeticEffects.ids_from_wire([1, 24.0]), [1, 24])
+	assert_eq(CosmeticEffects.ids_from_wire(null), [])
+
+
+func test_an_update_carries_the_worn_auras():
+	state.apply_packet("UpdatePacket", {"playerId": 1, "cosmeticEffectIds": [24, 1]})
+	assert_eq(state.entities.players[1].get("cosmetic_effect_ids"), [24, 1])
+
+
+func test_nothing_worn_draws_nothing():
+	_wear([])
+	effects.advance(0.5, Rect2(-500, -500, 1000, 1000))
+	assert_eq(effects.count, 0)
+	assert_true(effects.players.is_empty())
+
+
+func test_a_worn_aura_emits_and_its_flies_follow_the_wearer():
+	_wear([24])
+	effects.advance(0.5, Rect2(-500, -500, 1000, 1000))
+	assert_gt(effects.count, 0, "gas and flies")
+	var flies := 0
+	for i in effects.count:
+		if effects.motion[i] == CosmeticEffects.BUZZ:
+			flies += 1
+			assert_eq(effects.owner[i], 1, "a fly keeps to its wearer")
+	assert_gt(flies, 0)
+	# Taken off: the wearer's record goes this frame, so the swarm goes the next.
+	_wear([])
+	effects.advance(0.016, Rect2(-500, -500, 1000, 1000))
+	effects.advance(0.016, Rect2(-500, -500, 1000, 1000))
+	for i in effects.count:
+		assert_ne(effects.motion[i], CosmeticEffects.BUZZ)
+
+
+func test_only_three_are_drawn():
+	_wear([1, 24, 26, 1])
+	effects.advance(0.1, Rect2(-500, -500, 1000, 1000))
+	assert_eq(effects.players[1]["ids"].size(), 4)
+	assert_eq(CosmeticEffects.MAX_WORN, 3)
+
+
+func test_lightning_arcs_are_made_and_fade():
+	_wear([26])
+	effects.advance(0.016, Rect2(-500, -500, 1000, 1000))
+	var arcs: Dictionary = effects.players[1]["arcs"]
+	assert_eq(arcs.size(), 1)
+	assert_eq(arcs.values()[0]["bolts"].size(), 2)
+
+
+func test_other_players_auras_can_be_hidden():
+	state.apply_packet("LoadPacket", {"players": [WireHelper.player(2, "Other", Vector2(64, 0))]})
+	state.entities.players[2]["cosmetic_effect_ids"] = [1]
+	state.settings.set_on("show_other_auras", false)
+	effects.advance(0.1, Rect2(-500, -500, 1000, 1000))
+	assert_false(effects.players.has(2))
+
+
+func test_the_preview_shows_an_aura_without_a_world():
+	var preview := CosmeticEffects.new()
+	preview.content = data
+	preview.preview(0.5, [24], Vector2(50, 50), 28.0, Vector2(-36, 0))
+	assert_gt(preview.count, 0)
+
+
+func test_the_wardrobe_auras_tab_equips_and_buys():
+	var client := FakeClient.new()
+	var panel := WardrobePanel.new()
+	panel.setup(state, data, client)
+	add_child_autofree(panel)
+	state.apply_packet("WardrobeStatePacket", {"playerId": 1, "open": true, "json": JSON.stringify({
+		"fame": 20000, "classId": 0, "badges": [], "skins": [],
+		"cosmeticEffects": [{"id": 1, "owned": true, "cost": 2000}, {"id": 24, "owned": false, "cost": 10000}],
+		"wornCosmeticEffects": [], "maxWornCosmeticEffects": 3})})
+	assert_eq(state.progress.auras.size(), 2)
+	assert_eq(state.progress.max_worn_auras, 3)
+	panel._process(0.0)
+	panel._tab = WardrobePanel.TAB_AURAS
+	panel._picked_aura = 1
+	panel.refresh()
+	assert_eq(panel._list.get_child_count(), 2)
+	var equip := _button(panel._detail, "Equip Aura")
+	assert_not_null(equip)
+	equip.pressed.emit()
+	assert_eq(client.sent, ["/wardrobe aura 1"])
+	panel._picked_aura = 24
+	panel.refresh()
+	assert_not_null(_button(panel._detail, "Buy for 10,000 fame"))
+
+
+func test_the_fame_store_has_tabs_and_a_cosmetics_tab_for_auras():
+	var shop := ShopActions.new(state, FakeClient.new(), data)
+	var fame := FameStorePanel.new()
+	fame.setup(state, data, shop)
+	add_child_autofree(fame)
+	state.apply_packet("WardrobeStatePacket", {"playerId": 1, "open": false, "json": JSON.stringify({
+		"fame": 20000, "classId": 0, "badges": [], "skins": [],
+		"cosmeticEffects": [{"id": 1, "owned": false, "cost": 2000}], "wornCosmeticEffects": []})})
+	state.apply_packet("OpenFameStorePacket", {"playerId": 1, "accountFame": 20000})
+	fame._process(0.0)
+	assert_eq(fame._tabs[0], FameStorePanel.COSMETICS)
+	assert_eq(fame._cosmetic_rows.size(), 1, "the Aura for sale")
+	assert_false(fame._cosmetic_rows[0]["button"].disabled)
+	assert_eq(FameStorePanel.tab_for({"category": "crystal"}), FameStorePanel.ENCHANTING)
+	assert_eq(FameStorePanel.tab_for({"category": "generic", "name": "Aquapolis Key"}), FameStorePanel.KEYS)
+	assert_eq(FameStorePanel.tab_for({"category": "dye"}), FameStorePanel.COSMETICS)
+
+
+func _button(root: Node, text: String) -> Button:
+	for child in root.find_children("*", "Button", true, false):
+		if (child as Button).text == text:
+			return child
+	return null

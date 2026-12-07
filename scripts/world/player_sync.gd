@@ -51,6 +51,8 @@ static func update(state: RealmState, data: Dictionary) -> void:
 	entity["guild_badge"] = String(data.get("guildBadge", ""))
 	# The class skin worn (0 for the class's own art); a change shows to everyone watching.
 	entity["skin_id"] = int(data.get("skinId", 0))
+	# The Auras worn (cosmetic-effects.json ids; not status effects); drawn around the body.
+	entity["cosmetic_effect_ids"] = CosmeticEffects.ids_from_wire(data.get("cosmeticEffectIds"))
 	# The server strips the backpack but keeps the equipped slots (0-4) on a remote's
 	# update, so the nearby-player inspect card can show what they're wearing.
 	entity["equipment"] = data.get("inventory", [])

@@ -35,6 +35,8 @@ const BULLET_LIGHT_ENERGY := 1.6
 ## light each, up to this many of the ones in view. Few enemies glow, so they're placed
 ## in iteration order rather than nearest-sorted like the bullets.
 const MAX_ENEMY_LIGHTS := 12
+## Lights from players' Auras (cosmetic effects with a "light" layer), the local player's first.
+const MAX_AURA_LIGHTS := 6
 const ENEMY_LIGHT_ENERGY := 1.5
 const MAX_TILE_LIGHTS := 24
 ## Lava/water glow reaches farther but dimmer. The pooled tile light sat right on the
@@ -94,6 +96,8 @@ var _pool: Array[PointLight2D] = []
 var _bullet_lights: Array[PointLight2D] = []
 var _enemy_lights: Array[PointLight2D] = []
 var _enemy_lights_shown := 0
+var _aura_lights: Array[PointLight2D] = []
+var _aura_lights_shown := 0
 ## enemy id -> its resolved data.light ({} for none), parsed once.
 var _enemy_light_by_id := {}
 var _enemy_energy := ENEMY_LIGHT_ENERGY
@@ -186,7 +190,15 @@ func setup(state: RealmState, content: GameData) -> void:
 		_enemy_lights.append(light)
 	_all_lights.append_array(_pool)
 	_all_lights.append_array(_bullet_lights)
+	for i in MAX_AURA_LIGHTS:
+		var light := PointLight2D.new()
+		_light(light, glow, Color.WHITE, _enemy_energy, 1.0)
+		light.shadow_enabled = false
+		light.enabled = false
+		light.visible = false
+		_aura_lights.append(light)
 	_all_lights.append_array(_enemy_lights)
+	_all_lights.append_array(_aura_lights)
 	_near_distance.resize(MAX_BULLET_LIGHTS)
 	_near_at.resize(MAX_BULLET_LIGHTS)
 	_near_light.resize(MAX_BULLET_LIGHTS)
@@ -237,6 +249,9 @@ func _process(delta: float) -> void:
 		for light in _enemy_lights:
 			light.visible = false
 		_enemy_lights_shown = 0
+		for light in _aura_lights:
+			light.visible = false
+		_aura_lights_shown = 0
 		for occluder in _occluders:
 			occluder.visible = false
 		_frames = 0
@@ -279,6 +294,7 @@ func _process(delta: float) -> void:
 	# Bullets move every frame, so this is not on the tile scan's cadence.
 	_place_bullet_lights()
 	_place_enemy_lights()
+	_place_aura_lights()
 	_draw_light_layer()
 
 
@@ -463,6 +479,48 @@ func _place_enemy_lights() -> void:
 	for i in range(shown, _enemy_lights_shown):
 		_enemy_lights[i].visible = false
 	_enemy_lights_shown = shown
+
+
+## A light for each "light" layer of the Auras worn in view, up to MAX_AURA_LIGHTS.
+func _place_aura_lights() -> void:
+	var view := ViewRect.of(self)
+	var show_others := _state.settings.is_on("show_other_players") and _state.settings.is_on("show_other_auras")
+	var shown := 0
+	var order: Array = [_state.local.id]
+	for id in _state.entities.players:
+		if id != _state.local.id:
+			order.append(id)
+	for id in order:
+		if shown >= _aura_lights.size():
+			break
+		var player: Dictionary = _state.entities.players.get(id, {})
+		var ids: Array = player.get("cosmetic_effect_ids", [])
+		if ids.is_empty():
+			continue
+		var is_local: bool = id == _state.local.id
+		if not is_local and not show_others:
+			continue
+		var size := float(player.get("size", GameConstants.PLAYER_SIZE))
+		var at: Vector2 = _state.local.render_centre() if is_local 			else _state.entities.render_position(player) + Vector2(size, size) * 0.5
+		if not view.has_point(at):
+			continue
+		for i in mini(ids.size(), CosmeticEffects.MAX_WORN):
+			for layer: Dictionary in _content.cosmetic_effect(int(ids[i])).get("layers", []):
+				if shown >= _aura_lights.size() or String(layer.get("type", "")) != "light":
+					continue
+				var light := _aura_lights[shown]
+				light.visible = true
+				light.position = at
+				light.color = Color.html(String(layer.get("color", "#ffffff")))
+				light.texture_scale = _scale_for(float(layer.get("radius", 2.0)))
+				var energy := _enemy_energy * float(layer.get("energy", 0.7))
+				if bool(layer.get("flicker", false)):
+					energy *= 1.0 + 0.12 * sin(_time * 9.0 + shown * 1.7) + 0.06 * sin(_time * 23.0 + shown)
+				light.energy = energy
+				shown += 1
+	for i in range(shown, _aura_lights_shown):
+		_aura_lights[i].visible = false
+	_aura_lights_shown = shown
 
 
 ## The glowing tiles in view get a light each (nearest the player first), and the

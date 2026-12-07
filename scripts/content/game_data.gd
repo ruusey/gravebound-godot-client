@@ -295,6 +295,15 @@ func worn_badge_texture(player: Dictionary) -> Texture2D:
 	return badge_texture(badge_id)
 
 
+## A cosmetic effect (an Aura; not a status effect) by its id, {} for none. An id this client
+## doesn't know was published after it started: fetch the cosmetics again.
+func cosmetic_effect(effect_id: int) -> Dictionary:
+	var effect: Dictionary = library.cosmetic_effects.get(effect_id, {})
+	if effect.is_empty() and effect_id > 0:
+		request_cosmetics_top_up("aura:%d" % effect_id)
+	return effect
+
+
 ## A skin id this client doesn't know (published after it started): fetch the cosmetics again.
 func note_skin(skin_id: int) -> void:
 	if skin_id > 0 and not library.skins.has(skin_id):
