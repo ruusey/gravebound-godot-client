@@ -184,6 +184,8 @@ const BULLET_LIGHT_RANGE := float(TILE) * 2.0
 ## Enemy types whose data.light carries a glow (cult effigies, the Heartwood) get a
 ## travelling omni each, like the flat view's enemy lights.
 const MAX_ENEMY_LIGHTS_3D := 6
+## Lights from the "light" layers of the Auras worn nearby, the local player's first, as the flat view.
+const MAX_AURA_LIGHTS_3D := 6
 const ENEMY_LIGHT_ENERGY := 50.0
 const ENEMY_LIGHT_HEIGHT := float(TILE) * 0.75
 
@@ -250,6 +252,7 @@ var _env: Environment
 var _lights: Array[OmniLight3D] = []
 var _bullet_lights: Array[OmniLight3D] = []
 var _enemy_lights: Array[OmniLight3D] = []
+var _aura_lights: Array[OmniLight3D] = []
 var _light_frames := 0
 var _light_time := 0.0
 var _lit := false
@@ -1566,6 +1569,11 @@ func _build_lights() -> void:
 		light.visible = false
 		_enemy_lights.append(light)
 		add_child(light)
+	for i in MAX_AURA_LIGHTS_3D:
+		var light := OmniLight3D.new()
+		light.visible = false
+		_aura_lights.append(light)
+		add_child(light)
 
 
 func _update_lighting(delta: float, centre: Vector2) -> void:
@@ -1586,6 +1594,7 @@ func _update_lighting(delta: float, centre: Vector2) -> void:
 	_light_frames += 1
 	_place_bullet_lights(centre)
 	_place_enemy_lights(centre)
+	_place_aura_lights()
 	for i in _lights.size():
 		var light := _lights[i]
 		if light.visible and light.get_meta("flickers", false):
@@ -1632,6 +1641,8 @@ func _apply_lighting(on: bool, dark: bool) -> void:
 		for light in _bullet_lights:
 			light.visible = false
 		for light in _enemy_lights:
+			light.visible = false
+		for light in _aura_lights:
 			light.visible = false
 
 
@@ -1733,6 +1744,38 @@ func _place_enemy_lights(centre: Vector2) -> void:
 		shown += 1
 	for i in range(shown, _enemy_lights.size()):
 		_enemy_lights[i].visible = false
+
+
+## A light for each "light" layer of the Auras drawn this frame (CosmeticEffects keeps only the
+## players whose Auras show), at the body's middle like an enemy's.
+func _place_aura_lights() -> void:
+	var order: Array = [state.local.id]
+	for id in _auras.players:
+		if id != state.local.id:
+			order.append(id)
+	var shown := 0
+	for id in order:
+		var record: Dictionary = _auras.players.get(id, {})
+		if record.is_empty():
+			continue
+		var at: Vector2 = record["centre"]
+		var ids: Array = record["ids"]
+		for effect_id in ids.slice(0, CosmeticEffects.MAX_WORN):
+			for layer: Dictionary in content.cosmetic_effect(int(effect_id)).get("layers", []):
+				if shown >= _aura_lights.size() or String(layer.get("type", "")) != "light":
+					continue
+				var light := _aura_lights[shown]
+				light.visible = true
+				light.position = Vector3(at.x, ENEMY_LIGHT_HEIGHT, at.y)
+				light.light_color = Color.html(String(layer.get("color", "#ffffff")))
+				light.omni_range = float(layer.get("radius", 2.0)) * float(TILE) * LIGHT_REACH_MUL
+				var energy := ENEMY_LIGHT_ENERGY * _glow_mul * state.settings.level("enemy_glow_25d") 					* float(layer.get("energy", 0.7))
+				if bool(layer.get("flicker", false)):
+					energy *= 1.0 + 0.12 * sin(_light_time * 9.0 + shown * 1.7) + 0.06 * sin(_light_time * 23.0 + shown)
+				light.light_energy = energy
+				shown += 1
+	for i in range(shown, _aura_lights.size()):
+		_aura_lights[i].visible = false
 
 
 # ── Shared sprite + texture helpers ───────────────────────────────────────────
