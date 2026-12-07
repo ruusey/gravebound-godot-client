@@ -1,7 +1,7 @@
 extends GutTest
 
 ## Cosmetics made in the editor's Cosmetics tab, end to end on the client: a class skin
-## uploaded at 8 or 16 px cells, a badge painted at 8 or 16 px, and a guild's painted
+## uploaded at 8, 16 or 32 px cells, a badge painted at 8 or 16 px, and a guild's painted
 ## badge. Each has to slice from the right spot, draw at the same on-screen size, and
 ## turn up for a client that started before it was published.
 
@@ -88,11 +88,11 @@ func skin(id: int, cell: int, key: String) -> Dictionary:
 
 # --- skins -------------------------------------------------------------------
 
-func test_an_8_px_and_a_16_px_skin_slice_from_their_layout_spots():
-	publish([skin(7, 8, "skin-eight.png"), skin(8, 16, "skin-sixteen.png")], [],
-		{"skin-eight.png": sheet(8, 6, 3), "skin-sixteen.png": sheet(16, 6, 3)})
+func test_8_16_and_32_px_skins_slice_from_their_layout_spots():
+	publish([skin(7, 8, "skin-eight.png"), skin(8, 16, "skin-sixteen.png"), skin(9, 32, "skin-thirty-two.png")], [],
+		{"skin-eight.png": sheet(8, 6, 3), "skin-sixteen.png": sheet(16, 6, 3), "skin-thirty-two.png": sheet(32, 6, 3)})
 	await data._top_up_cosmetics()
-	for case in [[7, 8], [8, 16]]:
+	for case in [[7, 8], [8, 16], [9, 32]]:
 		var id: int = case[0]
 		var cell: int = case[1]
 		var expect := {  # [action, facing, frame] -> [row, col]
@@ -111,11 +111,11 @@ func test_an_8_px_and_a_16_px_skin_slice_from_their_layout_spots():
 		assert_eq(data.classes_art.cell_size(0, id), cell)
 
 
-func test_both_skin_sizes_draw_the_same_size_on_screen():
-	publish([skin(7, 8, "skin-eight.png"), skin(8, 16, "skin-sixteen.png")], [],
-		{"skin-eight.png": sheet(8, 6, 3), "skin-sixteen.png": sheet(16, 6, 3)})
+func test_every_skin_size_draws_the_same_size_on_screen():
+	publish([skin(7, 8, "skin-eight.png"), skin(8, 16, "skin-sixteen.png"), skin(9, 32, "skin-thirty-two.png")], [],
+		{"skin-eight.png": sheet(8, 6, 3), "skin-sixteen.png": sheet(16, 6, 3), "skin-thirty-two.png": sheet(32, 6, 3)})
 	await data._top_up_cosmetics()
-	for id in [7, 8]:
+	for id in [7, 8, 9]:
 		var idle := data.classes_art.frame(0, "idle", "front", 0, 0, id)
 		var strike := data.classes_art.frame(0, "attack", "side", 1, 0, id)
 		assert_eq(EntityQueue.frame_size(idle, data.classes_art.cell_size(0, id), BODY), Vector2(BODY, BODY))
