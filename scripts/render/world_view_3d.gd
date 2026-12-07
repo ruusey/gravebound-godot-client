@@ -1319,6 +1319,9 @@ func _build_effect_ground() -> void:
 	material.albedo_texture = _fx_viewport.get_texture()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# A transparent 2D viewport's colours come out already multiplied by their alpha; plain
+	# alpha blending multiplied them again, so soft effects (Aura glows) drew at a fraction.
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_PREMULT_ALPHA
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	# Plain linear, no mipmaps: the ground is viewed at a grazing angle, and the
 	# default mipmapped filter drops to blurry, shimmering low mip levels there --

@@ -543,3 +543,13 @@ func test_the_wheel_tilts_the_camera_but_not_over_a_panel_like_the_minimap():
 	var tilted: float = view._pitch
 	view._unhandled_input(wheel)
 	assert_eq(view._pitch, tilted, "over the minimap the wheel is the map's")
+
+
+func test_a_worn_aura_draws_on_the_ground_effects_plane():
+	state.apply_packet("LoadMapPacket", {"realmId": 1, "tiles": [WireHelper.tile(1, 0, 0, 0)]})
+	state.apply_packet("LoadPacket", {"players": [WireHelper.player(1, "me", Vector2.ZERO)]})
+	state.apply_packet("UpdatePacket", {"playerId": 1, "playerName": "me", "cosmeticEffectIds": [1]})
+	await wait_process_frames(3)
+	assert_false(view._auras.players.is_empty(), "the wearer is tracked")
+	assert_eq(view._fx_viewport.render_target_update_mode, SubViewport.UPDATE_ALWAYS, "the plane renders")
+	assert_gt(view._auras_under.drawn, 0, "the red glow is drawn under the body")
