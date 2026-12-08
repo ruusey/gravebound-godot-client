@@ -46,12 +46,14 @@ func test_a_toggle_names_its_mp_upkeep_at_the_invested_points():
 	assert_eq(AbilityDescriber._upkeep_text({"mpCost": 40}, 3), "", "not a toggle")
 
 
-func test_slowed_enemies_take_a_crit_and_a_capped_current_health_share():
-	# Shuriken: 2% + 1% per point of current HP, at most 5000 a hit.
-	var definition := {"slowedCurrentHpPct": 2, "slowedCurrentHpPctPerPoint": 1, "slowedCurrentHpCap": 5000}
-	assert_eq(AbilityDescriber._slowed_text(definition, 5), "Vs Slowed: crits x2 and +7% of current HP (up to 5000)")
-	assert_eq(AbilityDescriber._slowed_text(definition, 0), "Vs Slowed: crits x2 and +2% of current HP (up to 5000)")
-	assert_eq(AbilityDescriber._slowed_text({}, 5), "", "off without the field")
+func test_combo_status_enemies_take_a_crit_and_a_capped_current_health_share():
+	# 2% + 1% per point of current HP, at most 5000 a hit, against the combo status.
+	var definition := {"comboStatus": 21, "comboCurrentHpPct": 2, "comboCurrentHpPctPerPoint": 1, "comboCurrentHpCap": 5000}
+	assert_eq(AbilityDescriber._combo_text(definition, 5), "Vs Slow: crits x2 and +7% of current HP (up to 5000)")
+	assert_eq(AbilityDescriber._combo_text(definition, 0), "Vs Slow: crits x2 and +2% of current HP (up to 5000)")
+	definition["comboStatus"] = 2
+	assert_eq(AbilityDescriber._combo_text(definition, 0), "Vs Para: crits x2 and +2% of current HP (up to 5000)")
+	assert_eq(AbilityDescriber._combo_text({}, 5), "", "off without the field")
 
 
 func test_a_ground_field_names_its_length_damage_and_status():

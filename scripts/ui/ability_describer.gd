@@ -79,9 +79,9 @@ static func _damage_lines(definition: Dictionary, invested: int, stats: Dictiona
 	var max_hp_text := _max_hp_damage_text(definition, total)
 	if max_hp_text != "":
 		out.append([max_hp_text, DAMAGE_COLOUR])
-	var slowed_text := _slowed_text(definition, invested)
-	if slowed_text != "":
-		out.append([slowed_text, DAMAGE_COLOUR])
+	var combo_text := _combo_text(definition, invested)
+	if combo_text != "":
+		out.append([combo_text, DAMAGE_COLOUR])
 	return out
 
 
@@ -95,14 +95,16 @@ static func _max_hp_damage_text(definition: Dictionary, damage: float) -> String
 	return text + (" (up to %d)" % int(damage * cap) if cap > 0.0 else "")
 
 
-## "Vs Slowed: crits x2 and +7% of current HP (up to 5000)": the combo against any slowed enemy.
-static func _slowed_text(definition: Dictionary, invested: int) -> String:
-	var percent := float(definition.get("slowedCurrentHpPct", 0))
+## "Vs Slow: crits x2 and +7% of current HP (up to 5000)": the combo against any
+## enemy with the ability's comboStatus.
+static func _combo_text(definition: Dictionary, invested: int) -> String:
+	var percent := float(definition.get("comboCurrentHpPct", 0))
 	if percent <= 0.0:
 		return ""
-	percent += float(definition.get("slowedCurrentHpPctPerPoint", 0)) * invested
-	var cap := int(definition.get("slowedCurrentHpCap", 0))
-	var text := "Vs Slowed: crits x2 and +%s%% of current HP" % _number(percent)
+	percent += float(definition.get("comboCurrentHpPctPerPoint", 0)) * invested
+	var cap := int(definition.get("comboCurrentHpCap", 0))
+	var status := _status_name(str(int(definition.get("comboStatus", 0))))
+	var text := "Vs %s: crits x2 and +%s%% of current HP" % [status, _number(percent)]
 	return text + (" (up to %d)" % cap if cap > 0 else "")
 
 
