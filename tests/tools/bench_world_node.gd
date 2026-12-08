@@ -7,7 +7,7 @@ extends Node
 ##   godot --path . res://tests/tools/bench_world.tscn -- --bullets=1500 --enemies=150
 ##       --players=30 --effects=40 --seconds=10 [--data=<gravebound-data resources dir>]
 ##       [--hide=bullets,entities,lighting,overlay,chunk,...] [--out=<report file>]
-##       [--pacing=1]
+##       [--pacing=1] [--auras=N] [--skins=1] [--badges=1] [--traps=N] [--view=3d]
 ##
 ## --headless measures the script (CPU) cost alone; windowed adds the GPU. --hide
 ## leaves world layers out to attribute draw cost; "chunk" instead turns on a probe
@@ -15,6 +15,9 @@ extends Node
 ## --pacing keeps the client's own vsync and frame cap and walks the player, then
 ## reports how evenly the camera, enemies and bullets step per displayed frame
 ## (PacingProbe) -- the stutter an average frame time cannot show.
+## --auras/--skins/--badges dress every player in the cosmetics, --traps lays trap shots that
+## show a trigger ring, and --view=3d runs the 2.5D view in place of the flat one. A build
+## without one of those features just ignores its knob, so the same scenario runs on both.
 
 const MAP_SIZE := 96
 const SHALLOW_WATER_TILE := 5
@@ -56,6 +59,23 @@ var _probe := PacingProbe.new()
 var _frame_delta := 0.0
 ## --pacer=0 runs the old clocks (engine delta, entity clock read at first use).
 var frame_pacer := true
+## Auras (cosmetic effects) worn by every player, up to CosmeticEffects' 3.
+var auras_per_player := 0
+## Every player wears a skin of their class, where the class has one.
+var skins := false
+## Every player wears an account badge beside their name.
+var badges := false
+## Static trap shots lying on the floor, of groups that show a trigger ring.
+var traps_target := 0
+## The 2.5D view (WorldView3D) in place of the flat renderer.
+var view_3d := false
+var view3d: Node3D
+## 2.5D only: -1 keeps the build's own shot-shadow budget and standing-effect cap.
+var shot_shadow_budget := -1
+var max_standing := -1
+var _skins_worn := 0
+var _trap_groups: Array[int] = []
+var _trap_ids := {}
 ## Enemies the pacing probe follows; enough to average, few enough not to cost.
 const PACING_ENEMIES := 24
 const WAVE_PERIOD := 2.0
@@ -87,6 +107,10 @@ var _last_frame_us := 0
 var _started_us := 0
 var _bullet_samples := 0
 var _rng := RandomNumberGenerator.new()
+## Effects and traps draw from their own sequences, so a build with more effect types
+## still spawns exactly the same bullets and bodies as one with fewer.
+var _fx_rng := RandomNumberGenerator.new()
+var _trap_rng := RandomNumberGenerator.new()
 var _sections := {}
 var _chunk_probe: Node2D
 var _frame_start_us := 0
@@ -101,6 +125,8 @@ var _wave_count := 0
 
 func _ready() -> void:
 	_rng.seed = 7
+	_fx_rng.seed = 11
+	_trap_rng.seed = 13
 	_parse_args()
 	if pacing:
 		walk = true
@@ -152,6 +178,13 @@ func _parse_args() -> void:
 			"waves": waves = parts[1] == "1"
 			"pacing": pacing = parts[1] == "1"
 			"pacer": frame_pacer = parts[1] != "0"
+			"auras": auras_per_player = int(parts[1])
+			"skins": skins = parts[1] == "1"
+			"badges": badges = parts[1] == "1"
+			"traps": traps_target = int(parts[1])
+			"view": view_3d = parts[1] == "3d"
+			"shot_shadows": shot_shadow_budget = int(parts[1])
+			"standing": max_standing = int(parts[1])
 
 
 func _build_world() -> void:
@@ -181,6 +214,20 @@ func _build_world() -> void:
 	_chunk_probe.visible = "chunk" in hidden_layers
 	add_child(_chunk_probe)
 	# Last in the tree, so its _process marks the end of every other node's.
+	if view_3d:
+		# As Main._enable_3d_view: the flat world and its lights go, the overlay draws
+		# through the 3D camera and is refreshed by the view itself.
+		world.visible = false
+		lighting.set_active(false)
+		view3d = WorldView3D.new()
+		view3d.setup(state, content)
+		view3d.set("overlay", overlay)
+		if shot_shadow_budget >= 0:
+			view3d.set("_shot_shadow_budget", shot_shadow_budget)
+		if max_standing >= 0:
+			view3d.set("_max_standing", max_standing)
+		add_child(view3d)
+		view3d.set_process(false)
 	var marker := Node.new()
 	marker.set_script(load("res://tests/tools/bench_process_marker.gd"))
 	marker.set("bench", self)
@@ -193,8 +240,14 @@ func _pick_groups() -> void:
 			_groups.append(int(group_id))
 	_groups.sort()
 	for type_id in EffectType.NAMES:
+		# Celebrations, not combat; a build that has them would otherwise cast different effects.
+		if String(EffectType.NAMES[type_id]) in ["QUEST_COMPLETE", "BADGE_UNLOCK"]:
+			continue
 		_effect_types.append(int(type_id))
 	_effect_types.sort()
+	for group_id in _groups:
+		if not Dictionary(content.projectiles_art.fx(group_id)).get("trigger", {}).is_empty():
+			_trap_groups.append(group_id)
 
 
 func _populate() -> void:
@@ -254,13 +307,35 @@ func _populate() -> void:
 
 
 func _player_wire(id: int, at: Vector2) -> Dictionary:
-	return {"id": id, "name": "p%d" % id, "accountUuid": "", "characterUuid": "",
+	var wire := {"id": id, "name": "p%d" % id, "accountUuid": "", "characterUuid": "",
 		"classId": id % 8, "size": 28, "pos": _vec(at), "dX": 0.0, "dY": 0.0,
 		"shortId": 0, "chatRole": "", "dyeId": 0}
+	var library := content.library
+	if auras_per_player > 0 and "cosmetic_effects" in library:
+		var effect_ids: Array = library.cosmetic_effects.keys()
+		effect_ids.sort()
+		var worn := []
+		for k in mini(auras_per_player, 3):
+			worn.append(int(effect_ids[(id * 3 + k) % effect_ids.size()]))
+		wire["cosmeticEffectIds"] = worn
+	if skins and "skins" in library:
+		for skin_id in library.skins:
+			if int(library.skins[skin_id].get("classId", -1)) == id % 8:
+				wire["skinId"] = int(skin_id)
+				_skins_worn += 1
+				break
+	if badges and "badges" in library and not library.badges.is_empty():
+		var badge_ids: Array = library.badges.keys()
+		wire["badgeId"] = int(badge_ids[id % badge_ids.size()])
+	return wire
 
 
 func _scatter(radius: float) -> Vector2:
-	return Vector2.from_angle(_rng.randf() * TAU) * _rng.randf() * radius
+	return _scatter_with(_rng, radius)
+
+
+static func _scatter_with(rng: RandomNumberGenerator, radius: float) -> Vector2:
+	return Vector2.from_angle(rng.randf() * TAU) * rng.randf() * radius
 
 
 static func _vec(at: Vector2) -> Dictionary:
@@ -298,6 +373,7 @@ func _process(engine_delta: float) -> void:
 	_spawn_bullets()
 	_spawn_walls()
 	_spawn_effects()
+	_spawn_traps()
 	_section("net", net_started)
 
 	var started := Time.get_ticks_usec()
@@ -307,10 +383,14 @@ func _process(engine_delta: float) -> void:
 
 	PixelSnap.camera(camera, state.local.render_centre(), state.local.render_position())
 	var t := Time.get_ticks_usec()
-	world._process(delta)
-	t = _section("world_process", t)
-	lighting._process(delta)
-	_section("lighting_process", t)
+	if view3d != null:
+		view3d._process(delta)
+		_section("view3d_process", t)
+	else:
+		world._process(delta)
+		t = _section("world_process", t)
+		lighting._process(delta)
+		_section("lighting_process", t)
 	if (now_us - _started_us) > int(seconds * 1_000_000.0):
 		_report()
 
@@ -362,7 +442,7 @@ func mark_process_end() -> void:
 	if not _running:
 		return
 	var started := Time.get_ticks_usec()
-	if not "overlay" in hidden_layers:
+	if not "overlay" in hidden_layers and view3d == null:
 		overlay.refresh()
 	_overlay_us.append(Time.get_ticks_usec() - started)
 	_process_end_us = Time.get_ticks_usec()
@@ -488,6 +568,25 @@ func _spawn_walls() -> void:
 	state.apply_packet("LoadPacket", {"bullets": wires})
 
 
+## Keeps `traps_target` trap shots lying still on the floor near the fight.
+func _spawn_traps() -> void:
+	if traps_target <= 0 or _trap_groups.is_empty():
+		return
+	for id in _trap_ids.keys():
+		if not state.projectiles.bullets.has(id):
+			_trap_ids.erase(id)
+	var centre := Vector2(MAP_SIZE, MAP_SIZE) * GameConstants.TILE_SIZE * 0.5
+	var wires := []
+	for i in traps_target - _trap_ids.size():
+		_next_bullet_id += 1
+		_trap_ids[_next_bullet_id] = true
+		wires.append({"id": _next_bullet_id, "projectileId": _trap_groups[i % _trap_groups.size()],
+			"pos": _vec(centre + _scatter_with(_trap_rng, 300.0)), "size": 24, "angle": 0.0, "magnitude": 0.0,
+			"range": 1.0e9, "damage": 0, "flags": [], "srcEntityId": 100})
+	if not wires.is_empty():
+		state.apply_packet("LoadPacket", {"bullets": wires})
+
+
 ## Tops the effects layer up to `effects_target` active, each a different drawer
 ## type scattered near the fray with a 1.2-1.8s life, so a steady crowd of casts
 ## churns through every fx_*.gd the way a real boss fight does.
@@ -498,13 +597,13 @@ func _spawn_effects() -> void:
 	var missing := effects_target - state.abilities.effects.size()
 	while missing > 0:
 		missing -= 1
-		var at := centre + _scatter(320.0)
-		var target := at + _scatter(120.0)
+		var at := centre + _scatter_with(_fx_rng, 320.0)
+		var target := at + _scatter_with(_fx_rng, 120.0)
 		state.apply_packet("CreateEffectPacket", {
-			"effectType": _effect_types[_rng.randi() % _effect_types.size()],
-			"posX": at.x, "posY": at.y, "radius": 40.0 + _rng.randf() * 50.0,
-			"duration": 1200 + _rng.randi() % 600, "targetPosX": target.x, "targetPosY": target.y,
-			"tier": _rng.randi() % 7, "ownerId": state.local.id})
+			"effectType": _effect_types[_fx_rng.randi() % _effect_types.size()],
+			"posX": at.x, "posY": at.y, "radius": 40.0 + _fx_rng.randf() * 50.0,
+			"duration": 1200 + _fx_rng.randi() % 600, "targetPosX": target.x, "targetPosY": target.y,
+			"tier": _fx_rng.randi() % 7, "ownerId": state.local.id})
 
 
 func _report() -> void:
@@ -518,6 +617,9 @@ func _report() -> void:
 	var mean := total / maxf(frames.size(), 1.0)
 	_say("BENCH bullets=%d enemies=%d players=%d renderer=%s" % [bullets_target, enemy_count,
 		player_count, DisplayServer.get_name()])
+	_say("BENCH view=%s auras=%d skins_worn=%d badges=%s traps=%d trap_groups=%d" % [
+		"3d" if view3d != null else "2d", auras_per_player, _skins_worn, badges, traps_target,
+		_trap_groups.size()])
 	_say("BENCH frames=%d fps=%.1f mean=%.2fms p50=%.2fms p95=%.2fms p99=%.2fms max=%.2fms" % [
 		frames.size(), 1000.0 / mean, mean, _pct(sorted, 0.5), _pct(sorted, 0.95), _pct(sorted, 0.99),
 		sorted[-1]])
