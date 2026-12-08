@@ -8,6 +8,7 @@ extends Node
 ##       --players=30 --effects=40 --seconds=10 [--data=<gravebound-data resources dir>]
 ##       [--hide=bullets,entities,lighting,overlay,chunk,...] [--out=<report file>]
 ##       [--pacing=1] [--auras=N] [--skins=1] [--badges=1] [--traps=N] [--view=3d]
+##       [--shot_shadows=N] [--standing=N] [--screenshot=<png>]
 ##
 ## --headless measures the script (CPU) cost alone; windowed adds the GPU. --hide
 ## leaves world layers out to attribute draw cost; "chunk" instead turns on a probe
@@ -41,6 +42,8 @@ var data_root := ""
 var hidden_layers: PackedStringArray = []
 ## Also writes the report here: a release build has no console to print to.
 var out_path := ""
+## A windowed run also saves its last frame here, to eyeball what was measured.
+var screenshot_path := ""
 ## Water and lava blobs in the floor, so the liquid layer and its shores are drawn.
 var shores := false
 ## Walk the local player in a wandering loop so the camera pans across the tile
@@ -173,6 +176,7 @@ func _parse_args() -> void:
 			"data": data_root = parts[1]
 			"hide": hidden_layers = parts[1].split(",")
 			"out": out_path = parts[1]
+			"screenshot": screenshot_path = parts[1]
 			"shores": shores = parts[1] == "1"
 			"walk": walk = parts[1] == "1"
 			"waves": waves = parts[1] == "1"
@@ -660,6 +664,8 @@ func _report() -> void:
 		_say(line)
 	_say("BENCH static_mem=%.1fMB objects=%d" % [Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
 		Performance.get_monitor(Performance.OBJECT_COUNT)])
+	if screenshot_path != "" and DisplayServer.get_name() != "headless":
+		get_viewport().get_texture().get_image().save_png(screenshot_path)
 	if out_path != "":
 		var file := FileAccess.open(out_path, FileAccess.WRITE)
 		file.store_string("\n".join(_lines))
