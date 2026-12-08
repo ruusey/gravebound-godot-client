@@ -56,6 +56,9 @@ var _predictions := {}
 ## per-tick test walks these and not every bullet; and the ones already seen to
 ## hit us (id -> input seq), so each lands once and a wall once per interval.
 var _slowing := {}
+## Trap shots that show a trigger ring, by bullet id, noted as they arrive: drawing walks
+## these few instead of testing every bullet each frame. See live_traps.
+var _traps := {}
 var _slow_hits := {}
 ## When advance() last moved the shots, and the slowing shots loaded since (which
 ## the load already ran up to its own now): prediction probes before the frame's
@@ -100,6 +103,7 @@ func clear() -> void:
 	bullets.clear()
 	_predictions.clear()
 	_slowing.clear()
+	_traps.clear()
 	_slow_hits.clear()
 	_loaded_since_advance.clear()
 
@@ -108,6 +112,7 @@ func clear() -> void:
 func add_prediction(local_id: int, bullet: Projectile) -> void:
 	bullets[local_id] = bullet
 	_predictions[local_id] = bullet
+	_note_trap(local_id, bullet)
 
 
 ## Adopts the bullets in a LoadPacket, skipping any we already drew locally.
@@ -131,6 +136,23 @@ func apply_load(data: Dictionary) -> void:
 		bullets[id] = bullet
 		_note_shooter(wire)
 		_note_slowing(bullet)
+		_note_trap(id, bullet)
+
+
+func _note_trap(id: int, bullet: Projectile) -> void:
+	if _content != null and not _content.projectiles_art.fx(bullet.group_id)["trigger"].is_empty():
+		bullet.trap = true
+		_traps[id] = bullet
+
+
+## The trap shots still in play (see _traps); any since gone are dropped here.
+func live_traps() -> Dictionary:
+	if _traps.is_empty():
+		return _traps
+	for id in _traps.keys():
+		if bullets.get(id) != _traps[id]:
+			_traps.erase(id)
+	return _traps
 
 
 func _note_slowing(bullet: Projectile) -> void:

@@ -1099,9 +1099,8 @@ func _place_projectiles(centre: Vector2) -> void:
 					Transform2D(rotation, Vector2(copy_size, copy_size), 0.0, Vector2.ZERO), copy["colour"], heading)
 		# A trap lying in wait lies flat on the floor even under a low camera, where
 		# the moving shots stand up: stood up it read as a sign, not a trap.
-		var lying: bool = not art.fx(group_id)["trigger"].is_empty()
 		used = _emit_projectile(used, texture, mid, Transform2D(rotation, Vector2(size, size), 0.0, Vector2.ZERO), heading,
-			lying)
+			bullet.trap)
 	for i in range(used, _projectiles.size()):
 		_projectiles[i].visible = false
 		_projectile_shadows[i].visible = false

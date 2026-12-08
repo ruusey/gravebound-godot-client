@@ -37,6 +37,8 @@ var orbit_centre := Vector2.ZERO
 var orbit_radius := 0.0
 var orbit_phase := 0.0
 var length := 0.0
+## A trap whose group shows a trigger ring (TrapRings), set as it arrives.
+var trap := false
 var lifetime_ticks := 0
 var src_entity_id := 0
 var target_entity_id := 0
