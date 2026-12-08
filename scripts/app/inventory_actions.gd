@@ -117,10 +117,12 @@ func pick_up_first() -> bool:
 	return false
 
 
-## Z and X. The pools are counts; the only check is that there is one.
+## Z and X. There must be one to drink, and SICK refuses an HP potion.
 func drink(hp: bool) -> bool:
 	var bag := state.local.inventory
 	if (bag.hp_potions if hp else bag.mp_potions) <= 0:
+		return false
+	if hp and LocalPlayer.SICK in state.local.effects:
 		return false
 	Sfx.event("item_use")
 	return _send_move(NONE, Inventory.HP_POTION_SLOT if hp else Inventory.MP_POTION_SLOT, false, true)

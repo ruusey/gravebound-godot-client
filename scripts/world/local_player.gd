@@ -11,6 +11,8 @@ const SMOOTHING_HALF_LIFE := 0.09
 const PARALYZED := 2
 const SPEEDY := 4
 const SLOWED := 21
+## SICK (StatusEffectType 44): the server refuses every heal, HP potions included.
+const SICK := 44
 
 ## Everything the client knows about the player it controls.
 ##
