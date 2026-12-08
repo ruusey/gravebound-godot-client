@@ -172,6 +172,9 @@ func _apply(event: Dictionary) -> void:
 			push_warning("GraveBound server error: %s" % event["reason"])
 		"desync":
 			_close(event["reason"])
+		"force_logout":
+			# Closing ourselves, before the server's close lands, keeps its reason on the login screen.
+			_close(event["reason"])
 
 
 ## The timestamp is ours to choose: the server only echoes it, and the echo

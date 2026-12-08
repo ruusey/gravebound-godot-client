@@ -9,6 +9,8 @@ const LOGIN_RESPONSE := 2
 const SERVER_COMMAND := 3
 const SERVER_ERROR := 4
 const PLAYER_ACCOUNT := 5
+## The server sending us back to the login screen (it is shutting down, say).
+const FORCE_LOGOUT := 6
 ## The server's answer to a client build older than the one /play serves.
 const CLIENT_OUTDATED := 426
 
@@ -57,7 +59,7 @@ static func server_command(player_id: int, text: String) -> Dictionary:
 
 ## Interprets an inbound CommandPacket.
 ##
-## Returns {"kind": "login_ok"|"login_rejected"|"update_required"|"server_error"|"ignored",
+## Returns {"kind": "login_ok"|"login_rejected"|"update_required"|"server_error"|"force_logout"|"ignored",
 ##          "body": Variant, "reason": String}.
 static func interpret(data: Dictionary) -> Dictionary:
 	var raw: String = data.get("command", "")
@@ -78,4 +80,7 @@ static func interpret(data: Dictionary) -> Dictionary:
 			if body is Dictionary and int(body.get("code", 0)) == CLIENT_OUTDATED:
 				return {"kind": "update_required", "body": body, "reason": reason}
 			return {"kind": "server_error", "body": body, "reason": reason}
+		FORCE_LOGOUT:
+			var notice := str(body.get("message", body)) if body is Dictionary else str(body)
+			return {"kind": "force_logout", "body": body, "reason": notice}
 	return {"kind": "ignored", "body": body, "reason": ""}
