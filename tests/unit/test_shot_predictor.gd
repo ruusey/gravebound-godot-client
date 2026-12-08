@@ -15,7 +15,8 @@ func test_single_shot_by_default():
 	assert_eq(bullets.size(), 1)
 	var bullet: Projectile = bullets.values()[0]
 	assert_eq(bullet["group_id"], 7)
-	assert_eq(bullet["pos"], Vector2(50, 50))
+	# Size 8: its top-left sits 4 px up and left, so its centre is on the origin.
+	assert_eq(bullet["pos"], Vector2(46, 46))
 	assert_true(bullet["predicted"])
 
 

@@ -40,7 +40,9 @@ static func build(shot_number: int, group_id: int, definitions: Array, base_angl
 	var index := 0
 	for definition in definitions:
 		var definition_angle: float = base_angle + float(definition.get("angle", 0.0))
-		var spawn := origin + ProjectileAngle.spawn_offset(definition, base_angle)
+		# A bullet's position is its top-left: half its size back centres it on the origin.
+		var half := float(definition.get("size", 8)) * 0.5
+		var spawn := origin + ProjectileAngle.spawn_offset(definition, base_angle) - Vector2(half, half)
 		for i in count:
 			var offset := (float(i) - float(count - 1) * 0.5) * spread
 			# Negative ids keep predictions out of the server id space.
