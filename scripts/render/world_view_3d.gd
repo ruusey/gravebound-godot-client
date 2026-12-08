@@ -52,15 +52,6 @@ const SHADOW_SIZE := 32
 ## ground direction, so it reads as a cast shadow (and shows when the camera is
 ## behind the sprite) instead of a disc hidden under the body.
 const SHADOW_CAST_FACTOR := 0.4
-## A shot lying on the floor casts a faint shadow this fraction of its size off
-## toward the sun's ground direction (at most SHOT_SHADOW_MAX_CAST), so it reads as
-## hovering while the sprite itself stays on its hitbox.
-const SHOT_SHADOW_CAST := 0.35
-const SHOT_SHADOW_MAX_CAST := 14.0
-const SHOT_SHADOW_ALPHA := 0.3
-## A flat shot's shadow is this fraction of its square, so a thin arrow doesn't cast a blob.
-const SHOT_SHADOW_SCALE := 0.6
-const UPRIGHT_SHADOW_ALPHA := 0.5
 ## Camera distance from the player. Pitch (degrees above the ground) rides the
 ## mouse wheel, height shift+wheel (see DESCENT_STEP); yaw rides Q/E. Sprites are full billboards, so they always face
 ## the camera and tilt to match whatever pitch is chosen -- no foreshortening,
@@ -319,8 +310,6 @@ var _lava_energy := 1.0 if OS.has_feature("web") else NATIVE_LAVA_ENERGY
 ## Effect target: native renders the cast animations at 2048, web at 1024.
 var _fx_px := 1024 if OS.has_feature("web") else 2048
 var _max_standing := 6 if OS.has_feature("web") else MAX_STANDING
-## How many shots lying on the floor get a cast shadow: web keeps its draw calls down.
-var _shot_shadow_budget := 64 if OS.has_feature("web") else 100000
 ## The smoothed point the camera orbits. INF until the first frame, when it snaps
 ## to the player; thereafter it eases toward them (see CAM_FOLLOW_RATE).
 var _cam_follow := Vector2(INF, INF)
@@ -1121,8 +1110,8 @@ func _place_projectiles(centre: Vector2) -> void:
 
 
 ## `shape` takes the sprite's unit square (x right, y down, centred) to world pixels,
-## exactly as the flat view draws it. An upright shot's shadow lies right under it; a
-## flat one's is cast off toward the sun (SHOT_SHADOW_CAST). A trap lying in wait has none.
+## exactly as the flat view draws it. A shadow shows only under an upright shot: a
+## flat one lies on its own.
 func _emit_projectile(index: int, texture: Texture2D, xz: Vector2, shape: Transform2D, heading: Vector2,
 		lying := false) -> int:
 	while _projectiles.size() <= index:
@@ -1152,18 +1141,10 @@ func _emit_projectile(index: int, texture: Texture2D, xz: Vector2, shape: Transf
 	sprite.transform = Transform3D(_projectile_basis(texture, drawn, heading, origin, upright), origin)
 	sprite.visible = true
 	var shadow := _projectile_shadows[index]
-	shadow.visible = not lying and (upright or index < _shot_shadow_budget)
-	if shadow.visible:
-		var side := shape.x.length()
-		shadow.pixel_size = side / float(SHADOW_SIZE)
-		var at := xz
-		if upright:
-			shadow.modulate.a = UPRIGHT_SHADOW_ALPHA
-		else:
-			at += _shadow_ground_dir * minf(side * SHOT_SHADOW_CAST, SHOT_SHADOW_MAX_CAST)
-			shadow.pixel_size *= SHOT_SHADOW_SCALE
-			shadow.modulate.a = SHOT_SHADOW_ALPHA
-		shadow.position = Vector3(at.x, 0.2, at.y)
+	shadow.visible = upright
+	if upright:
+		shadow.pixel_size = shape.x.length() / float(SHADOW_SIZE)
+		shadow.position = Vector3(xz.x, 0.2, xz.y)
 	return index + 1
 
 
