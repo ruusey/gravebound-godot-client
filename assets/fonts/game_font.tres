@@ -1,9 +1,9 @@
 [gd_resource type="FontVariation" load_steps=3 format=3]
 
-[ext_resource type="FontFile" path="res://assets/fonts/oryx-simplex.ttf" id="1_oryx"]
+[ext_resource type="FontFile" uid="uid://bypqc1ek8yisr" path="res://assets/fonts/gravebound-pixel.ttf" id="1_pixel"]
 [ext_resource type="FontFile" path="res://assets/fonts/open-sans-semibold.woff2" id="2_text"]
 
 [resource]
 fallbacks = Array[Font]([ExtResource("2_text")])
-base_font = ExtResource("1_oryx")
+base_font = ExtResource("1_pixel")
 spacing_space = -5
