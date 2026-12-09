@@ -130,3 +130,27 @@ func test_a_label_already_on_screen_picks_up_a_catalog_added_later():
 	await wait_process_frames(1)
 	assert_gt(label.get_minimum_size().x, english_width)
 	interface_text.remove()
+
+
+func test_the_login_screen_picker_shares_the_setting_with_the_options():
+	var settings := GameSettings.new()
+	settings.load_from(PATH)
+	var screen := LoginScreen.new()
+	screen.settings = settings
+	add_child_autofree(screen)
+	var rows := screen.find_children("*", "LanguageRow", true, false)
+	assert_eq(rows.size(), 1)
+	var login_row: LanguageRow = rows[0]
+	var options_row := LanguageRow.new(settings)
+	add_child_autofree(options_row)
+	for index in login_row.picker.item_count:
+		if login_row.picker.get_item_metadata(index) == "de":
+			login_row.picker.item_selected.emit(index)
+	assert_eq(settings.language, "de")
+	assert_eq(options_row.picker.get_item_metadata(options_row.picker.selected), "de")
+
+
+func test_a_login_screen_without_settings_has_no_picker():
+	var screen := LoginScreen.new()
+	add_child_autofree(screen)
+	assert_eq(screen.find_children("*", "LanguageRow", true, false).size(), 0)

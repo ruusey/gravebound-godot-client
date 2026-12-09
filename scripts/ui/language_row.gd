@@ -1,9 +1,10 @@
 class_name LanguageRow
 extends HBoxContainer
 
-## The language picker in the options: every language under its own name, so a
-## player who landed in the wrong one can still find theirs. Kept the moment it
-## changes; the interface switches at once.
+## The language picker, in the options and on the login screen: every language
+## under its own name, so a player who landed in the wrong one can still find
+## theirs. Both pickers share GameSettings, so a choice made before signing in
+## carries into the game. Kept the moment it changes; the interface switches at once.
 
 var settings: GameSettings
 var picker: OptionButton
@@ -23,12 +24,17 @@ func _init(game_settings: GameSettings) -> void:
 	add_child(picker)
 	refresh()
 	picker.item_selected.connect(_picked)
+	if settings != null:
+		settings.language_changed.connect(_show)
 
 
 func refresh() -> void:
-	var current := GameLanguage.current()
+	_show(GameLanguage.current())
+
+
+func _show(code: String) -> void:
 	for index in picker.item_count:
-		if picker.get_item_metadata(index) == current:
+		if picker.get_item_metadata(index) == code:
 			picker.select(index)
 
 

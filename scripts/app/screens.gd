@@ -199,6 +199,7 @@ func build(state: RealmState, game_data: GameData, client: GraveBoundClient,
 	arena_results = ArenaResults.new()
 	add_child(arena_results)
 	login = LoginScreen.new(data_service, game_data)
+	login.settings = state.settings
 	login.buy_fame = buy_fame.open
 	login.buy_fame_shown = buy_fame.available
 	add_child(login)

@@ -68,6 +68,10 @@ var _steam_sign_in: SteamSignIn
 var _session_email := ""
 
 
+## Set before the screen is added; the language picker shows only with it.
+var settings: GameSettings = null
+
+
 func _init(service: DataService = null, content: GameData = null) -> void:
 	data_service = service
 	game_data = content
@@ -288,13 +292,15 @@ func _apply_server(server: Dictionary) -> void:
 		client_config.socket_path = ""
 
 
-## The wiki and Discord links, at the foot of the panel under a divider. The
-## browser build also points at the desktop download.
+## The language picker, then the wiki and Discord links, at the foot of the panel
+## under a divider. The browser build also points at the desktop download.
 func _add_links(column: Container) -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, LINK_GAP)
 	column.add_child(gap)
 	column.add_child(HSeparator.new())
+	if settings != null:
+		column.add_child(LanguageRow.new(settings))
 	var links := VBoxContainer.new()
 	links.add_theme_constant_override("separation", 0)
 	column.add_child(links)
