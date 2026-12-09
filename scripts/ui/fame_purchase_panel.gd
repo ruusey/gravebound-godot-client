@@ -1,14 +1,15 @@
 class_name FamePurchasePanel
 extends CanvasLayer
 
-## Buy Fame: the data service's fame packages, paid through Stripe Checkout.
+## Buy Fame: the data service's fame packages, paid through a PurchaseChannel --
+## Stripe Checkout on the web and desktop, the Steam Wallet in the Steam build.
 ##
-## Buy asks the service for a checkout session and opens its page outside the
-## game -- a new browser tab on the web (the game's own tab would drop the
-## session), the system browser on the desktop -- then polls the purchase
-## until the service has credited the fame, the checkout expires, or ten
-## minutes pass. The client never credits anything itself. The Buy Fame
-## entries show only while the service says purchases are on.
+## Buy asks the channel to start a purchase. Stripe's checkout page opens outside
+## the game -- a new browser tab on the web (the game's own tab would drop the
+## session), the system browser on the desktop; Steam asks in its overlay. The
+## purchase is then polled until the service has credited the fame, the purchase
+## expires, or ten minutes pass. The client never credits anything itself. The
+## Buy Fame entries show only while the service says purchases are on.
 ##
 ## Under the fame packages, Support GraveBound: two fixed tiers, Supporter ($5,
 ## a grave heart beside your name) and Gold Supporter ($15, a gold one), no fame,
@@ -37,6 +38,8 @@ const SUPPORTER_PITCH := "Supporter puts a grave heart beside your name; Gold Su
 const SUPPORTER_THANKS := "Thank you for supporting GraveBound! Your heart shows beside your name the next time you log in."
 
 var data_service: DataService
+## Who takes the payment; Stripe through data_service unless set.
+var channel: PurchaseChannel
 ## For the supporter badge image; the drawn heart stands in without it.
 var game_data: GameData
 ## Opens a checkout page and answers whether it opened; tests replace it.
@@ -58,6 +61,7 @@ var _support_buttons: Array[Button] = []
 var _status: Label
 var _continue: Button
 var _cancel: Button
+var _note: Label
 var _catalogue_token := ""
 var _catalogue_pending := false
 var _retry_in := 0.0
@@ -146,13 +150,11 @@ func _ready() -> void:
 	actions.add_child(_continue)
 	_cancel = TouchButtons.flat("Cancel", Vector2(96, BUTTON_HEIGHT), cancel)
 	actions.add_child(_cancel)
-	var where := "a new tab" if OS.has_feature("web") else "your browser"
-	var note := HudWidgets.label("Payments by Stripe. Checkout opens in %s." % where,
-		11, InventoryLayout.HEADING_COLOUR)
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	note.custom_minimum_size.x = PANEL_WIDTH - 28.0
-	column.add_child(note)
+	_note = HudWidgets.label("", 11, InventoryLayout.HEADING_COLOUR)
+	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_note.custom_minimum_size.x = PANEL_WIDTH - 28.0
+	column.add_child(_note)
 	_build_cards()
 	_show()
 	TouchFrame.adopt(self)
@@ -220,6 +222,21 @@ func show_catalogue(body: Dictionary) -> void:
 		_build_cards()
 
 
+## The channel purchases go through, made on first use so tests and the
+## web/desktop builds need set nothing.
+func store() -> PurchaseChannel:
+	if channel == null:
+		channel = StripePurchaseChannel.new(data_service)
+	return channel
+
+
+## Sells through `next` from now on; its own packages are fetched on the next frame.
+func use_channel(next: PurchaseChannel) -> void:
+	channel = next
+	cancel()
+	_catalogue_token = ""
+
+
 func buy(package_id: String) -> void:
 	if phase == Phase.STARTING or phase == Phase.WAITING or data_service == null:
 		return
@@ -227,33 +244,28 @@ func buy(package_id: String) -> void:
 	message = "Opening checkout..."
 	_attempt += 1
 	var attempt := _attempt
-	var result: Dictionary
-	if is_supporter_package(package_id):
-		result = await data_service.supporter_checkout(package_id)
-	else:
-		result = await data_service.fame_checkout(package_id)
+	var result: Dictionary = await store().start(package_id)
 	if phase != Phase.STARTING or attempt != _attempt:
 		return
 	if not result["success"]:
 		phase = Phase.BROWSING
-		var reason := str(result["result"])
-		if int(result.get("status", 0)) == 503:
+		var status := int(result.get("status", 0))
+		if status == 503:
 			enabled = false
-			message = "Fame purchases are unavailable right now."
-		else:
-			message = "Could not start checkout: %s" % reason
+		message = store().failure_text(str(result["result"]), status)
 		return
-	var checkout: Dictionary = result["result"]
-	session_id = str(checkout.get("sessionId", ""))
-	checkout_url = str(checkout.get("url", ""))
-	if session_id == "" or checkout_url == "":
+	var started: Dictionary = result["result"]
+	session_id = str(started.get("purchaseId", ""))
+	checkout_url = str(started.get("url", ""))
+	if session_id == "":
 		phase = Phase.BROWSING
 		message = "Could not start checkout. Please try again."
 		return
 	phase = Phase.WAITING
 	_waited = 0.0
 	_since_poll = 0.0
-	_show_waiting(open_url.call(checkout_url))
+	# A store that asks in-game (Steam's overlay) has no page to open.
+	_show_waiting(open_url.call(checkout_url) if checkout_url != "" else true)
 
 
 ## The Continue button: the checkout again, on a click the browser will honour.
@@ -278,7 +290,7 @@ func poll() -> void:
 	_polling = true
 	_since_poll = 0.0
 	var asked := session_id
-	var result: Dictionary = await data_service.fame_purchase_status(asked)
+	var result: Dictionary = await store().check(asked)
 	_polling = false
 	# A failed check is retried on the next tick; the checkout may still be open.
 	if phase == Phase.WAITING and asked == session_id and result["success"]:
@@ -302,7 +314,7 @@ func apply_status(purchase: Dictionary) -> void:
 		"PAID":
 			message = "Payment received. Adding your fame..."
 		"EXPIRED":
-			finish("Checkout expired. Pick a package to try again.")
+			finish(store().expired_text())
 		"REFUNDED":
 			finish("This payment was refunded.")
 		"DISPUTED":
@@ -344,7 +356,7 @@ func _follow_session(delta: float) -> void:
 func _load_catalogue(token: String) -> void:
 	_catalogue_token = token
 	_catalogue_pending = true
-	var body: Dictionary = await data_service.fame_packages()
+	var body: Dictionary = await store().catalogue()
 	_catalogue_pending = false
 	if token != data_service.token:
 		return
@@ -354,14 +366,12 @@ func _load_catalogue(token: String) -> void:
 
 
 func _show_waiting(opened: bool) -> void:
-	if opened:
-		message = "Waiting for payment... Finish checkout, then come back here."
-	else:
-		message = "Your browser blocked the checkout tab. Press Continue to checkout."
+	message = store().waiting_text(opened)
 
 
 func _show() -> void:
 	_balance.text = "Your fame: %s" % Mastery.thousands(balance())
+	_note.text = store().note()
 	var busy := phase == Phase.STARTING or phase == Phase.WAITING
 	for button in _buy_buttons:
 		button.disabled = busy
@@ -373,7 +383,7 @@ func _show() -> void:
 		text = "Fame purchases are unavailable right now."
 	_status.text = text
 	_status.visible = text != ""
-	_continue.visible = phase == Phase.WAITING
+	_continue.visible = phase == Phase.WAITING and checkout_url != ""
 	_cancel.visible = phase == Phase.WAITING
 
 

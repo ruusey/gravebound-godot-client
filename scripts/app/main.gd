@@ -126,6 +126,9 @@ func _ready() -> void:
 	screens.build(state, game_data, client, _data_service, inventory_actions, caster, shop,
 		forge_actions, _world, chat_actions)
 	add_child(screens)
+	if _steam != null:
+		# Valve's rules: the Steam build sells only through the Steam Wallet.
+		screens.buy_fame.use_channel(SteamPurchaseChannel.new(_data_service, _steam))
 	var text_popup := TextPopup.new()
 	add_child(text_popup)
 	shop.text_popup = text_popup
