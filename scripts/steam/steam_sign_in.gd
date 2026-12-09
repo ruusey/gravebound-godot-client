@@ -108,7 +108,7 @@ func link_signed_in_account() -> String:
 		return ""
 	var got: Dictionary = await SteamAccount.link(data_service, steam)
 	if not got["success"]:
-		return "Signed in, but linking Steam failed: %s" % got["result"]
+		return tr("Signed in, but linking Steam failed: %s") % got["result"]
 	link_pending = false
 	_choices.visible = false
 	return "Linked to your Steam account. Next time, Continue with Steam signs you in."

@@ -148,9 +148,9 @@ func _update_status() -> void:
 		if c.deploy_never_expires():
 			_status.text = "Deployed in the Nexus - no time limit here"
 		else:
-			_status.text = "Deployed - %s until it returns home" % CompanionState.clock_text(c.deployed_remaining_ms())
+			_status.text = tr("Deployed - %s until it returns home") % CompanionState.clock_text(c.deployed_remaining_ms())
 	elif not c.summon_ready():
-		_status.text = "Summon cooldown - ready in %s" % CompanionState.clock_text(c.summon_cooldown_remaining_ms())
+		_status.text = tr("Summon cooldown - ready in %s") % CompanionState.clock_text(c.summon_cooldown_remaining_ms())
 	else:
 		_status.text = "Summon ready (press C)"
 
@@ -220,7 +220,7 @@ func _show_class_preview() -> void:
 		if definition.is_empty():
 			continue
 		_preview_line("%d: %s" % [slot + 1, str(definition.get("name", ""))],
-			AbilityDescriber.ability_lines(content.abilities, ability_id, 0, {}, "Ability %d" % (slot + 1)))
+			AbilityDescriber.ability_lines(content.abilities, ability_id, 0, {}, tr("Ability %d") % (slot + 1)))
 
 
 func _preview_line(text: String, card: Array) -> void:
@@ -290,7 +290,7 @@ func _rebuild() -> void:
 	_drawn = state.companions.version
 	var roster := state.companions.roster
 	var cap := state.companions.owned_cap
-	_title.text = "Companion  (%d/%d owned)" % [roster.size(), cap]
+	_title.text = tr("Companion  (%d/%d owned)") % [roster.size(), cap]
 	# Taken-class set changes with the roster, so refresh the picker here.
 	_populate_picker()
 	_new_row.visible = roster.size() < cap
@@ -402,7 +402,7 @@ func _stats_row(into: Container, companion: Dictionary, uuid: String, class_id: 
 	for stat in STATS:
 		if PlayerHud.maxed(stats, caps, stat):
 			maxed_count += 1
-	_line(into, "Stats  (%d/%d maxed)" % [maxed_count, STATS.size()], 11, MUTED)
+	_line(into, tr("Stats  (%d/%d maxed)") % [maxed_count, STATS.size()], 11, MUTED)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 16)
@@ -443,7 +443,7 @@ func _backpack_grid(into: Container, companion: Dictionary, uuid: String) -> voi
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
 	into.add_child(head)
-	InventoryLayout.heading(head, "Backpack %d  (double-click to take)" % backpack.size()) \
+	InventoryLayout.heading(head, tr("Backpack %d  (double-click to take)") % backpack.size()) \
 		.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	InventoryLayout.button(head, "Clear bag", func() -> void:
 		_confirm.request("Clear this companion's backpack? %d item(s) will be discarded (equipped gear is kept)." % backpack.size(),
@@ -476,7 +476,7 @@ func _skills(into: Container, companion: Dictionary, uuid: String, class_id: int
 	var stats: Dictionary = companion.get("stats", {})
 	var points := int(stats.get("availableSkillPoints", 0))
 	var invested: Dictionary = stats.get("abilitySkillPoints", {})
-	_line(into, "Skill points: %d" % points, 12, Color.WHITE)
+	_line(into, tr("Skill points: %d") % points, 12, Color.WHITE)
 	for slot in AbilityCatalog.SLOTS:
 		var ability_id := content.abilities.hotbar_id(class_id, slot)
 		var definition := content.abilities.ability(ability_id)
@@ -496,7 +496,7 @@ func _skills(into: Container, companion: Dictionary, uuid: String, class_id: int
 		var name_label := _line(row, str(definition.get("name", "")), 12, Color.WHITE)
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_hover_card(name_label, AbilityDescriber.ability_lines(content.abilities, ability_id, level, stats,
-			"Ability %d" % (slot + 1)))
+			tr("Ability %d") % (slot + 1)))
 		_line(row, "%d/%d" % [level, cap], 12, MUTED)
 		var invest := InventoryLayout.button(row, "+", func() -> void: actions.invest(uuid, ability_id))
 		invest.disabled = not (points > 0 and level < cap)

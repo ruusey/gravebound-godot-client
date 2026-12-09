@@ -142,7 +142,7 @@ func _rebuild(others: Array) -> void:
 		row.queue_free()
 	_rows = []
 	var party := state.party
-	_count.text = "Party %d/%d" % [party.members.size(), PartyState.MAX_SIZE]
+	_count.text = tr("Party %d/%d") % [party.members.size(), PartyState.MAX_SIZE]
 	var leader := party.is_leader(state.local.id)
 	# The AI-companion party is synthetic (partyId == our own id): its rows remove
 	# via a companion recall, not a party kick the server would refuse.

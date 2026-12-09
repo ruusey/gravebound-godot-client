@@ -80,7 +80,7 @@ func refresh() -> void:
 		var level := Mastery.level_for_xp(total)
 		var cell: Array = _cells[index]
 		cell[0].tooltip_text = Mastery.describe(index, total)
-		cell[1].text = "Level %d / %d" % [level, Mastery.MAX_LEVEL]
+		cell[1].text = tr("Level %d / %d") % [level, Mastery.MAX_LEVEL]
 		cell[2].value = Mastery.progress(total)
 		var fill := cell[2].get_theme_stylebox("fill") as StyleBoxFlat
 		fill.bg_color = BAR_FULL if level >= Mastery.MAX_LEVEL else BAR

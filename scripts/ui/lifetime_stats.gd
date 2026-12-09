@@ -51,7 +51,7 @@ static func sections(m: Dictionary) -> Array:
 			["Skill points spent", count(m, "skillPointsSpent")],
 		]],
 		["Social & PvP", [
-			["Time played", "%s min" % grouped(roundi(_n(m, "playTimeSeconds") / 60.0))],
+			["Time played", TranslationServer.translate("%s min") % grouped(roundi(_n(m, "playTimeSeconds") / 60.0))],
 			["Trades", count(m, "tradesCompleted")],
 			["Chat messages", count(m, "chatMessagesSent")],
 			["PvP matches", count(m, "pvpMatches")],
@@ -70,7 +70,7 @@ static func dungeons(m: Dictionary) -> Array:
 	if not by_id is Dictionary:
 		return rows
 	for id in by_id:
-		rows.append(["Dungeon %s" % id, int(by_id[id])])
+		rows.append([TranslationServer.translate("Dungeon %s") % id, int(by_id[id])])
 	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[1] > b[1])
 	return rows.map(func(row: Array) -> Array: return [row[0], grouped(row[1])])
 

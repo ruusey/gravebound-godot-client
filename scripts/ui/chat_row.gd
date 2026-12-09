@@ -66,7 +66,7 @@ static func markup(line: Dictionary) -> String:
 		return "[color=#%s]%s [lb]%s]: %s[/color]" % [
 			WHISPER_COLOUR.to_html(false), direction, escaped(from), message]
 	if role == ChatLog.GUILD:
-		return "[color=#%s]Guild [lb]%s]: %s[/color]" % [GUILD_COLOUR.to_html(false), escaped(from), message]
+		return TranslationServer.translate("[color=#%s]Guild [lb]%s]: %s[/color]") % [GUILD_COLOUR.to_html(false), escaped(from), message]
 	var colour := NameColours.chat_sender(from, role)
 	return "[color=#%s][lb]%s][/color]: %s" % [colour.to_html(false), escaped(from), message]
 

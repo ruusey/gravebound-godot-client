@@ -58,7 +58,7 @@ static func verb(candidate: Dictionary, guild_name := "") -> String:
 	match str(candidate.get("type", "")):
 		"create_guild":
 			if guild_name != "":
-				return "Your Guild: %s" % guild_name
+				return TranslationServer.translate("Your Guild: %s") % guild_name
 		"forge": return "Use Forge"
 		"fame_store": return "Open Fame Store"
 		"wardrobe": return "Open Wardrobe"
@@ -68,4 +68,4 @@ static func verb(candidate: Dictionary, guild_name := "") -> String:
 		"arena": return "Enter the Colosseum"
 		"display_text": return "Read"
 		"vault_chest": return "Buy Chests"
-	return "Use %s" % candidate.get("name", "")
+	return TranslationServer.translate("Use %s") % candidate.get("name", "")

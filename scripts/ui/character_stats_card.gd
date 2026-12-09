@@ -77,7 +77,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func open(character: Dictionary, class_label: String) -> void:
 	_asking += 1
 	var asked := _asking
-	title.text = "%s - Lifetime Stats" % class_label
+	title.text = tr("%s - Lifetime Stats") % class_label
 	show_message("Loading...")
 	visible = true
 	var got: Dictionary = await CharacterMetrics.fetch(

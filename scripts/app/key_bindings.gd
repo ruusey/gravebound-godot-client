@@ -141,7 +141,7 @@ static func key_name(key: int) -> String:
 	if key == 0:
 		return "(none)"
 	if is_mouse(key):
-		return String(MOUSE_BUTTONS.get(-key, "Mouse %d" % -key))
+		return String(MOUSE_BUTTONS.get(-key, TranslationServer.translate("Mouse %d") % -key))
 	# The layout lookup is the letter this keyboard prints there; headless
 	# (the unit suite) has no keyboard and logs an error for asking.
 	if DisplayServer.get_name() == "headless":

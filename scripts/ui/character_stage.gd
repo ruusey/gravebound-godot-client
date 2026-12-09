@@ -142,7 +142,7 @@ func refresh_fame() -> void:
 func _refresh_vault() -> void:
 	if _vault_label == null:
 		return
-	_vault_label.text = "Vault Chests: %d" % data_service.chest_count()
+	_vault_label.text = tr("Vault Chests: %d") % data_service.chest_count()
 	_add_chest_button.disabled = _adding_chest
 
 

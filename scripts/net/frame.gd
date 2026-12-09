@@ -74,7 +74,7 @@ static func try_decode_at(buffer: PackedByteArray, start: int) -> Dictionary:
 		| (buffer[start + 3] << 8) | buffer[start + 4]
 
 	if total_length < HEADER_SIZE or total_length > MAX_FRAME_SIZE:
-		return {"error": "implausible frame length %d (id byte 0x%02x)" % [total_length, id_byte]}
+		return {"error": TranslationServer.translate("implausible frame length %d (id byte 0x%02x)") % [total_length, id_byte]}
 	if available < total_length:
 		return {}
 
@@ -85,11 +85,11 @@ static func try_decode_at(buffer: PackedByteArray, start: int) -> Dictionary:
 			return {"error": "compressed frame shorter than its size prefix"}
 		var original_size := (payload[0] << 24) | (payload[1] << 16) | (payload[2] << 8) | payload[3]
 		if original_size <= 0 or original_size > MAX_FRAME_SIZE:
-			return {"error": "implausible decompressed size %d" % original_size}
+			return {"error": TranslationServer.translate("implausible decompressed size %d") % original_size}
 		var deflated := payload.slice(4)
 		var inflated := deflated.decompress(original_size, FileAccess.COMPRESSION_DEFLATE)
 		if inflated.size() != original_size:
-			return {"error": "decompression size mismatch: expected %d got %d" % [original_size, inflated.size()]}
+			return {"error": TranslationServer.translate("decompression size mismatch: expected %d got %d") % [original_size, inflated.size()]}
 		payload = inflated
 
 	return {

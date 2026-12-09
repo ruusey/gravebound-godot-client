@@ -39,7 +39,7 @@ static func lit_pips(difficulty: float) -> int:
 
 
 static func label(difficulty: float) -> String:
-	return "Difficulty %.1f" % difficulty if difficulty > 0.0 else ""
+	return TranslationServer.translate("Difficulty %.1f") % difficulty if difficulty > 0.0 else ""
 
 
 ## A row of PIPS squares, for set_pips to colour.

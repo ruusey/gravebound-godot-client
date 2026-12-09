@@ -87,28 +87,28 @@ static func reward_text(reward: Dictionary, content: GameData) -> String:
 	var amount := int(reward.get("amount", 0))
 	var many := "s" if amount > 1 else ""
 	match String(reward.get("type", "")).to_upper():
-		"FAME": return "%s Fame" % Mastery.thousands(amount)
+		"FAME": return TranslationServer.translate("%s Fame") % Mastery.thousands(amount)
 		"ITEM", "POTION":
 			var id := int(reward.get("targetId", 0))
 			var item: Dictionary = content.items.get(id, {}) if content != null else {}
-			return String(item.get("name", "Item #%d" % id)) + (" x%d" % amount if amount > 1 else "")
+			return String(item.get("name", TranslationServer.translate("Item #%d") % id)) + (" x%d" % amount if amount > 1 else "")
 		"SKILL_XP":
 			var skill := int(reward.get("skillId", -1))
 			var skill_name: String = Mastery.SKILLS[skill][0] if skill >= 0 and skill < Mastery.SKILLS.size() \
-				else "Skill %d" % skill
-			return "%s %s XP" % [Mastery.thousands(amount), skill_name]
+				else TranslationServer.translate("Skill %d") % skill
+			return TranslationServer.translate("%s %s XP") % [Mastery.thousands(amount), skill_name]
 		"STAT_POINT": return "+%d %s" % [amount, String(reward.get("stat", "Stat Point" + many))]
-		"UNLOCK_VAULT_CHEST": return "%d Vault Chest%s" % [amount, many]
-		"UNLOCK_CHARACTER_SLOT": return "%d Character Slot%s" % [amount, many]
+		"UNLOCK_VAULT_CHEST": return TranslationServer.translate("%d Vault Chest%s") % [amount, many]
+		"UNLOCK_CHARACTER_SLOT": return TranslationServer.translate("%d Character Slot%s") % [amount, many]
 		"BADGE":
 			var badge_id := int(reward.get("targetId", 0))
 			var badge: Dictionary = content.library.badges.get(badge_id, {}) if content != null else {}
-			return "%s Badge" % String(badge.get("name", "#%d" % badge_id))
+			return TranslationServer.translate("%s Badge") % String(badge.get("name", "#%d" % badge_id))
 		"COSMETIC_EFFECT":
 			# An Aura (cosmetic effect), not a status effect.
 			var aura_id := int(reward.get("targetId", 0))
 			var aura: Dictionary = content.cosmetic_effect(aura_id) if content != null else {}
-			return "%s Aura" % String(aura.get("name", "#%d" % aura_id))
+			return TranslationServer.translate("%s Aura") % String(aura.get("name", "#%d" % aura_id))
 	return String(reward.get("type", ""))
 
 

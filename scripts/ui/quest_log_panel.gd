@@ -115,7 +115,7 @@ func _process(_delta: float) -> void:
 		return
 	if _dialog.visible:
 		PanelFit.shrink(_dialog)
-	chip.text = "%d Stars" % state.progress.stars
+	chip.text = tr("%d Stars") % state.progress.stars
 	if _dialog.visible and state.progress.version != _drawn:
 		refresh()
 
@@ -124,7 +124,7 @@ func _process(_delta: float) -> void:
 ## matching the search box.
 func refresh() -> void:
 	_drawn = state.progress.version
-	_stars.text = "%d Stars" % state.progress.stars
+	_stars.text = tr("%d Stars") % state.progress.stars
 	for card in _cards.get_children():
 		_cards.remove_child(card)
 		card.queue_free()
@@ -132,7 +132,7 @@ func refresh() -> void:
 	if quests.is_empty():
 		var empty := "No completed quests yet." if _tab == TAB_COMPLETED else "No active quests."
 		if _query != "":
-			empty = "No quests match \"%s\"." % _query
+			empty = tr("No quests match \"%s\".") % _query
 		_cards.add_child(HudWidgets.label(empty, 13, QuestCard.MUTED))
 	for quest in quests:
 		_cards.add_child(QuestCard.new(quest, content, act))

@@ -50,7 +50,7 @@ static func ability_lines(abilities: AbilityCatalog, id: int, invested: int, sta
 		if str(scaling.get("target", "")).to_upper() == "DAMAGE":
 			continue
 		lines.append([_scaling_text(scaling, invested, stats), MUTED])
-	lines.append(["Level %d/%d" % [invested, abilities.cap(id)], MUTED])
+	lines.append([TranslationServer.translate("Level %d/%d") % [invested, abilities.cap(id)], MUTED])
 	return lines
 
 
@@ -91,7 +91,7 @@ static func _max_hp_damage_text(definition: Dictionary, damage: float) -> String
 	if percent <= 0.0:
 		return ""
 	var cap := float(definition.get("maxHpDamageCap", 0))
-	var text := "+%s%% of enemy max HP" % _number(percent)
+	var text := TranslationServer.translate("+%s%% of enemy max HP") % _number(percent)
 	return text + (" (up to %d)" % int(damage * cap) if cap > 0.0 else "")
 
 
@@ -104,7 +104,7 @@ static func _combo_text(definition: Dictionary, invested: int) -> String:
 	percent += float(definition.get("comboCurrentHpPctPerPoint", 0)) * invested
 	var cap := int(definition.get("comboCurrentHpCap", 0))
 	var status := _status_name(str(int(definition.get("comboStatus", 0))))
-	var text := "Vs %s: crits x2 and +%s%% of current HP" % [status, _number(percent)]
+	var text := TranslationServer.translate("Vs %s: crits x2 and +%s%% of current HP") % [status, _number(percent)]
 	return text + (" (up to %d)" % cap if cap > 0 else "")
 
 
@@ -116,7 +116,7 @@ static func _facts_text(abilities: AbilityCatalog, definition: Dictionary, id: i
 		facts.append("MP %d" % mp)
 	facts.append("Cooldown %.1fs" % (abilities.cooldown_ms(id, invested) / 1000.0))
 	var cast := abilities.cast_ms(id, invested)
-	facts.append("Instant" if cast <= 0 else "Cast %.1fs" % (cast / 1000.0))
+	facts.append("Instant" if cast <= 0 else TranslationServer.translate("Cast %.1fs") % (cast / 1000.0))
 	var reach := int(definition.get("maxCastRange", -1))
 	facts.append("Self" if reach == 0 else ("Range %d" % reach if reach > 0 else "Ranged"))
 	return " - ".join(facts)
@@ -129,8 +129,8 @@ static func _upkeep_text(definition: Dictionary, invested: int) -> String:
 	var mp := maxi(0, int(definition.get("upkeepMp", 0)) - int(definition.get("upkeepMpReductionPerPoint", 0)) * invested)
 	var ticks := int(definition.get("upkeepIntervalTicks", 0))
 	if ticks > 0:
-		return "Toggle: drains %s MP per second" % _number(mp * GameConstants.TICK_RATE / ticks)
-	return "Toggle: costs %d MP per attack" % mp
+		return TranslationServer.translate("Toggle: drains %s MP per second") % _number(mp * GameConstants.TICK_RATE / ticks)
+	return TranslationServer.translate("Toggle: costs %d MP per attack") % mp
 
 
 ## One effect in words: a status and its duration, a heal, a shield, and so on.
@@ -145,37 +145,37 @@ static func _effect_text(effect: Dictionary, definition: Dictionary, invested: i
 			var duration := (float(effect.get("baseDurationMs", 0))
 				+ _status_duration_bonus(effect, definition, invested, stats)) / 1000.0
 			var status := _status_name(effect.get("statusId", ""))
-			return "Apply %s%s%s" % [status, (" %.1fs" % duration) if duration > 0 else "", target]
+			return TranslationServer.translate("Apply %s%s%s") % [status, (" %.1fs" % duration) if duration > 0 else "", target]
 		"HEAL":
 			# Show the total at the current rank (base + per-point scaling), like damage,
 			# so the number matches what the ability actually heals in game.
 			var percent := float(effect.get("maxHpPct", 0))
 			var percent_text := (" + %s%% max HP" % _number(percent)) if percent > 0.0 else ""
-			return "Heal %d HP%s%s" % [_effect_total(effect, definition, invested, stats, "HEAL"), percent_text, target]
+			return TranslationServer.translate("Heal %d HP%s%s") % [_effect_total(effect, definition, invested, stats, "HEAL"), percent_text, target]
 		"SHIELD":
-			return "Shield %d HP%s" % [_effect_total(effect, definition, invested, stats, "SHIELD"), target]
+			return TranslationServer.translate("Shield %d HP%s") % [_effect_total(effect, definition, invested, stats, "SHIELD"), target]
 		"CLEANSE":
 			var count := int(effect.get("baseMagnitude", 0))
-			return "Cleanse " + ("all effects" if count <= 0 else "%d effects" % count)
+			return "Cleanse " + ("all effects" if count <= 0 else TranslationServer.translate("%d effects") % count)
 		"TELEPORT":
 			return "Teleport to target"
 		"REFLECT_PROJECTILE":
-			return "Reflect projectiles x%s" % _number(effect.get("damageMul", 1))
+			return TranslationServer.translate("Reflect projectiles x%s") % _number(effect.get("damageMul", 1))
 		"EMPOWER_NEXT_BASIC":
-			return "Empower next basic +%d%%" % int(effect.get("baseMagnitude", 0))
+			return TranslationServer.translate("Empower next basic +%d%%") % int(effect.get("baseMagnitude", 0))
 		"CRIT":
-			return "Critical hit x%s damage" % _number(float(effect.get("baseMagnitude", 0)) / 100.0)
+			return TranslationServer.translate("Critical hit x%s damage") % _number(float(effect.get("baseMagnitude", 0)) / 100.0)
 		"SPAWN_POTIONS":
-			return "Drop %d potions" % int(effect.get("baseMagnitude", 0))
+			return TranslationServer.translate("Drop %d potions") % int(effect.get("baseMagnitude", 0))
 		"PROJECTILE_GROUP":
-			return "Fires a projectile volley%s" % target
+			return TranslationServer.translate("Fires a projectile volley%s") % target
 		"DASH":
-			return "Dash up to %.1f tiles%s" % [float(effect.get("baseMagnitude", 0)) / GameConstants.TILE_SIZE,
+			return TranslationServer.translate("Dash up to %.1f tiles%s") % [float(effect.get("baseMagnitude", 0)) / GameConstants.TILE_SIZE,
 				_kill_refund_text(effect)]
 		"ABSORB":
-			return "Armored guard: burst for %dx the damage you take" % int(effect.get("baseMagnitude", 0))
+			return TranslationServer.translate("Armored guard: burst for %dx the damage you take") % int(effect.get("baseMagnitude", 0))
 		"LIFESTEAL":
-			return "Heals you for %d%% of the damage dealt" % int(effect.get("baseMagnitude", 0))
+			return TranslationServer.translate("Heals you for %d%% of the damage dealt") % int(effect.get("baseMagnitude", 0))
 		"DOT":
 			var index: int = definition.get("effects", []).find(effect)
 			var per_second := float(effect.get("baseMagnitude", 0)) + _indexed_bonus(definition, index,
@@ -184,7 +184,7 @@ static func _effect_text(effect: Dictionary, definition: Dictionary, invested: i
 				"STATUS_DURATION_MS", invested, stats)) / 1000.0
 			if per_second <= 0.0:
 				return ""
-			return "%s %d per second for %.1fs%s" % [_status_name(effect.get("statusId", "")), int(per_second),
+			return TranslationServer.translate("%s %d per second for %.1fs%s") % [_status_name(effect.get("statusId", "")), int(per_second),
 				seconds, target]
 		"GROUND_FIELD":
 			var field_index: int = definition.get("effects", []).find(effect)
@@ -193,16 +193,16 @@ static func _effect_text(effect: Dictionary, definition: Dictionary, invested: i
 			var lasts := (float(effect.get("baseDurationMs", 0)) + _indexed_bonus(definition, field_index,
 				"STATUS_DURATION_MS", invested, stats)) / 1000.0
 			var holds := str(effect.get("statusId", ""))
-			return "Field %.1fs: enemies inside take %d damage per second%s" % [lasts, int(damage),
+			return TranslationServer.translate("Field %.1fs: enemies inside take %d damage per second%s") % [lasts, int(damage),
 				(" and get " + _status_name(holds)) if holds != "" else ""]
 		"ARC_SHIELD":
-			return "Aimed arc (%s deg) blocks enemy shots from both sides" % _number(effect.get("arcDegrees", 0))
+			return TranslationServer.translate("Aimed arc (%s deg) blocks enemy shots from both sides") % _number(effect.get("arcDegrees", 0))
 		"COUNTER":
-			return "Dome banks deleted shots; bursts for x%s their damage when it drops" % _number(
+			return TranslationServer.translate("Dome banks deleted shots; bursts for x%s their damage when it drops") % _number(
 				effect.get("damageMul", 1))
 		"DUEL":
 			var refund := float(effect.get("killRefund", 0))
-			return "Duel %.1fs: +%d%% damage from you%s" % [float(effect.get("baseDurationMs", 0)) / 1000.0,
+			return TranslationServer.translate("Duel %.1fs: +%d%% damage from you%s") % [float(effect.get("baseDurationMs", 0)) / 1000.0,
 				int(effect.get("baseMagnitude", 0)),
 				(", %d%% cooldown back on a kill" % roundi(refund * 100.0)) if refund > 0.0 else ""]
 		_:
@@ -234,7 +234,7 @@ static func _kill_refund_text(effect: Dictionary) -> String:
 	var refund := float(effect.get("killRefund", 0))
 	if refund <= 0.0:
 		return ""
-	return ", a kill resets the cooldown" if refund >= 1.0 else ", %d%% cooldown back on a kill" % roundi(refund * 100.0)
+	return ", a kill resets the cooldown" if refund >= 1.0 else TranslationServer.translate(", %d%% cooldown back on a kill") % roundi(refund * 100.0)
 
 
 ## An effect's magnitude at the current rank: its base plus every scaling that
@@ -296,7 +296,7 @@ static func _stat_value(stat: String, invested: int, stats: Dictionary) -> float
 
 static func _stat_label(scaling: Dictionary, invested: int) -> String:
 	var stat := str(scaling.get("stat", ""))
-	return "SPx%d" % invested if _is_skill_point_stat(stat) else stat.to_upper()
+	return TranslationServer.translate("SPx%d") % invested if _is_skill_point_stat(stat) else stat.to_upper()
 
 
 static func _is_skill_point_stat(stat: String) -> bool:

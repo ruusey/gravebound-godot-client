@@ -70,9 +70,9 @@ func _ready() -> void:
 ## Shows the screen for a named character, with what its grave says when the
 ## server sent it.
 func fell(player_name: String, grave: Dictionary = {}) -> void:
-	_detail.text = "%s has fallen." % (player_name if player_name != "" else "Your character")
+	_detail.text = tr("%s has fallen.") % (player_name if player_name != "" else "Your character")
 	if not grave.is_empty():
-		_detail.text = "%s, level %d, has fallen." % [
+		_detail.text = tr("%s, level %d, has fallen.") % [
 			player_name if player_name != "" else "Your character", int(grave.get("level", 0))]
 	_record.text = "
 ".join(GraveCard.facts(grave, content)) if not grave.is_empty() else ""

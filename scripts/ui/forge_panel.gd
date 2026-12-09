@@ -126,7 +126,7 @@ func refresh() -> void:
 	_status.add_theme_color_override("font_color", GOOD if wrong == "" else BAD)
 	_cost.text = ""
 	if Inventory.holds(items["crystal"]) and Inventory.holds(items["essence"]):
-		_cost.text = "Cost: 1 %s + %d %s -> %s" % [items["crystal"].get("name", "?"),
+		_cost.text = tr("Cost: 1 %s + %d %s -> %s") % [items["crystal"].get("name", "?"),
 			ForgeRules.essence_cost(items["crystal"]), items["essence"].get("name", "essence"),
 			ForgeRules.effect_preview(items["crystal"])]
 	_enchant.disabled = problem != ""

@@ -159,7 +159,7 @@ func _process(_delta: float) -> void:
 
 func refresh() -> void:
 	_drawn = state.fame.version
-	_balance.text = "Your fame: %s" % Mastery.thousands(state.fame.balance)
+	_balance.text = tr("Your fame: %s") % Mastery.thousands(state.fame.balance)
 	for row in _rows:
 		row["button"].disabled = not state.fame.can_afford(row["cost"])
 	for row in _cosmetic_rows:
@@ -279,12 +279,12 @@ func _build_auras(auras: Array) -> void:
 		var aura_id := int(row.get("id", 0))
 		var effect := content.cosmetic_effect(aura_id)
 		var icon := CosmeticEffects.icon_for(effect)
-		var name := String(effect.get("name", "Aura %d" % aura_id))
+		var name := String(effect.get("name", tr("Aura %d") % aura_id))
 		var line := _wardrobe_row(icon[0], icon[1], name, String(effect.get("description", "")), row,
-			"buyaura %d" % aura_id, "the %s Aura" % name)
+			"buyaura %d" % aura_id, tr("the %s Aura") % name)
 		line.mouse_entered.connect(_show_aura.bind(aura_id, name))
 	var first := int(auras[0].get("id", 0))
-	_show_aura(first, String(content.cosmetic_effect(first).get("name", "Aura %d" % first)))
+	_show_aura(first, String(content.cosmetic_effect(first).get("name", tr("Aura %d") % first)))
 
 
 func _show_aura(aura_id: int, name: String) -> void:
@@ -304,14 +304,14 @@ func _build_skins(skins: Array) -> void:
 	for row in skins:
 		var skin_id := int(row.get("id", 0))
 		var class_id := int(row.get("classId", 0))
-		var name := String(content.library.skins[skin_id].get("objectName", "Skin %d" % skin_id))
+		var name := String(content.library.skins[skin_id].get("objectName", tr("Skin %d") % skin_id))
 		var line := _wardrobe_row(content.classes_art.frame(class_id, "idle", "front", 0, 0, skin_id), Color.WHITE,
-			name, "For the %s." % content.classes_art.display_name(class_id), row, "buyskin %d" % skin_id, name)
+			name, tr("For the %s.") % content.classes_art.display_name(class_id), row, "buyskin %d" % skin_id, name)
 		line.mouse_entered.connect(_show_skin.bind(class_id, skin_id, name))
 	var first: Dictionary = skins[0]
 	var first_id := int(first.get("id", 0))
 	_show_skin(int(first.get("classId", 0)), first_id,
-		String(content.library.skins[first_id].get("objectName", "Skin %d" % first_id)))
+		String(content.library.skins[first_id].get("objectName", tr("Skin %d") % first_id)))
 
 
 func _show_skin(class_id: int, skin_id: int, name: String) -> void:
@@ -337,9 +337,9 @@ func _build_cosmetic(kind: String, rows: Array) -> void:
 		BADGES:
 			for row in rows:
 				var badge_id := int(row.get("id", 0))
-				var name := String(content.library.badges.get(badge_id, {}).get("name", "Badge %d" % badge_id))
+				var name := String(content.library.badges.get(badge_id, {}).get("name", tr("Badge %d") % badge_id))
 				_wardrobe_row(content.badge_texture(badge_id), Color.WHITE, name, "Worn beside your name.", row,
-					"buybadge %d" % badge_id, "the %s badge" % name)
+					"buybadge %d" % badge_id, tr("the %s badge") % name)
 
 
 func _icon(texture: Texture2D, tint: Color) -> TextureRect:
@@ -368,7 +368,7 @@ func _wardrobe_row(texture: Texture2D, tint: Color, name: String, blurb: String,
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(words)
 	InventoryLayout.heading(words, name).add_theme_color_override("font_color", Color.WHITE)
-	var price := InventoryLayout.heading(words, "Owned" if owned else "%s Fame" % Mastery.thousands(cost))
+	var price := InventoryLayout.heading(words, "Owned" if owned else tr("%s Fame") % Mastery.thousands(cost))
 	if owned:
 		price.add_theme_color_override("font_color", OWNED)
 	var button := Button.new()
@@ -395,9 +395,9 @@ func _item_row(entry: Array) -> void:
 	var words := VBoxContainer.new()
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(words)
-	InventoryLayout.heading(words, str(definition.get("name", "Item %d" % item_id))) \
+	InventoryLayout.heading(words, str(definition.get("name", tr("Item %d") % item_id))) \
 		.add_theme_color_override("font_color", Color.WHITE)
-	InventoryLayout.heading(words, "%s Fame" % Mastery.thousands(entry[1]))
+	InventoryLayout.heading(words, tr("%s Fame") % Mastery.thousands(entry[1]))
 	var button := Button.new()
 	button.text = "Buy"
 	button.pressed.connect(func() -> void: if shop != null: shop.buy(item_id))

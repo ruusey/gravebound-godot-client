@@ -156,12 +156,12 @@ func _fill(which: String, current: int, maximum: int, gold: bool) -> void:
 static func xp_line(levels: ExperienceLevels, experience: int) -> Array:
 	var fame := levels.fame_for(experience)
 	if fame > 0:
-		return ["Lv %d  Fame: %d" % [levels.level_for(experience), fame], 1.0, true]
+		return [TranslationServer.translate("Lv %d  Fame: %d") % [levels.level_for(experience), fame], 1.0, true]
 	var level := levels.level_for(experience)
 	var progress := levels.progress_for(experience)
 	if progress[1] <= 0:
-		return ["Lv %d" % level, 0.0, false]
-	return ["Lv %d  %d / %d" % [level, progress[0], progress[1]], minf(1.0, float(progress[0]) / progress[1]), false]
+		return [TranslationServer.translate("Lv %d") % level, 0.0, false]
+	return [TranslationServer.translate("Lv %d  %d / %d") % [level, progress[0], progress[1]], minf(1.0, float(progress[0]) / progress[1]), false]
 
 
 static func flagged(mask: int, stat: String) -> bool:

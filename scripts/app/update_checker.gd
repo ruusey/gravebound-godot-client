@@ -248,7 +248,7 @@ func _on_commits(history: Variant) -> void:
 	# Past the page without meeting the running build's tag: there is more, uncounted.
 	var text := ReleaseChangelog.to_bbcode(groups, PlayerHud.GOLD, HudWidgets.CAPTION)
 	if not reached:
-		text += "\n\n[color=#%s]Older changes are on the download page.[/color]" % HudWidgets.CAPTION.to_html(false)
+		text += tr("\n\n[color=#%s]Older changes are on the download page.[/color]") % HudWidgets.CAPTION.to_html(false)
 	_set_changes(text)
 
 
@@ -289,7 +289,7 @@ func _get_json(url: String, done: Callable) -> void:
 func _start_update() -> void:
 	_progress = AcceptDialog.new()
 	_progress.title = "Updating GraveBound"
-	_progress.dialog_text = "Downloading %s..." % _latest["name"]
+	_progress.dialog_text = tr("Downloading %s...") % _latest["name"]
 	_progress.get_ok_button().disabled = true
 	get_tree().root.add_child(_progress)
 	_progress.popup_centered(Vector2i(420, 140))
@@ -352,13 +352,13 @@ func _launch_swap(new_exe: String) -> bool:
 	var target := OS.get_executable_path()
 	var pid := OS.get_process_id()
 	if OS.get_name() == "Windows":
-		var cmd := "$p=%d; while(Get-Process -Id $p -ErrorAction SilentlyContinue){Start-Sleep -Milliseconds 300}; Copy-Item -LiteralPath '%s' -Destination '%s' -Force; Start-Process -FilePath '%s'" % [
+		var cmd := tr("$p=%d; while(Get-Process -Id $p -ErrorAction SilentlyContinue){Start-Sleep -Milliseconds 300}; Copy-Item -LiteralPath '%s' -Destination '%s' -Force; Start-Process -FilePath '%s'") % [
 			pid, new_exe, target, target]
 		return OS.create_process("powershell",
 			["-NoProfile", "-WindowStyle", "Hidden", "-Command", cmd]) > 0
 	# Linux / BSD: replacing the on-disk binary while it runs is fine (the running
 	# process keeps its own inode); the helper waits, copies, and relaunches.
-	var sh := "p=%d; while kill -0 $p 2>/dev/null; do sleep 0.3; done; cp -f '%s' '%s'; chmod +x '%s'; nohup '%s' >/dev/null 2>&1 &" % [
+	var sh := tr("p=%d; while kill -0 $p 2>/dev/null; do sleep 0.3; done; cp -f '%s' '%s'; chmod +x '%s'; nohup '%s' >/dev/null 2>&1 &") % [
 		pid, new_exe, target, target, target]
 	return OS.create_process("/bin/sh", ["-c", sh]) > 0
 
@@ -370,7 +370,7 @@ func _fail(reason: String) -> void:
 		_progress = null
 	var msg := AcceptDialog.new()
 	msg.title = "Update failed"
-	msg.dialog_text = "%s\n\nDownload manually from:\nhttps://github.com/%s/%s/releases/latest" % [
+	msg.dialog_text = tr("%s\n\nDownload manually from:\nhttps://github.com/%s/%s/releases/latest") % [
 		reason, OWNER, REPO]
 	get_tree().root.add_child(msg)
 	msg.popup_centered()

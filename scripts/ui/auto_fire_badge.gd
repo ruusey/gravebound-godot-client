@@ -45,7 +45,7 @@ func _process(_delta: float) -> void:
 	visible = state != null and state.local.is_present() and on.call()
 	if not visible:
 		return
-	var text := "AUTO-FIRE  [%s]" % KeyBindings.binding_name("toggle_auto_fire")
+	var text := tr("AUTO-FIRE  [%s]") % KeyBindings.binding_name("toggle_auto_fire")
 	if _label.text != text:
 		_label.text = text
 		_chip.reset_size()

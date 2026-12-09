@@ -100,7 +100,7 @@ static func package_label(package: Dictionary) -> String:
 	var label := str(package.get("label", ""))
 	if label != "":
 		return label
-	return "%s Fame" % Mastery.thousands(int(package.get("fame", 0)))
+	return TranslationServer.translate("%s Fame") % Mastery.thousands(int(package.get("fame", 0)))
 
 
 func _ready() -> void:
@@ -370,7 +370,7 @@ func _show_waiting(opened: bool) -> void:
 
 
 func _show() -> void:
-	_balance.text = "Your fame: %s" % Mastery.thousands(balance())
+	_balance.text = tr("Your fame: %s") % Mastery.thousands(balance())
 	_note.text = store().note()
 	var busy := phase == Phase.STARTING or phase == Phase.WAITING
 	for button in _buy_buttons:

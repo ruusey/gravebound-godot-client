@@ -174,7 +174,7 @@ func sound_files() -> Array:
 
 
 func summary() -> String:
-	return "%d tiles, %d enemies, %d classes, %d animation sets, %d items, %d projectile groups, %d portals, %d abilities" % [
+	return tr("%d tiles, %d enemies, %d classes, %d animation sets, %d items, %d projectile groups, %d portals, %d abilities") % [
 		tiles.size(), enemies.size(), classes.size(), animations.size(),
 		items.size(), projectile_groups.size(), portals.size(), abilities.size(),
 	]

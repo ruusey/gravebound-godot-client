@@ -24,7 +24,7 @@ static func status(service: DataService) -> Dictionary:
 		return {"success": false, "result": response["error"]}
 	var body = response["body"]
 	if not body is Dictionary or not body.get("needsAcceptance") is bool:
-		return {"success": false, "result": "unexpected terms response: %s" % str(body)}
+		return {"success": false, "result": TranslationServer.translate("unexpected terms response: %s") % str(body)}
 	return {"success": true, "needs": body["needsAcceptance"]}
 
 

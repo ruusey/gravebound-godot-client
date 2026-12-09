@@ -77,11 +77,11 @@ func _process(delta: float) -> void:
 static func line(fps: float, ping_ms: int, jitter_ms: int, resolution: Vector2i, scale: float,
 		draw_calls: int) -> String:
 	return "  |  ".join([
-		"FPS [color=%s]%d[/color]" % [fps_colour(fps), roundi(fps)],
-		"PING [color=%s]%dms[/color]" % [ping_colour(ping_ms), ping_ms],
-		"JITTER %dms" % jitter_ms,
-		"RES %dx%d @%sx" % [resolution.x, resolution.y, DisplayScale.label(scale)],
-		"DRAW [color=%s]%d[/color]" % [draw_colour(draw_calls), draw_calls],
+		TranslationServer.translate("FPS [color=%s]%d[/color]") % [fps_colour(fps), roundi(fps)],
+		TranslationServer.translate("PING [color=%s]%dms[/color]") % [ping_colour(ping_ms), ping_ms],
+		TranslationServer.translate("JITTER %dms") % jitter_ms,
+		TranslationServer.translate("RES %dx%d @%sx") % [resolution.x, resolution.y, DisplayScale.label(scale)],
+		TranslationServer.translate("DRAW [color=%s]%d[/color]") % [draw_colour(draw_calls), draw_calls],
 	])
 
 

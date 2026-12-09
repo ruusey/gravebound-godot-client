@@ -123,7 +123,7 @@ static func purification(realm: Dictionary) -> String:
 		return ""
 	var percent := clampi(roundi(int(realm.get("progress", 0)) * 100.0 / goal), 0, 100)
 	var tier := int(realm.get("tier", 0))
-	var line := ("Tier %d - Purification %d%%" % [tier, percent]) if tier > 1 else "Realm Purification - %d%%" % percent
+	var line := ("Tier %d - Purification %d%%" % [tier, percent]) if tier > 1 else TranslationServer.translate("Realm Purification - %d%%") % percent
 	var modifiers := String(realm.get("modifiers", ""))
 	return line + ("  -  " + modifiers if modifiers != "" else "")
 

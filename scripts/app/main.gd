@@ -466,7 +466,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("toggle_auto_fire") and client.is_in_game():
 		var on := input.toggle_auto_fire()
 		state.chat.apply_text({"from": ChatLog.SYSTEM, "to": state.local.name,
-			"message": "Auto-fire %s (%s to toggle)." % ["on" if on else "off", KeyBindings.binding_name("toggle_auto_fire")]})
+			"message": tr("Auto-fire %s (%s to toggle).") % ["on" if on else "off", KeyBindings.binding_name("toggle_auto_fire")]})
 	elif event.is_action_pressed("record_hitches"):
 		_toggle_hitch_recording()
 	elif event.is_action_pressed("screenshot"):
@@ -482,5 +482,5 @@ func _toggle_hitch_recording() -> void:
 		return
 	hitches.start()
 	state.chat.apply_text({"from": ChatLog.SYSTEM, "to": state.local.name,
-		"message": "Recording frame hitches for %ds (%s again to stop early)." % [HitchRecorder.DEFAULT_SECONDS,
+		"message": tr("Recording frame hitches for %ds (%s again to stop early).") % [HitchRecorder.DEFAULT_SECONDS,
 			KeyBindings.binding_name("record_hitches")]})

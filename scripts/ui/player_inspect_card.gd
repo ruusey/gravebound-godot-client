@@ -111,9 +111,9 @@ func show_player(data: Dictionary) -> void:
 	var guild := String(data.get("guild", ""))
 	_guild.visible = guild != ""
 	_guild.text = "[%s]" % guild
-	_sub.text = "Lv %d  %s" % [int(data.get("level", 0)), cls]
-	_hp.text = "HP %d/%d" % [int(data.get("hp", 0)), int(data.get("max_hp", 0))]
-	_mp.text = "MP %d/%d" % [int(data.get("mp", 0)), int(data.get("max_mp", 0))]
+	_sub.text = tr("Lv %d  %s") % [int(data.get("level", 0)), cls]
+	_hp.text = tr("HP %d/%d") % [int(data.get("hp", 0)), int(data.get("max_hp", 0))]
+	_mp.text = tr("MP %d/%d") % [int(data.get("mp", 0)), int(data.get("max_mp", 0))]
 	# The directory knows a player's gear but not their vitals.
 	_hp.visible = data.has("max_hp")
 	_mp.visible = data.has("max_mp")
@@ -123,9 +123,9 @@ func show_player(data: Dictionary) -> void:
 	_stats1.visible = has_stats
 	_stats2.visible = has_stats
 	if has_stats:
-		_stats1.text = "STR %d   DEF %d   SPD %d   DEX %d" % [int(stats.get("str", 0)),
+		_stats1.text = tr("STR %d   DEF %d   SPD %d   DEX %d") % [int(stats.get("str", 0)),
 			int(stats.get("def", 0)), int(stats.get("spd", 0)), int(stats.get("dex", 0))]
-		_stats2.text = "VIT %d   WIS %d" % [int(stats.get("vit", 0)), int(stats.get("wis", 0))]
+		_stats2.text = tr("VIT %d   WIS %d") % [int(stats.get("vit", 0)), int(stats.get("wis", 0))]
 
 	var equipment: Array = data.get("equipment", [])
 	_equip_row.visible = not equipment.is_empty()

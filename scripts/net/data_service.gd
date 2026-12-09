@@ -52,7 +52,7 @@ func login(email: String, password: String) -> Dictionary:
 		return _finish_login(false, response["error"])
 	var payload = response["body"]
 	if not payload is Dictionary or not payload.has("token"):
-		return _finish_login(false, "unexpected login response: %s" % str(payload))
+		return _finish_login(false, tr("unexpected login response: %s") % str(payload))
 	token = str(payload["token"])
 	account_guid = str(payload.get("accountGuid", ""))
 	return _finish_login(true, payload)
@@ -118,7 +118,7 @@ func create_character(class_id: int) -> Dictionary:
 		return _finish_created(false, response["error"])
 	var payload = response["body"]
 	if not payload is Dictionary:
-		return _finish_created(false, "unexpected create response: %s" % str(payload))
+		return _finish_created(false, tr("unexpected create response: %s") % str(payload))
 	return _finish_created(true, payload.get("characters", []))
 
 
@@ -232,7 +232,7 @@ func fame_checkout(package_id: String) -> Dictionary:
 	if not response["ok"]:
 		return {"success": false, "result": response["error"], "status": response["status"]}
 	if not response["body"] is Dictionary:
-		return {"success": false, "result": "unexpected checkout response: %s" % str(response["body"])}
+		return {"success": false, "result": tr("unexpected checkout response: %s") % str(response["body"])}
 	return {"success": true, "result": response["body"]}
 
 
@@ -246,7 +246,7 @@ func supporter_checkout(package_id: String) -> Dictionary:
 	if not response["ok"]:
 		return {"success": false, "result": response["error"], "status": response["status"]}
 	if not response["body"] is Dictionary:
-		return {"success": false, "result": "unexpected checkout response: %s" % str(response["body"])}
+		return {"success": false, "result": tr("unexpected checkout response: %s") % str(response["body"])}
 	return {"success": true, "result": response["body"]}
 
 
@@ -260,7 +260,7 @@ func fame_purchase_status(session_id: String) -> Dictionary:
 	if not response["ok"]:
 		return {"success": false, "result": response["error"]}
 	if not response["body"] is Dictionary:
-		return {"success": false, "result": "unexpected status response: %s" % str(response["body"])}
+		return {"success": false, "result": tr("unexpected status response: %s") % str(response["body"])}
 	return {"success": true, "result": response["body"]}
 
 
@@ -323,7 +323,7 @@ static func failure_reason(status: int, parsed: Variant, text: String) -> String
 	var plain := text.strip_edges()
 	if plain != "" and plain.length() <= 200 and not plain.begins_with("<") and not plain.begins_with("{"):
 		return plain
-	return "Something went wrong (error %d). Try again in a moment." % status
+	return TranslationServer.translate("Something went wrong (error %d). Try again in a moment.") % status
 
 
 func _ensure_backend() -> void:

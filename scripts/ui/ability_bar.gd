@@ -118,7 +118,7 @@ func describe(index: int) -> Array:
 		return AbilityDescriber.passive_lines(content.abilities, class_id)
 	var slot := index - 1
 	return AbilityDescriber.ability_lines(content.abilities, content.abilities.hotbar_id(class_id, slot),
-		state.abilities.invested[slot], state.local.stats, "Active - Key %s" % KEYS[index])
+		state.abilities.invested[slot], state.local.stats, tr("Active - Key %s") % KEYS[index])
 
 
 func _on_pressed(index: int) -> void:

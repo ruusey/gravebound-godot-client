@@ -72,10 +72,10 @@ func _lines() -> PackedStringArray:
 			state.local.position.x, state.local.position.y,
 			floori(state.local.position.x / GameConstants.TILE_SIZE),
 			floori(state.local.position.y / GameConstants.TILE_SIZE)])
-		var place := "realm %d  map %d  %dx%d" % [
+		var place := tr("realm %d  map %d  %dx%d") % [
 			state.tiles.realm_id, state.tiles.map_id, state.tiles.width, state.tiles.height]
 		if state.tiles.dungeon_id >= 0:
-			place += "  dungeon %d" % state.tiles.dungeon_id
+			place += tr("  dungeon %d") % state.tiles.dungeon_id
 		# An empty world mid-transition is deliberate, and this says so.
 		if state.transition_pending:
 			place += "  (entering ...)"
@@ -108,7 +108,7 @@ func _lines() -> PackedStringArray:
 ## Where the frame goes: the process step, which includes every _draw, and
 ## what the renderer was then handed (FrameCounts). Zero headless.
 static func frame_line() -> String:
-	return "frame %.1f ms   %d draw calls   %d objects   %s static" % [
+	return TranslationServer.translate("frame %.1f ms   %d draw calls   %d objects   %s static") % [
 		Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
 		FrameCounts.draw_calls(),
 		FrameCounts.objects(),
@@ -119,7 +119,7 @@ static func frame_line() -> String:
 func simulated_lag() -> String:
 	var transport := client.connection.transport
 	if transport is LagTransport and transport.delaying():
-		return "   lag +%.0f ms" % transport.one_way_ms
+		return tr("   lag +%.0f ms") % transport.one_way_ms
 	return ""
 
 

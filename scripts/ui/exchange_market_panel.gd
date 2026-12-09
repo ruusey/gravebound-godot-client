@@ -121,11 +121,11 @@ func summary(market: ExchangeMarket, held: int) -> String:
 			var needed := ExchangeMarket.minimum(ExchangeMarket.value_of(given),
 				ExchangeMarket.value_of(content.item_definition(market.target)),
 				ExchangeMarket.hand_in_rate(given))
-			return "Give at least %d for one %s." % [needed, content.item_name(market.target)]
+			return tr("Give at least %d for one %s.") % [needed, content.item_name(market.target)]
 		return "%d %s -> %d %s" % [market.quantity, content.item_name(market.source),
 			received, content.item_name(market.target)]
 	if market.source >= 0 and held < market.least:
-		return "Need at least %d to exchange." % market.least
+		return tr("Need at least %d to exchange.") % market.least
 	return "Select an item to give and one to receive."
 
 

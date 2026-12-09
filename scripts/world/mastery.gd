@@ -73,8 +73,8 @@ static func describe(index: int, xp: int) -> String:
 	var pct: float = skill[2]
 	var lines := PackedStringArray([
 		skill[1],
-		"Effect: +%s%% %s / level" % [_pct(pct), skill[3]],
-		"Now: +%.1f%% %s" % [level * pct, skill[3]],
+		TranslationServer.translate("Effect: +%s%% %s / level") % [_pct(pct), skill[3]],
+		TranslationServer.translate("Now: +%.1f%% %s") % [level * pct, skill[3]],
 		"XP: " + skill[4],
 		"Current XP: " + thousands(xp),
 	])

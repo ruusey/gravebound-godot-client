@@ -62,7 +62,7 @@ static func rank_text(rank: int) -> String:
 
 
 static func info_text(from: Dictionary) -> String:
-	return "%s - %s Lv. %d" % [str(from.get("accountName", "Unknown")),
+	return TranslationServer.translate("%s - %s Lv. %d") % [str(from.get("accountName", "Unknown")),
 		str(from.get("className", "Unknown")), shown_level(from)]
 
 

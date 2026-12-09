@@ -150,8 +150,8 @@ func _process(_delta: float) -> void:
 
 func _refresh() -> void:
 	var social := state.social
-	_tab_buttons[0].text = "Friends  %d/%d" % [social.online_count(false), social.listed(false, SocialState.Filter.ALL).size()]
-	_tab_buttons[1].text = "Guild  %d/%d" % [social.online_count(true), social.listed(true, SocialState.Filter.ALL).size()]
+	_tab_buttons[0].text = tr("Friends  %d/%d") % [social.online_count(false), social.listed(false, SocialState.Filter.ALL).size()]
+	_tab_buttons[1].text = tr("Guild  %d/%d") % [social.online_count(true), social.listed(true, SocialState.Filter.ALL).size()]
 	_tab_buttons[0].button_pressed = not guild_tab
 	_tab_buttons[1].button_pressed = guild_tab
 	for which in _filter_buttons.size():
@@ -166,7 +166,7 @@ func _refresh() -> void:
 	_empty.text = empty_text(guild_tab, state.guild.in_guild, filter, _search.text)
 	_add_row.visible = not guild_tab
 	_count.visible = not guild_tab
-	_count.text = "%d / %d friends" % [social.friend_count(), social.max_friends]
+	_count.text = tr("%d / %d friends") % [social.friend_count(), social.max_friends]
 
 
 ## What the list says when nothing is in it.
@@ -187,7 +187,7 @@ static func detail(entry: Dictionary, class_label: String) -> String:
 	if not entry["online"]:
 		return "Offline"
 	var where := String(entry["location"])
-	var line := "Lv %d %s" % [int(entry["level"]), class_label]
+	var line := TranslationServer.translate("Lv %d %s") % [int(entry["level"]), class_label]
 	if where != "":
 		line += "  -  " + where
 	if entry["same_realm"]:

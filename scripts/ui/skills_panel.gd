@@ -98,7 +98,7 @@ func refresh() -> void:
 		stats.append("%s %d" % [stat.to_upper(), int(state.local.stats.get(stat, 0))])
 	_stats.text = "  ".join(stats)
 	var points := state.abilities.available_points
-	_points.text = "Skill points: %d" % points
+	_points.text = tr("Skill points: %d") % points
 	for slot in AbilityCatalog.SLOTS:
 		var id := content.abilities.hotbar_id(class_id, slot)
 		var definition := content.abilities.ability(id)

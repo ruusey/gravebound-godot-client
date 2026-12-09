@@ -40,7 +40,7 @@ func _buy() -> void:
 	_busy = true
 	var result := await data_service.create_chest()
 	_busy = false
-	var message := "Chest added (now %d). Re-enter the vault to use it." % data_service.chest_count() \
+	var message := tr("Chest added (now %d). Re-enter the vault to use it.") % data_service.chest_count() \
 		if result["success"] else str(result["result"])
 	if text_popup != null:
 		text_popup.show_text("Vault Chest", message)

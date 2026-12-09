@@ -41,7 +41,7 @@ const SHOT_EFFECTS := {
 
 
 static func name_of(gem_type: int) -> String:
-	return ForgeRules.GEM_NAMES.get(gem_type, "Gem %d" % gem_type)
+	return ForgeRules.GEM_NAMES.get(gem_type, TranslationServer.translate("Gem %d") % gem_type)
 
 
 static func description(gem_type: int) -> String:

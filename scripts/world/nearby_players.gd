@@ -57,7 +57,7 @@ static func tooltip(player: Dictionary, content: GameData) -> String:
 	var name := String(player.get("name", ""))
 	return "\n".join([
 		(name if name != "" else cls) + ("  [%s]" % role if role != "" else ""),
-		"Lv %s %s" % [level, cls],
+		TranslationServer.translate("Lv %s %s") % [level, cls],
 		"HP: %d/%d" % [int(player.get("health", 0)), int(player.get("max_health", 0))],
 		"MP: %d/%d" % [int(player.get("mana", 0)), int(player.get("max_mana", 0))],
 	])

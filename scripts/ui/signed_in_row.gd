@@ -53,7 +53,7 @@ func _init(on_sign_out: Callable, on_buy_fame := Callable(), on_change_password 
 
 
 func show_for(email: String) -> void:
-	_name.text = "Signed in as %s" % email
+	_name.text = tr("Signed in as %s") % email
 	visible = true
 
 

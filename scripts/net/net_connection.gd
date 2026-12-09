@@ -69,7 +69,7 @@ func read() -> Dictionary:
 	if available > 0:
 		var result := transport.get_data(available)
 		if result[0] != OK:
-			return {"packets": [], "error": "read failed: %s" % error_string(result[0])}
+			return {"packets": [], "error": tr("read failed: %s") % error_string(result[0])}
 		var chunk: PackedByteArray = result[1]
 		stats.bytes_in += chunk.size()
 		_stream.feed(chunk)

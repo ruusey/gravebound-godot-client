@@ -8,7 +8,7 @@ const FAME_COST := 10000
 
 
 static func button_text(label: String) -> String:
-	return "%s - %s fame" % [label, Mastery.thousands(FAME_COST)]
+	return TranslationServer.translate("%s - %s fame") % [label, Mastery.thousands(FAME_COST)]
 
 
 static func confirm(popup: ConfirmPopup, service: DataService, on_confirm: Callable) -> void:

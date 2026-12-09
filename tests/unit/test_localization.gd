@@ -94,3 +94,39 @@ func test_the_picker_lists_each_language_by_its_own_name():
 	GameLanguage.apply("de")
 	row.refresh()
 	assert_eq(row.picker.get_item_text(row.picker.selected), "Deutsch")
+
+
+func test_interface_text_translates_through_the_translation_server():
+	var english := "Inventory full: %d items"
+	var entries := {
+		"ui-text.json:aa:text": {"source": ContentTranslation.source_hash(english), "text": "Inventario lleno: %d objetos"},
+		"ui-text.json:bb:text": {"source": "0000000000", "text": "Obsoleto"},
+	}
+	var interface_text := UiTranslation.new()
+	assert_eq(interface_text.apply("es", {"aa": english, "bb": "Changed since"}, entries), 1)
+	TranslationServer.set_locale("es")
+	assert_eq(TranslationServer.translate(english) % 3, "Inventario lleno: 3 objetos")
+	assert_eq(String(TranslationServer.translate("Changed since")), "Changed since")
+	interface_text.remove()
+	assert_eq(String(TranslationServer.translate(english)), english)
+
+
+func test_interface_texts_are_read_by_id():
+	var texts := UiTranslation.texts_from({"texts": [{"id": "aa", "text": "Play", "where": "login_screen"}]})
+	assert_eq(texts, {"aa": "Play"})
+	assert_eq(UiTranslation.texts_from(null), {})
+
+
+func test_a_label_already_on_screen_picks_up_a_catalog_added_later():
+	var label := Label.new()
+	label.text = "Inventory full: %d items"
+	add_child_autofree(label)
+	TranslationServer.set_locale("es")
+	await wait_process_frames(1)
+	var english_width := label.get_minimum_size().x
+	var interface_text := UiTranslation.new()
+	interface_text.apply("es", {"aa": label.text}, {"ui-text.json:aa:text": {
+		"source": ContentTranslation.source_hash(label.text), "text": "Inventario completamente lleno: %d objetos"}})
+	await wait_process_frames(1)
+	assert_gt(label.get_minimum_size().x, english_width)
+	interface_text.remove()

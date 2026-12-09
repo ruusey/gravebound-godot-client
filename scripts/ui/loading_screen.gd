@@ -78,4 +78,4 @@ func _refresh() -> void:
 static func caption(loaded: int, total: int) -> String:
 	if total <= 0:
 		return "content ..."
-	return "sprites %d / %d" % [loaded, total]
+	return TranslationServer.translate("sprites %d / %d") % [loaded, total]

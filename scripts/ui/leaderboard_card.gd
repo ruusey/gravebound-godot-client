@@ -33,10 +33,10 @@ static func describe(entry: Dictionary, content: GameData) -> Dictionary:
 		var item_id := int(item.get("itemId", -1)) if not item.is_empty() else -1
 		var definition := content.item_definition(item_id) if content != null and item_id >= 0 else {}
 		var tier := int(definition.get("tier", -1)) if definition.get("tier") != null else -1
-		gear.append([SLOTS[slot], "" if item_id < 0 else str(definition.get("name", "Item %d" % item_id)),
+		gear.append([SLOTS[slot], "" if item_id < 0 else str(definition.get("name", TranslationServer.translate("Item %d") % item_id)),
 			"T%d" % tier if tier >= 0 else ""])
 	return {"title": "%s's %s" % [str(entry.get("accountName", "Unknown")), str(entry.get("className", "Unknown"))],
-		"sub": "Lv %d - Fame %s" % [LeaderboardRow.shown_level(entry), Mastery.thousands(fame)],
+		"sub": TranslationServer.translate("Lv %d - Fame %s") % [LeaderboardRow.shown_level(entry), Mastery.thousands(fame)],
 		"gear": gear}
 
 

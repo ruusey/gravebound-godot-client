@@ -142,7 +142,7 @@ func _process(delta: float) -> void:
 
 func refresh() -> void:
 	_drawn = state.progress.wardrobe_version
-	_fame.text = "%s fame" % Mastery.thousands(state.progress.wardrobe_fame)
+	_fame.text = tr("%s fame") % Mastery.thousands(state.progress.wardrobe_fame)
 	_tabs.current_tab = _tab
 	for child in _list.get_children():
 		_list.remove_child(child)
@@ -205,7 +205,7 @@ func _fill_badges() -> void:
 		var status := _badge_status(row)
 		var title := String(definition.get("name", "Badge"))
 		if guild_row:
-			title = "%s badge" % String(state.progress.wardrobe_guild.get("name", "Guild"))
+			title = tr("%s badge") % String(state.progress.wardrobe_guild.get("name", "Guild"))
 		var icon := _guild_badge_texture() if guild_row else content.badge_texture(badge_id)
 		_list.add_child(_row(icon, title,
 			status[0], status[1], badge_id == _picked_badge, func() -> void:
@@ -230,7 +230,7 @@ func _badge_status(row: Dictionary) -> Array:
 	if bool(row.get("guild", false)):
 		return ["NOT PAINTED", MUTED]
 	if int(row.get("cost", 0)) > 0:
-		return ["%s fame" % Mastery.thousands(int(row.get("cost", 0))), PlayerHud.GOLD]
+		return [tr("%s fame") % Mastery.thousands(int(row.get("cost", 0))), PlayerHud.GOLD]
 	if row.has("earnable") and not bool(row.get("earnable", true)):
 		return ["CLOSED", MUTED]
 	return ["LOCKED", LOCKED]
@@ -298,7 +298,7 @@ func _badge_detail(row: Dictionary) -> void:
 	elif owned:
 		InventoryLayout.gold_button(buttons, "Wear", func() -> void: _command("badge %d" % badge_id))
 	elif cost > 0:
-		var buy := InventoryLayout.gold_button(buttons, "Buy for %s fame" % Mastery.thousands(cost), func() -> void:
+		var buy := InventoryLayout.gold_button(buttons, tr("Buy for %s fame") % Mastery.thousands(cost), func() -> void:
 			_confirm.request("Buy %s for %s fame?" % [definition.get("name", "this badge"), Mastery.thousands(cost)],
 				"Buy", func() -> void: _command("buybadge %d" % badge_id)))
 		buy.disabled = state.progress.wardrobe_fame < cost
@@ -371,8 +371,8 @@ func _fill_skins() -> void:
 
 func _skin_name(skin_id: int, class_id: int) -> String:
 	if skin_id == 0:
-		return "%s (class art)" % content.classes_art.display_name(class_id)
-	return String(content.library.skins.get(skin_id, {}).get("objectName", "Skin %d" % skin_id))
+		return tr("%s (class art)") % content.classes_art.display_name(class_id)
+	return String(content.library.skins.get(skin_id, {}).get("objectName", tr("Skin %d") % skin_id))
 
 
 func _skin_status(row: Dictionary) -> Array:
@@ -381,7 +381,7 @@ func _skin_status(row: Dictionary) -> Array:
 	if bool(row.get("owned", false)):
 		return ["OWNED", OWNED]
 	if int(row.get("cost", 0)) > 0:
-		return ["%s fame" % Mastery.thousands(int(row.get("cost", 0))), PlayerHud.GOLD]
+		return [tr("%s fame") % Mastery.thousands(int(row.get("cost", 0))), PlayerHud.GOLD]
 	return ["LOCKED", LOCKED]
 
 
@@ -415,7 +415,7 @@ func _skin_detail(row: Dictionary) -> void:
 	elif owned and ours:
 		InventoryLayout.gold_button(buttons, "Wear", func() -> void: _command("skin %d" % skin_id))
 	if not owned and cost > 0:
-		var buy := InventoryLayout.gold_button(buttons, "Buy for %s fame" % Mastery.thousands(cost), func() -> void:
+		var buy := InventoryLayout.gold_button(buttons, tr("Buy for %s fame") % Mastery.thousands(cost), func() -> void:
 			var then_wear := " It goes on at once." if ours else ""
 			_confirm.request("Buy %s for %s fame?%s" % [_skin_name(skin_id, class_id), Mastery.thousands(cost), then_wear],
 				"Buy", func() -> void: _command("buyskin %d" % skin_id)))
@@ -457,7 +457,7 @@ func _fill_auras() -> void:
 		var effect := content.cosmetic_effect(aura_id)
 		var icon := CosmeticEffects.icon_for(effect)
 		var status := _aura_status(row)
-		var entry := _row(icon[0], String(effect.get("name", "Aura %d" % aura_id)), status[0], status[1],
+		var entry := _row(icon[0], String(effect.get("name", tr("Aura %d") % aura_id)), status[0], status[1],
 			aura_id == _picked_aura, func() -> void:
 				_picked_aura = aura_id
 				_drawn = -1)
@@ -476,7 +476,7 @@ func _aura_status(row: Dictionary) -> Array:
 	if bool(row.get("owned", false)):
 		return ["OWNED", OWNED]
 	if int(row.get("cost", 0)) > 0:
-		return ["%s fame" % Mastery.thousands(int(row.get("cost", 0))), PlayerHud.GOLD]
+		return [tr("%s fame") % Mastery.thousands(int(row.get("cost", 0))), PlayerHud.GOLD]
 	return ["LOCKED", LOCKED]
 
 
@@ -484,7 +484,7 @@ func _aura_detail(row: Dictionary) -> void:
 	_clear_detail()
 	var aura_id := int(row.get("id", 0))
 	var effect := content.cosmetic_effect(aura_id)
-	var name := String(effect.get("name", "Aura %d" % aura_id))
+	var name := String(effect.get("name", tr("Aura %d") % aura_id))
 	var preview := AuraPreview.new()
 	preview.custom_minimum_size = Vector2(DETAIL_WIDTH - 24, 150)
 	preview.setup(content, [aura_id])
@@ -513,7 +513,7 @@ func _aura_detail(row: Dictionary) -> void:
 		if equip.disabled:
 			_detail.add_child(_wrapped("You have %d Auras equipped. Take one off first." % limit, 12, LOCKED))
 	elif cost > 0:
-		var buy := InventoryLayout.gold_button(buttons, "Buy for %s fame" % Mastery.thousands(cost), func() -> void:
+		var buy := InventoryLayout.gold_button(buttons, tr("Buy for %s fame") % Mastery.thousands(cost), func() -> void:
 			_confirm.request("Buy the %s Aura for %s fame?" % [name, Mastery.thousands(cost)], "Buy",
 				func() -> void: _command("buyaura %d" % aura_id)))
 		buy.disabled = state.progress.wardrobe_fame < cost

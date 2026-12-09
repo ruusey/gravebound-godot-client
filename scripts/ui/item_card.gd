@@ -40,23 +40,23 @@ static func lines(item: Dictionary, content: GameData = null, viewer := {}) -> A
 		out.append([description, BODY])
 	var damage: Dictionary = item.get("damage", {})
 	if int(damage.get("min", 0)) > 0 or int(damage.get("max", 0)) > 0:
-		out.append(["Damage: %d-%d (scales with %s)" % [int(damage.get("min", 0)), int(damage.get("max", 0)),
+		out.append([TranslationServer.translate("Damage: %d-%d (scales with %s)") % [int(damage.get("min", 0)), int(damage.get("max", 0)),
 			ForgeRules.STAT_LABELS[WeaponDps.scaling_stat(item, definition)]], DAMAGE])
 		var dps := WeaponDps.of(item, definition, viewer.get("stats", {}), content) if viewer.has("stats") else {}
 		if int(dps.get("dps", 0)) > 0:
-			out.append(["DPS: %d (%s - %s/s)" % [dps["dps"], "1 shot" if dps["bullets"] == 1 else "%d shots" % dps["bullets"],
+			out.append([TranslationServer.translate("DPS: %d (%s - %s/s)") % [dps["dps"], "1 shot" if dps["bullets"] == 1 else TranslationServer.translate("%d shots") % dps["bullets"],
 				WeaponDps.rate_text(dps["per_second"])], DPS])
 	out.append_array(_stats(item.get("stats", {})))
 	# Magic find rides on the catalog template (lootFind), not the wire item, so read
 	# it by itemId like itemClass/scalingStat above. Shown as a whole-percent bonus.
 	var loot_find := float(item.get("lootFind", definition.get("lootFind", 0.0)))
 	if loot_find > 0.0:
-		out.append(["Loot Find +%d%%" % int(round(loot_find * 100.0)), LOOT])
+		out.append([TranslationServer.translate("Loot Find +%d%%") % int(round(loot_find * 100.0)), LOOT])
 	out.append_array(_affix(item.get("attributeModifiers", [])))
 	out.append_array(_gem_item(item, definition))
 	out.append_array(_forge(item))
 	if bool(item.get("stackable", false)) and int(item.get("stackCount", 1)) > 1:
-		out.append(["Stack x%d/%d" % [int(item["stackCount"]), int(item.get("maxStack", 0))], BODY])
+		out.append([TranslationServer.translate("Stack x%d/%d") % [int(item["stackCount"]), int(item.get("maxStack", 0))], BODY])
 	return out
 
 
@@ -68,8 +68,8 @@ static func compatibility(item: Dictionary, definition: Dictionary, class_id: in
 		return ["Usable by: Any class", GOLD]
 	var label := requirement(item_class, WeaponDps.archetype_id(item, definition))
 	if ItemRules.class_allows(class_id, int(item.get("itemId", -1)), content):
-		return ["Compatible - %s" % label, GAIN]
-	return ["Cannot equip - requires %s" % label, LOSS]
+		return [TranslationServer.translate("Compatible - %s") % label, GAIN]
+	return [TranslationServer.translate("Cannot equip - requires %s") % label, LOSS]
 
 
 static func requirement(item_class: int, archetype: int) -> String:
@@ -144,11 +144,11 @@ static func _forge(item: Dictionary) -> Array:
 	var crystals := ForgeRules.enchantments(item)
 	var equipment := Inventory.is_equipment(int(item.get("targetSlot", -1)))
 	if not crystals.is_empty():
-		out.append(["Crystals (%d/%d)" % [crystals.size(), ForgeRules.crystal_cap(item)], GOLD])
+		out.append([TranslationServer.translate("Crystals (%d/%d)") % [crystals.size(), ForgeRules.crystal_cap(item)], GOLD])
 		for crystal in crystals:
 			out.append(["  " + ForgeRules.enchantment_label(crystal), BODY])
 	elif ForgeRules.crystal_cap(item) > 0 and equipment:
-		out.append(["Crystal slots: 0/%d" % ForgeRules.crystal_cap(item), MUTED])
+		out.append([TranslationServer.translate("Crystal slots: 0/%d") % ForgeRules.crystal_cap(item), MUTED])
 	if ForgeRules.has_gem_socket(item) and equipment:
 		var gem := int(item.get("gemstoneType", 0))
 		if gem > 0:

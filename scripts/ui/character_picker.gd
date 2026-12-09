@@ -165,12 +165,12 @@ func _fill() -> void:
 ## fallen the day they fell -- the native client's "Died:".
 static func describe(character: Dictionary, content: GameData) -> String:
 	var stats: Dictionary = character.get("stats", {})
-	var line := "%s  hp %s  spd %s" % [class_label(character, content),
+	var line := TranslationServer.translate("%s  hp %s  spd %s") % [class_label(character, content),
 		stat_text(stats.get("hp")), stat_text(stats.get("spd"))]
 	if is_dead(character):
-		line += "  died %s" % String(character.get("deleted", "")).substr(0, 10)
+		line += TranslationServer.translate("  died %s") % String(character.get("deleted", "")).substr(0, 10)
 	elif content != null:
-		line += "  fame %s" % Mastery.thousands(content.levels.fame_for(int(stats.get("xp", 0))))
+		line += TranslationServer.translate("  fame %s") % Mastery.thousands(content.levels.fame_for(int(stats.get("xp", 0))))
 	return line
 
 

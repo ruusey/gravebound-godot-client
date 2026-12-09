@@ -23,7 +23,7 @@ static func record(wire: Variant) -> Dictionary:
 static func caption(grave: Dictionary) -> String:
 	if grave.is_empty():
 		return ""
-	return "%s lvl %d" % [String(grave.get("name", "")), int(grave.get("level", 0))]
+	return TranslationServer.translate("%s lvl %d") % [String(grave.get("name", "")), int(grave.get("level", 0))]
 
 
 ## The class and stats line, the killer and the final blow: what the card and
@@ -31,7 +31,7 @@ static func caption(grave: Dictionary) -> String:
 static func facts(grave: Dictionary, content: GameData) -> Array:
 	var lines: Array = []
 	var cls := content.classes_art.display_name(int(grave.get("classId", 0))) if content != null else ""
-	var maxed := "%d/%d maxed" % [int(grave.get("maxedStats", 0)), STATS]
+	var maxed := TranslationServer.translate("%d/%d maxed") % [int(grave.get("maxedStats", 0)), STATS]
 	lines.append("%s  -  %s" % [cls, maxed] if cls != "" else maxed)
 	var killer := String(grave.get("killedBy", ""))
 	if killer != "":
@@ -60,10 +60,10 @@ static func ago(elapsed_ms: int) -> String:
 	if minutes < 1:
 		return "just now"
 	if minutes < 60:
-		return "%d min ago" % minutes
+		return TranslationServer.translate("%d min ago") % minutes
 	if minutes < 60 * 24:
-		return "%d h ago" % (minutes / 60)
-	return "%d d ago" % (minutes / (60 * 24))
+		return TranslationServer.translate("%d h ago") % (minutes / 60)
+	return TranslationServer.translate("%d d ago") % (minutes / (60 * 24))
 
 
 static func now_ms() -> int:

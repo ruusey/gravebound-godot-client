@@ -111,9 +111,9 @@ func show_account(email: String, verified: bool, guest := false, steam_only := f
 	if steam_only:
 		current_label.text = "This account signs in with Steam. Add an email to sign in on the web and desktop too."
 	elif verified:
-		current_label.text = "Your email: %s (confirmed)" % email
+		current_label.text = tr("Your email: %s (confirmed)") % email
 	elif guest:
-		current_label.text = "Your email: %s (guest account). Enter a real one to confirm it." % email
+		current_label.text = tr("Your email: %s (guest account). Enter a real one to confirm it.") % email
 	else:
 		current_label.text = ("Your email: %s (not confirmed). Confirm it, or enter a real one, "
 			+ "so a forgotten password can be reset by email.") % email

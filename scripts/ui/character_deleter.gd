@@ -55,7 +55,7 @@ func ask(character: Dictionary) -> void:
 	if character.is_empty() or _busy:
 		return
 	_asked_for = character
-	prompt.text = "Delete %s? This is permanent!" % label_for(character)
+	prompt.text = tr("Delete %s? This is permanent!") % label_for(character)
 	question.visible = true
 	delete_button.visible = false
 

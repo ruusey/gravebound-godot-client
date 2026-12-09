@@ -24,7 +24,7 @@ static func line(mine: Dictionary, theirs: Dictionary, closing: bool, partner: S
 	if we_did and they_did:
 		return "Trade confirmed!"
 	if we_did:
-		return "Waiting for %s to confirm" % partner
+		return TranslationServer.translate("Waiting for %s to confirm") % partner
 	if they_did:
-		return "%s confirmed - confirm to trade" % partner
+		return TranslationServer.translate("%s confirmed - confirm to trade") % partner
 	return "Selecting items"

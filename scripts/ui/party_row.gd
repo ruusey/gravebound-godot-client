@@ -114,12 +114,12 @@ static func inspect_text(member: Dictionary, content: GameData) -> String:
 	var stats: Dictionary = member.get("stats", {})
 	return "\n".join([
 		String(member.get("name", "?")),
-		"Lv %d %s" % [int(member.get("level", 0)), content.classes_art.display_name(int(member.get("classId", 0)))],
-		"HP %d/%d" % [int(member.get("health", 0)), int(member.get("maxHealth", 0))],
-		"MP %d/%d" % [int(member.get("mana", 0)), int(member.get("maxMana", 0))],
-		"STR %d  DEF %d  SPD %d  DEX %d" % [int(stats.get("str", 0)), int(stats.get("def", 0)),
+		TranslationServer.translate("Lv %d %s") % [int(member.get("level", 0)), content.classes_art.display_name(int(member.get("classId", 0)))],
+		TranslationServer.translate("HP %d/%d") % [int(member.get("health", 0)), int(member.get("maxHealth", 0))],
+		TranslationServer.translate("MP %d/%d") % [int(member.get("mana", 0)), int(member.get("maxMana", 0))],
+		TranslationServer.translate("STR %d  DEF %d  SPD %d  DEX %d") % [int(stats.get("str", 0)), int(stats.get("def", 0)),
 			int(stats.get("spd", 0)), int(stats.get("dex", 0))],
-		"VIT %d  WIS %d" % [int(stats.get("vit", 0)), int(stats.get("wis", 0))],
+		TranslationServer.translate("VIT %d  WIS %d") % [int(stats.get("vit", 0)), int(stats.get("wis", 0))],
 	])
 
 

@@ -66,7 +66,7 @@ func _process(_delta: float) -> void:
 		_shown = true
 		_input.text = ""
 		_input.grab_focus()
-		_info.text = "Cost: %d fame     You have: %d" % [COST, state.guild.create_fame]
+		_info.text = tr("Cost: %d fame     You have: %d") % [COST, state.guild.create_fame]
 		if state.guild.create_in_guild:
 			_error.text = already_in(state.guild.guild_name if state.guild.in_guild else "")
 			_error.visible = true
@@ -91,7 +91,7 @@ func _submit(_text: String = "") -> void:
 
 ## The refusal for a player who already has a guild, naming it when known.
 static func already_in(guild_name: String) -> String:
-	return "You are already in %s." % guild_name if guild_name != "" else "You are already in a guild."
+	return TranslationServer.translate("You are already in %s.") % guild_name if guild_name != "" else "You are already in a guild."
 
 
 func captures_mouse() -> bool:

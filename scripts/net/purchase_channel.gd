@@ -50,4 +50,4 @@ func expired_text() -> String:
 func failure_text(reason: String, status: int) -> String:
 	if status == 503:
 		return "Fame purchases are unavailable right now."
-	return "Could not start checkout: %s" % reason
+	return tr("Could not start checkout: %s") % reason

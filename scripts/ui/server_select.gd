@@ -105,7 +105,7 @@ func _process(_delta: float) -> void:
 			pending += 1
 			continue
 		_pings[i] = null
-		_dropdown.set_item_text(i, _label(_servers[i], "%d ms" % ms if ms >= 0 else "offline"))
+		_dropdown.set_item_text(i, _label(_servers[i], tr("%d ms") % ms if ms >= 0 else "offline"))
 	if pending == 0:
 		set_process(false)
 

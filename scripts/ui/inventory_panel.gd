@@ -83,8 +83,8 @@ func refresh() -> void:
 		_backpack[i].show_from(bag.item_at(_backpack[i].index), content)
 	for p in _tabs.size():
 		_tabs[p].set_pressed_no_signal(p == page)
-	_hp.text = "HP x%d" % bag.hp_potions
-	_mp.text = "MP x%d" % bag.mp_potions
+	_hp.text = tr("HP x%d") % bag.hp_potions
+	_mp.text = tr("MP x%d") % bag.mp_potions
 
 
 func toggle() -> void:

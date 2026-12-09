@@ -37,7 +37,7 @@ func read(name: String) -> Array:
 func unavailable() -> String:
 	if DirAccess.dir_exists_absolute(root):
 		return ""
-	return "data root not found: %s" % root
+	return tr("data root not found: %s") % root
 
 
 func describe() -> String:

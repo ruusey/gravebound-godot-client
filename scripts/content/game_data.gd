@@ -37,6 +37,9 @@ var library := ContentLibrary.new()
 ## The language the content's text is in, and what put it there.
 var language := GameLanguage.ENGLISH
 var translation := ContentTranslation.new()
+var interface_text := UiTranslation.new()
+## ui-text.json's English by id, read with the first translation.
+var _interface_texts := {}
 var sprites := SpriteCache.new()
 ## Class artwork, which is involved enough to live on its own.
 var classes_art := ClassSprites.new(library, sprites)
@@ -115,28 +118,32 @@ func load_from(source: ContentSource, code := GameLanguage.ENGLISH) -> bool:
 	return loaded
 
 
-## Puts the data service's translation into `code` over the content's English; English
-## itself, or a language with no translations served yet, leaves the English.
+## Puts the data service's translation into `code` over the content's and the
+## interface's English; English itself, or a language with no translations served
+## yet, leaves the English.
 func use_language(code: String) -> void:
 	language = code
 	if code == GameLanguage.ENGLISH or _source == null:
 		translation.reset()
+		interface_text.remove()
 	else:
-		var entries := await _translations(code)
+		var catalog: Variant = await _read_json(ContentTranslation.catalog_file(code))
+		if _interface_texts.is_empty():
+			_interface_texts = UiTranslation.texts_from(await _read_json(UiTranslation.FILE))
 		if language != code:
 			return
+		var entries: Dictionary = catalog.get("entries", {}) if catalog is Dictionary else {}
 		translation.apply(library, entries)
+		interface_text.apply(code, _interface_texts, entries)
 	language_applied.emit()
 
 
-func _translations(code: String) -> Dictionary:
-	var read: Array = await _source.read(ContentTranslation.catalog_file(code))
+## The file's JSON, or null when it is missing or unreadable.
+func _read_json(file: String) -> Variant:
+	var read: Array = await _source.read(file)
 	if int(read[0]) != OK:
-		return {}
-	var parsed: Variant = JSON.parse_string(PackedByteArray(read[1]).get_string_from_utf8())
-	if not parsed is Dictionary or not parsed.get("entries") is Dictionary:
-		return {}
-	return parsed["entries"]
+		return null
+	return JSON.parse_string(PackedByteArray(read[1]).get_string_from_utf8())
 
 
 func summary() -> String:

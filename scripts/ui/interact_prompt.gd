@@ -96,7 +96,7 @@ func candidate() -> Dictionary:
 		return {}
 	var label := "the vault" if int(portal.get("portal_id", -1)) == PortalInput.VAULT_PORTAL \
 		else String(portal.get("label", "portal"))
-	return {"text": "Enter %s" % label, "key": "Space", "portal": portal}
+	return {"text": tr("Enter %s") % label, "key": "Space", "portal": portal}
 
 
 ## What the key would do.

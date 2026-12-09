@@ -82,7 +82,7 @@ static func problem(target: Dictionary, crystal: Dictionary, essence: Dictionary
 		return "Pick an item."
 	var gem := is_gem(crystal)
 	if Inventory.holds(crystal) and not gem and enchantments(target).size() >= crystal_cap(target):
-		return "Max crystal slots (%d) reached for this rarity." % crystal_cap(target)
+		return TranslationServer.translate("Max crystal slots (%d) reached for this rarity.") % crystal_cap(target)
 	if gem and not has_gem_socket(target):
 		return "This rarity has no gem socket (Epic+ only)."
 	if gem and int(target.get("gemstoneType", 0)) != 0:
@@ -90,16 +90,16 @@ static func problem(target: Dictionary, crystal: Dictionary, essence: Dictionary
 	if gem:
 		var slots := gem_slots(crystal, content)
 		if not slots.is_empty() and not _lists(slots, int(target.get("targetSlot", -1))):
-			return "%s can only socket into: %s." % [crystal.get("name", "That gem"), _slot_names(slots)]
+			return TranslationServer.translate("%s can only socket into: %s.") % [crystal.get("name", "That gem"), _slot_names(slots)]
 	if not Inventory.holds(crystal):
 		return "Pick a Crystal or Gem."
 	if not Inventory.holds(essence):
 		return "Pick Essence."
 	if int(essence.get("forgeSlotId", -1)) != int(target.get("targetSlot", -2)):
-		return "Essence type must be %s." % _slot_name(int(target.get("targetSlot", -1)))
+		return TranslationServer.translate("Essence type must be %s.") % _slot_name(int(target.get("targetSlot", -1)))
 	var cost := essence_cost(crystal)
 	if int(essence.get("stackCount", 0)) < cost:
-		return "Need %d essence (have %d)." % [cost, int(essence.get("stackCount", 0))]
+		return TranslationServer.translate("Need %d essence (have %d).") % [cost, int(essence.get("stackCount", 0))]
 	return ""
 
 
@@ -110,11 +110,11 @@ static func can_disenchant(target: Dictionary) -> bool:
 
 ## "Wood Cloak - Common  Crystal slots: 1/1  Gem: empty"
 static func summary(target: Dictionary) -> String:
-	var line := "%s - %s   Crystal slots: %d/%d" % [target.get("name", "?"),
+	var line := TranslationServer.translate("%s - %s   Crystal slots: %d/%d") % [target.get("name", "?"),
 		ItemTooltip.RARITY_NAMES[rarity(target)], enchantments(target).size(), crystal_cap(target)]
 	if has_gem_socket(target):
 		var gem := int(target.get("gemstoneType", 0))
-		line += "   Gem: %s" % (GEM_NAMES.get(gem, "socketed") if gem != 0 else "empty")
+		line += TranslationServer.translate("   Gem: %s") % (GEM_NAMES.get(gem, "socketed") if gem != 0 else "empty")
 	return line
 
 

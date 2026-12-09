@@ -87,7 +87,7 @@ func _ready() -> void:
 static func caption(map_name: String) -> String:
 	if map_name == "":
 		return "Entering ..."
-	return "Entering %s" % map_name.replace("_", " ")
+	return TranslationServer.translate("Entering %s") % map_name.replace("_", " ")
 
 
 ## The server's own name for the realm if it has sent one, and the map's name
