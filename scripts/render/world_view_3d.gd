@@ -56,6 +56,8 @@ const SHOT_SHADOW_REGION := Color(0.0, 0.0, SHADOW_SIZE, SHADOW_SIZE)
 const SHOT_ART_LANDING := BulletRenderer.ART_SPIN + 1
 ## And the batch its solid shots go in.
 const SHOT_ART_BATCH := SHOT_ART_LANDING + 1
+## And its glow (GameData.projectile_light_resolved), {} for none.
+const SHOT_ART_LIGHT := SHOT_ART_BATCH + 1
 ## A ground shadow is offset this fraction of the sprite's height along the sun's
 ## ground direction, so it reads as a cast shadow (and shows when the camera is
 ## behind the sprite) instead of a disc hidden under the body.
@@ -231,6 +233,11 @@ var _shots: ShotBatches3D
 ## delay and batch), for the content it came from.
 var _shot_art := {}
 var _shot_art_content: GameData
+## The glowing shots _place_projectiles drew this frame, for the nearest to carry a
+## light: each one's glow and spot, and a key per shot packing its distance² over its index.
+var _lit_shots: Array[Dictionary] = []
+var _lit_spots := PackedVector2Array()
+var _lit_keys := PackedInt64Array()
 ## Back and fill billboards, a pair per casting player.
 var _cast_bars: Array[Sprite3D] = []
 var _bar_texture: ImageTexture
@@ -1101,6 +1108,9 @@ func _place_projectiles(centre: Vector2) -> void:
 		if not cached[BulletRenderer.ART_SPIN].is_empty():
 			cached[BulletRenderer.ART_TURN] = ProjectileArt.spun(cached[BulletRenderer.ART_SPIN], now)
 	_shots.begin()
+	_lit_shots.clear()
+	_lit_spots.clear()
+	_lit_keys.clear()
 	for bullet: Projectile in state.projectiles.bullets.values():
 		var traits := bullet.traits
 		if traits < 0:
@@ -1118,6 +1128,7 @@ func _place_projectiles(centre: Vector2) -> void:
 				continue
 			art.append(projectiles_art.landing_ms(group_id))
 			art.append(_shots.solid_batch(art[BulletRenderer.ART_SHEET]))
+			art.append(content.projectile_light_resolved(group_id))
 			_shot_art[group_id] = art
 		# A thrown trap shows once its throw lands (ProjectileArt.landing_ms).
 		var landing_ms: int = art[SHOT_ART_LANDING]
@@ -1130,6 +1141,13 @@ func _place_projectiles(centre: Vector2) -> void:
 		var mid := bullet.pos + Vector2(size, size) * 0.5
 		var angle := bullet.angle
 		var length := bullet.length
+		var light: Dictionary = art[SHOT_ART_LIGHT]
+		if not light.is_empty():
+			var distance_sq := mid.distance_squared_to(centre)
+			if distance_sq <= reach_sq:
+				_lit_keys.append((int(distance_sq) << 16) | _lit_shots.size())
+				_lit_shots.append(light)
+				_lit_spots.append(mid)
 		if length > 0.0 and traits & ProjectileKind.TRAIT_LINE_SEGMENT:
 			# The flat view's wall: `tiles` cells spanning exactly its length, each
 			# sprite turned by the group's angleOffset inside its cell. No spin: on a
@@ -1667,7 +1685,7 @@ func _update_lighting(delta: float, centre: Vector2) -> void:
 	if _light_frames % LIGHT_SCAN_EVERY == 0:
 		_place_lights(centre)
 	_light_frames += 1
-	_place_bullet_lights(centre)
+	_place_bullet_lights()
 	_place_enemy_lights(centre)
 	_place_aura_lights()
 	for i in _lights.size():
@@ -1768,33 +1786,22 @@ func _place_lights(centre: Vector2) -> void:
 
 
 ## The nearest wand/staff/tome bullets in flight, one travelling omni each.
-func _place_bullet_lights(centre: Vector2) -> void:
-	var found := []
-	var visibility := BulletVisibility.of(state)
-	for bullet: Projectile in state.projectiles.bullets.values():
-		# A bullet we don't draw casts no glow either (parity with the 2D path).
-		if visibility.hides(bullet):
-			continue
-		# Resolved once per group (colour hex parsed there), not per bullet per frame.
-		var light_def := content.projectile_light_resolved(bullet.group_id)
-		if light_def.is_empty():
-			continue
-		var size := maxf(float(bullet.size), 4.0)
-		var mid := bullet.pos + Vector2(size, size) * 0.5
-		if mid.distance_to(centre) > ENTITY_RANGE:
-			continue
-		found.append([mid.distance_squared_to(centre), mid, light_def["color"], light_def["radius"]])
-	found.sort_custom(_nearer)
+func _place_bullet_lights() -> void:
+	# Nearest first, sorted as packed integers: a scripted comparator is a script call
+	# per comparison, and a volley of glowing shots is hundreds of them.
+	_lit_keys.sort()
 	var energy := BULLET_LIGHT_ENERGY * _glow_mul * state.settings.level("projectile_glow_25d")
 	for i in _bullet_lights.size():
 		var light := _bullet_lights[i]
-		light.visible = i < found.size()
+		light.visible = i < _lit_keys.size()
 		if light.visible:
-			var mid: Vector2 = found[i][1]
+			var shot := _lit_keys[i] & 0xFFFF
+			var mid := _lit_spots[shot]
+			var glow: Dictionary = _lit_shots[shot]
 			light.light_energy = energy
 			light.position = Vector3(mid.x, BULLET_LIGHT_HEIGHT, mid.y)
-			light.light_color = found[i][2]
-			light.omni_range = float(found[i][3]) * float(TILE) * LIGHT_REACH_MUL
+			light.light_color = glow["color"]
+			light.omni_range = float(glow["radius"]) * float(TILE) * LIGHT_REACH_MUL
 
 
 ## The glowing enemies in range, one omni each (in roster order; few enemies glow).
