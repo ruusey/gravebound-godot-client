@@ -115,6 +115,13 @@ func test_a_cast_of_no_duration_is_ignored():
 	assert_false(state.abilities.casts.has(2))
 
 
+func test_a_cast_of_no_duration_calls_off_the_cast_in_progress():
+	_cast_start(2)
+	assert_true(state.abilities.casts.has(2))
+	_cast_start(2, 0)
+	assert_false(state.abilities.casts.has(2), "silenced mid-cast")
+
+
 # --- effects -----------------------------------------------------------------
 
 func test_an_effect_lands_and_expires():

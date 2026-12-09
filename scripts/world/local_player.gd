@@ -13,6 +13,8 @@ const SPEEDY := 4
 const SLOWED := 21
 ## SICK (StatusEffectType 44): the server refuses every heal, HP potions included.
 const SICK := 44
+## SILENCED (StatusEffectType 50): the server refuses every ability cast.
+const SILENCED := 50
 
 ## Everything the client knows about the player it controls.
 ##

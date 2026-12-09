@@ -146,10 +146,13 @@ func refresh(content: GameData, state: RealmState) -> void:
 	if state != null:
 		_show_count(_hp, "HP", state.local.inventory.hp_potions)
 		_show_count(_mp, "MP", state.local.inventory.mp_potions)
+		var silenced := LocalPlayer.SILENCED in state.local.effects
 		for slot in _sweeps.size():
-			_sweeps[slot].fraction = state.abilities.cooldown_fraction(slot)
+			_sweeps[slot].fraction = 1.0 if silenced else state.abilities.cooldown_fraction(slot)
 			var on: bool = state.abilities.toggled[slot]
 			_abilities[slot].modulate = AbilityCell.flash_colour(state.abilities.now()) if on else Color.WHITE
+			if silenced:
+				_abilities[slot].modulate = AbilityCell.SILENCED_TINT
 		if _nexus != null and content != null:
 			_nexus.disabled = content.maps.is_nexus(state.tiles.map_id)
 		if _companion.visible:

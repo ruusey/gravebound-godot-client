@@ -101,6 +101,8 @@ func _raised_shield() -> int:
 func cast(slot: int, target: Vector2) -> bool:
 	if content == null or not client.is_in_game() or slot < 0 or slot >= AbilityCatalog.SLOTS:
 		return false
+	if LocalPlayer.SILENCED in state.local.effects:
+		return false
 	var abilities := state.abilities
 	var now := abilities.now()
 	if now < abilities.global_until or abilities.on_cooldown(slot):

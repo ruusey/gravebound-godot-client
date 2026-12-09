@@ -58,6 +58,13 @@ func test_a_cast_sends_the_point_and_the_slot():
 	assert_eq(int(casts[0]["abilityIndex"]), 0)
 
 
+func test_a_silenced_player_casts_nothing():
+	state.local.effects = [LocalPlayer.SILENCED]
+	assert_false(caster.cast(0, _centre() + Vector2(86, 0)))
+	assert_eq(_casts().size(), 0, "nothing sent")
+	assert_false(state.abilities.on_cooldown(0), "and no cooldown started")
+
+
 func test_the_point_is_pulled_in_to_the_abilitys_reach():
 	# The server clamps the same way before it reads the point, so the
 	# projectile predicted from the clamped point is the one that arrives.

@@ -114,6 +114,19 @@ func test_the_shade_follows_the_cooldown():
 	assert_almost_eq(bar._cells[1]._shade.anchor_top, 0.75, 0.001)
 
 
+func test_silence_greys_and_shades_every_ability():
+	_enter()
+	state.local.effects = [LocalPlayer.SILENCED]
+	bar._process(0.0)
+	for cell in [bar._cells[1], bar._cells[2], bar._cells[3]]:
+		assert_almost_eq(cell._shade.anchor_top, 0.0, 0.001, "fully shaded")
+		assert_eq(cell._icon.modulate, AbilityCell.SILENCED_TINT)
+	state.local.effects = []
+	bar._process(0.0)
+	assert_almost_eq(bar._cells[1]._shade.anchor_top, 1.0, 0.001, "back once it wears off")
+	assert_eq(bar._cells[1]._icon.modulate, Color.WHITE)
+
+
 func test_a_click_casts_and_a_right_click_opens_the_sheet():
 	_in_game()
 	bar._process(0.0)

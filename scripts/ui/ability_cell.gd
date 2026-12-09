@@ -25,6 +25,8 @@ const TEXT := Color(0.91, 0.85, 0.72)
 const TOGGLED_BORDER := Color(1.0, 0.8, 0.3)
 const FLASH_PEAK := Color(1.8, 1.5, 0.9)
 const FLASH_PERIOD_MS := 600.0
+## SILENCED: the icon greys out under a full shade until it wears off.
+const SILENCED_TINT := Color(0.45, 0.45, 0.55)
 
 ## 0 is the passive cell; 1..3 are the hotbar slots 0..2.
 var index := 0
@@ -112,6 +114,15 @@ func set_cooldown(fraction: float) -> void:
 func set_toggled(on: bool, now_ms: int) -> void:
 	_icon.modulate = flash_colour(now_ms) if on else Color.WHITE
 	_style.border_color = TOGGLED_BORDER if on else BORDER
+
+
+## Greys the icon and shades the whole cell while the player is silenced.
+func set_silenced(on: bool) -> void:
+	if not on:
+		return
+	_icon.modulate = SILENCED_TINT
+	_shade.anchor_top = 0.0
+	_shade.offset_top = 0.0
 
 
 ## The pulse a switched-on toggle's icon is tinted with at `now_ms`.

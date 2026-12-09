@@ -81,12 +81,14 @@ func apply_update(data: Dictionary, local_id: int) -> void:
 
 ## Someone began a timed cast. The local caster already posed when it sent
 ## the packet; a remote one gets its swing from here, aimed at the target,
-## the way the web client drives remotes off this packet.
+## the way the web client drives remotes off this packet. A duration of 0 is
+## the server calling that player's cast off (SILENCED).
 func apply_cast_start(data: Dictionary, entities: EntityRegistry, local_id: int) -> void:
 	var duration := int(data.get("durationMs", 0))
-	if duration <= 0:
-		return
 	var id := int(data.get("playerId", 0))
+	if duration <= 0:
+		casts.erase(id)
+		return
 	var target := Vector2(data.get("worldTargetX", 0.0), data.get("worldTargetY", 0.0))
 	casts[id] = {"ability_id": int(data.get("abilityId", 0)), "slot": int(data.get("slot", 0)),
 		"started": now(), "duration_ms": duration, "target": target}
