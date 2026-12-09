@@ -8,7 +8,7 @@ extends Node
 ##       --players=30 --effects=40 --seconds=10 [--data=<gravebound-data resources dir>]
 ##       [--hide=bullets,entities,lighting,overlay,chunk,...] [--out=<report file>]
 ##       [--pacing=1] [--auras=N] [--skins=1] [--badges=1] [--traps=N] [--view=3d]
-##       [--shot_shadows=N] [--standing=N] [--screenshot=<png>]
+##       [--shot_shadows=N] [--standing=N] [--pitch=degrees] [--screenshot=<png>]
 ##
 ## --headless measures the script (CPU) cost alone; windowed adds the GPU. --hide
 ## leaves world layers out to attribute draw cost; "chunk" instead turns on a probe
@@ -76,6 +76,8 @@ var view3d: Node3D
 ## 2.5D only: -1 keeps the build's own shot-shadow budget and standing-effect cap.
 var shot_shadow_budget := -1
 var max_standing := -1
+## 2.5D only: the camera's pitch in degrees (below 30 the shots stand up); NAN keeps the default.
+var pitch := NAN
 var _skins_worn := 0
 var _trap_groups: Array[int] = []
 var _trap_ids := {}
@@ -124,6 +126,10 @@ var _spawn_frames: Array[float] = []
 var _spawn_net_us: Array[float] = []
 var _spawn_draw_us: Array[float] = []
 var _wave_count := 0
+var _render_cpu_us: Array[float] = []
+var _gpu_us: Array[float] = []
+var _sub_cpu_us: Array[float] = []
+var _sub_gpu_us: Array[float] = []
 
 
 func _ready() -> void:
@@ -189,6 +195,7 @@ func _parse_args() -> void:
 			"view": view_3d = parts[1] == "3d"
 			"shot_shadows": shot_shadow_budget = int(parts[1])
 			"standing": max_standing = int(parts[1])
+			"pitch": pitch = float(parts[1])
 
 
 func _build_world() -> void:
@@ -230,6 +237,8 @@ func _build_world() -> void:
 			view3d.set("_shot_shadow_budget", shot_shadow_budget)
 		if max_standing >= 0:
 			view3d.set("_max_standing", max_standing)
+		if not is_nan(pitch):
+			view3d.set("_pitch", pitch)
 		add_child(view3d)
 		view3d.set_process(false)
 	var marker := Node.new()
@@ -367,6 +376,10 @@ func _process(engine_delta: float) -> void:
 			_since_wave = 0.0
 			_fire_wave()
 	_frame_start_us = now_us
+	if DisplayServer.get_name() != "headless":
+		_measure_render(true)
+		if _frames.size() > 10:
+			_sample_render()
 	var net_started := Time.get_ticks_usec()
 	if _since_move >= MOVE_INTERVAL_MS:
 		_since_move = fmod(_since_move, MOVE_INTERVAL_MS)
@@ -388,7 +401,7 @@ func _process(engine_delta: float) -> void:
 	PixelSnap.camera(camera, state.local.render_centre(), state.local.render_position())
 	var t := Time.get_ticks_usec()
 	if view3d != null:
-		view3d._process(delta)
+		_view3d_sections(delta)
 		_section("view3d_process", t)
 	else:
 		world._process(delta)
@@ -421,6 +434,58 @@ func _advance_sections(delta: float) -> void:
 	state.trade.expire()
 	state.interactions.expire()
 	_section("rest", t)
+
+
+## WorldView3D._process, step by step, so each part's cost is reported.
+func _view3d_sections(delta: float) -> void:
+	var view: WorldView3D = view3d
+	var t := Time.get_ticks_usec()
+	view._outlines.new_frame()
+	var centre := state.local.render_centre()
+	view._update_map(centre)
+	view._follow_camera(centre, delta)
+	view._backdrop.position = Vector3(centre.x, -2.0, centre.y)
+	t = _section("3d_map_camera", t)
+	var used := view._place_entities(centre)
+	for i in range(used, view._entities.size()):
+		view._entities[i].visible = false
+	t = _section("3d_entities", t)
+	view._place_projectiles(centre)
+	t = _section("3d_projectiles", t)
+	view._auras.advance(delta, Rect2(centre - Vector2.ONE * WorldView3D.FX_REGION * 0.5, Vector2.ONE * WorldView3D.FX_REGION))
+	view._aura_boards.update(view._auras, view._aura_order(true), view._aura_stand, view._screen_turn())
+	t = _section("3d_auras", t)
+	view._update_effects(centre)
+	t = _section("3d_effects", t)
+	view._update_projected_ground(centre)
+	t = _section("3d_ground", t)
+	view._update_overlay(centre)
+	t = _section("3d_overlay", t)
+	view._update_lighting(delta, centre)
+	view._update_fill()
+	_section("3d_lighting", t)
+
+
+## Render time measured on the main viewport and on every SubViewport the view draws into.
+func _measure_render(on: bool) -> void:
+	var viewports: Array = [get_viewport()]
+	viewports.append_array(find_children("*", "SubViewport", true, false))
+	for viewport: Viewport in viewports:
+		RenderingServer.viewport_set_measure_render_time(viewport.get_viewport_rid(), on)
+
+
+func _sample_render() -> void:
+	var main := get_viewport().get_viewport_rid()
+	_render_cpu_us.append(1000.0 * (RenderingServer.viewport_get_measured_render_time_cpu(main)
+		+ RenderingServer.get_frame_setup_time_cpu()))
+	_gpu_us.append(1000.0 * RenderingServer.viewport_get_measured_render_time_gpu(main))
+	var sub_cpu := 0.0
+	var sub_gpu := 0.0
+	for viewport: SubViewport in find_children("*", "SubViewport", true, false):
+		sub_cpu += RenderingServer.viewport_get_measured_render_time_cpu(viewport.get_viewport_rid())
+		sub_gpu += RenderingServer.viewport_get_measured_render_time_gpu(viewport.get_viewport_rid())
+	_sub_cpu_us.append(1000.0 * sub_cpu)
+	_sub_gpu_us.append(1000.0 * sub_gpu)
 
 
 ## A wandering walk direction: a slowly rotating heading that steers back toward the
@@ -645,6 +710,9 @@ func _report() -> void:
 			_wave_count, _mean(_spawn_net_us) / 1000.0, _max(_spawn_net_us) / 1000.0,
 			_mean(_spawn_frames), spawn_sorted[-1] if not spawn_sorted.is_empty() else 0.0,
 			_max(_spawn_draw_us) / 1000.0])
+	_say("BENCH render main_cpu=%.2fms main_gpu=%.2fms subviewport_cpu=%.2fms subviewport_gpu=%.2fms" % [
+		_mean(_render_cpu_us) / 1000.0, _mean(_gpu_us) / 1000.0, _mean(_sub_cpu_us) / 1000.0,
+		_mean(_sub_gpu_us) / 1000.0])
 	var parts := []
 	for name in _sections:
 		parts.append("%s=%.2fms" % [name, _sections[name] / 1000.0 / maxf(_frames.size(), 1.0)])
