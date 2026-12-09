@@ -27,7 +27,6 @@ const BULLET_SHADER := preload("res://scripts/render/shaders/bullet.gdshader")
 ## that dominates the native frame. Cap how many bullets trail per frame (nearest
 ## drawn first, so the closest keep their trail) — the rest still draw, just flat.
 const AFTERIMAGE_BUDGET := 64
-var _web := OS.has_feature("web")
 const NO_ART: Array = []
 const ART_TEXTURE := 0
 const ART_OFFSET := 1
@@ -164,7 +163,7 @@ func paint(canvas: CanvasItem, state: RealmState, content: GameData,
 				continue
 		var art: Array = _art.get(group_id, NO_ART)
 		if art.is_empty():
-			art = _resolve_group(content, group_id, now_ms)
+			art = resolve_group(content, group_id, now_ms)
 			# A sheet still loading resolves to no texture: asked again next frame.
 			if art[ART_TEXTURE] != null:
 				_art[group_id] = art
@@ -356,8 +355,8 @@ func _draw_bullet(canvas: CanvasItem, bullet: Projectile, art: Array, outlines: 
 ## A group's render attributes as a flat array (ART_* indices), resolved on first
 ## sight and kept: only ART_TURN changes, and paint() refreshes it each frame.
 ## Afterimages are a native-only trail (the web skips them for the draw-call
-## budget).
-func _resolve_group(content: GameData, group_id: int, now_ms: int) -> Array:
+## budget). The 2.5D view's shots resolve theirs here too.
+static func resolve_group(content: GameData, group_id: int, now_ms: int) -> Array:
 	var spin := content.projectiles_art.spin(group_id)
 	var texture: Texture2D = content.projectile_texture(group_id)
 	var sheet: Texture2D = texture.atlas if texture is AtlasTexture else texture
@@ -375,7 +374,7 @@ func _resolve_group(content: GameData, group_id: int, now_ms: int) -> Array:
 		content.projectiles_art.no_rotate(group_id),
 		ProjectileArt.spun(spin, now_ms),
 		spin.is_empty() or spin["additive"],
-		Color.TRANSPARENT if _web else content.projectiles_art.fx(group_id)["afterimage"],
+		Color.TRANSPARENT if OS.has_feature("web") else content.projectiles_art.fx(group_id)["afterimage"],
 		sheet,
 		region,
 		instanced,

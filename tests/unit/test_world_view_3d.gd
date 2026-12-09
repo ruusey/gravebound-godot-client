@@ -20,39 +20,40 @@ func before_each():
 	add_child_autofree(view)
 
 
-static func _texture(width: int, height: int) -> ImageTexture:
-	return ImageTexture.create_from_image(Image.create(width, height, false, Image.FORMAT_RGBA8))
-
-
-## The world vectors a sprite's right and top edges span, from its local quad.
-static func _edges(texture: Texture2D, basis: Basis) -> Array:
-	var pixel := 1.0 / float(texture.get_height())
-	return [basis * Vector3(float(texture.get_width()) * pixel, 0.0, 0.0), basis * Vector3(0.0, 1.0, 0.0)]
+## The world vectors a shot's right and top edges span, from its unit quad.
+static func _edges(basis: Basis) -> Array:
+	return [basis * Vector3(1.0, 0.0, 0.0), basis * Vector3(0.0, 1.0, 0.0)]
 
 
 func test_a_flat_shot_lies_on_the_floor_turned_as_the_flat_view_turns_it():
-	var texture := _texture(8, 8)
 	var turn := 0.6
-	var edges := _edges(texture, view._projectile_basis(texture, Transform2D(turn, Vector2(10, 10), 0.0, Vector2.ZERO), Vector2.ZERO))
+	var edges := _edges(view._projectile_basis(Transform2D(turn, Vector2(10, 10), 0.0, Vector2.ZERO), Vector2.ZERO))
 	# The flat view's x axis (cos, sin) and up (-y) axis, with 2D y as 3D z.
 	assert_almost_eq(edges[0], Vector3(cos(turn), 0.0, sin(turn)) * 10.0, Vector3.ONE * 0.001)
 	assert_almost_eq(edges[1], Vector3(sin(turn), 0.0, -cos(turn)) * 10.0, Vector3.ONE * 0.001)
 
 
 func test_a_non_square_sprite_is_stretched_into_its_square_as_in_the_flat_view():
-	var texture := _texture(8, 16)
-	var edges := _edges(texture, view._projectile_basis(texture, Transform2D(0.0, Vector2(10, 10), 0.0, Vector2.ZERO), Vector2.ZERO))
+	var sheet := ImageTexture.create_from_image(Image.create(32, 32, false, Image.FORMAT_RGBA8))
+	var basis := view._projectile_basis(Transform2D(0.0, Vector2(10, 10), 0.0, Vector2.ZERO), Vector2.ZERO)
+	var edges := _edges(basis)
 	assert_almost_eq(edges[0].length(), 10.0, 0.001)
 	assert_almost_eq(edges[1].length(), 10.0, 0.001)
+	# The 8x16 region fills that square quad: the shader samples it across the whole quad.
+	# (A headless run keeps no instance data, so the region itself can't be read back.)
+	view._shots.begin()
+	view._shots.add_solid(sheet, Color(8, 0, 8, 16), Transform3D(basis, Vector3.ZERO), false)
+	view._shots.finish()
+	var batch: ShotBatches3D.Batch = view._shots.solid_batch(sheet)
+	assert_eq(batch.multimesh.visible_instance_count, 1, "one instance in the sheet's batch")
 
 
 func test_an_upright_shot_faces_the_camera_pointing_where_its_heading_points_on_screen():
-	var texture := _texture(8, 8)
 	var turn := 2.2
 	view._bullets_upright = true
 	var camera := Basis.from_euler(Vector3(-deg_to_rad(20.0), 1.1, 0.0))
 	view._camera.transform = Transform3D(camera, Vector3(0, 300, 600))
-	var edges := _edges(texture, view._projectile_basis(texture, Transform2D(turn, Vector2(10, 10), 0.0, Vector2.ZERO), Vector2(cos(turn), sin(turn))))
+	var edges := _edges(view._projectile_basis(Transform2D(turn, Vector2(10, 10), 0.0, Vector2.ZERO), Vector2(cos(turn), sin(turn))))
 	var seen: Vector3 = camera.transposed() * edges[0]
 	var heading := camera.transposed() * Vector3(cos(turn), 0.0, sin(turn))
 	assert_almost_eq(seen.z, 0.0, 0.001, "in the screen plane")

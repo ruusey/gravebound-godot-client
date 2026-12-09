@@ -48,6 +48,14 @@ const BULLET_LIGHT_HEIGHT := 12.0
 ## A cast bar's gap over the head, as the flat view's is over the sprite's top.
 const CAST_BAR_GAP := 5.0
 const SHADOW_SIZE := 32
+## An upright shot's shadow: a ground shadow lying flat, half dark.
+const SHOT_SHADOW_BASIS := Basis(Vector3.RIGHT, -PI * 0.5)
+const SHOT_SHADOW_TINT := Color(0.0, 0.0, 0.0, 0.5)
+const SHOT_SHADOW_REGION := Color(0.0, 0.0, SHADOW_SIZE, SHADOW_SIZE)
+## Where a shot group's art (BulletRenderer.resolve_group) keeps its landing delay.
+const SHOT_ART_LANDING := BulletRenderer.ART_SPIN + 1
+## And the batch its solid shots go in.
+const SHOT_ART_BATCH := SHOT_ART_LANDING + 1
 ## A ground shadow is offset this fraction of the sprite's height along the sun's
 ## ground direction, so it reads as a cast shadow (and shows when the camera is
 ## behind the sprite) instead of a disc hidden under the body.
@@ -217,10 +225,12 @@ var _backdrop: MeshInstance3D
 var _map_root: Node3D
 var _sprite_root: Node3D
 var _entities: Array[Sprite3D] = []
-var _projectiles: Array[Sprite3D] = []
-var _projectile_shadows: Array[Sprite3D] = []
-## The flat view's afterimage copies, blended rather than alpha-cut.
-var _trails: Array[Sprite3D] = []
+## Every shot, afterimage and upright shot's shadow, batched by sheet.
+var _shots: ShotBatches3D
+## Each shot group's art, resolved once (BulletRenderer.resolve_group, plus its landing
+## delay and batch), for the content it came from.
+var _shot_art := {}
+var _shot_art_content: GameData
 ## Back and fill billboards, a pair per casting player.
 var _cast_bars: Array[Sprite3D] = []
 var _bar_texture: ImageTexture
@@ -395,6 +405,8 @@ func _ready() -> void:
 	add_child(_map_root)
 	_sprite_root = Node3D.new()
 	add_child(_sprite_root)
+	_shots = ShotBatches3D.new()
+	add_child(_shots)
 	_build_effect_ground()
 	_build_projected_ground()
 	_build_lights()
@@ -1071,28 +1083,52 @@ func _stand_scale(stand: Vector3, ground: Vector3) -> float:
 ## the floor, so it turns with the world when the camera orbits and never on its own.
 func _place_projectiles(centre: Vector2) -> void:
 	var now := Time.get_ticks_msec()
-	var used := 0
 	var trails := 0
 	var trail_budget := 0 if OS.has_feature("web") else BulletRenderer.AFTERIMAGE_BUDGET
 	var visibility := BulletVisibility.of(state)
-	var art := content.projectiles_art
+	var any_hidden := visibility.any
+	var projectiles_art := content.projectiles_art
 	var realm_now := state.abilities.now()
+	var outlined := SpriteOutline.enabled
+	var grow := 2.0 * SpriteOutline.OFFSET if outlined else 0.0
+	var outline_flag := ShotBatches3D.OUTLINED if outlined else ShotBatches3D.PLAIN
+	var reach_sq := ENTITY_RANGE * ENTITY_RANGE
+	if _shot_art_content != content:
+		_shot_art_content = content
+		_shot_art.clear()
+	for group_id: int in _shot_art:
+		var cached: Array = _shot_art[group_id]
+		if not cached[BulletRenderer.ART_SPIN].is_empty():
+			cached[BulletRenderer.ART_TURN] = ProjectileArt.spun(cached[BulletRenderer.ART_SPIN], now)
+	_shots.begin()
 	for bullet: Projectile in state.projectiles.bullets.values():
 		var traits := bullet.traits
 		if traits < 0:
 			traits = ProjectileKind.traits(bullet)
-		# The wielder's swing animation stands in for a melee arc; a thrown trap
-		# shows once its throw lands (ProjectileArt.landing_ms).
-		if traits & ProjectileKind.TRAIT_MELEE_SWING or visibility.hides(bullet) or art.landing(bullet, realm_now):
+		# The wielder's swing animation stands in for a melee arc.
+		if traits & ProjectileKind.TRAIT_MELEE_SWING or (any_hidden and visibility.hides(bullet)):
 			continue
 		var group_id := bullet.group_id
-		var texture := content.projectile_texture(group_id)
-		if texture == null or texture.get_height() <= 0:
+		var art: Array = _shot_art.get(group_id, BulletRenderer.NO_ART)
+		if art.is_empty():
+			art = BulletRenderer.resolve_group(content, group_id, now)
+			var texture: Texture2D = art[BulletRenderer.ART_TEXTURE]
+			# A sheet still loading resolves to no texture: asked again next frame.
+			if texture == null or texture.get_height() <= 0:
+				continue
+			art.append(projectiles_art.landing_ms(group_id))
+			art.append(_shots.solid_batch(art[BulletRenderer.ART_SHEET]))
+			_shot_art[group_id] = art
+		# A thrown trap shows once its throw lands (ProjectileArt.landing_ms).
+		var landing_ms: int = art[SHOT_ART_LANDING]
+		if landing_ms > 0 and realm_now - bullet.created_ms < landing_ms:
 			continue
+		var sheet: Texture2D = art[BulletRenderer.ART_SHEET]
+		var region: Color = art[BulletRenderer.ART_REGION]
+		var offset: float = art[BulletRenderer.ART_OFFSET]
 		var size := maxf(float(bullet.size), 4.0)
 		var mid := bullet.pos + Vector2(size, size) * 0.5
 		var angle := bullet.angle
-		var offset := art.angle_offset(group_id)
 		var length := bullet.length
 		if length > 0.0 and traits & ProjectileKind.TRAIT_LINE_SEGMENT:
 			# The flat view's wall: `tiles` cells spanning exactly its length, each
@@ -1101,117 +1137,83 @@ func _place_projectiles(centre: Vector2) -> void:
 			var tiles := maxi(1, int(round(length / size)))
 			var cell := length / float(tiles)
 			var axis := Vector2(cos(angle), -sin(angle))
-			var shape := Transform2D(-angle, Vector2.ZERO) \
-				* Transform2D(0.0, Vector2(cell, size), 0.0, Vector2.ZERO) * Transform2D(offset, Vector2.ZERO)
+			var shape := Transform2D(-angle, Vector2.ZERO) 				* Transform2D(0.0, Vector2(cell, size), 0.0, Vector2.ZERO) * Transform2D(offset, Vector2.ZERO)
 			for i in tiles:
 				var point := mid + axis * ((float(i) + 0.5) * cell - length * 0.5)
-				used = _emit_projectile(used, texture, point, shape, axis)
+				_emit_projectile(sheet, region, point, shape, axis, outlined, grow)
 			continue
-		if mid.distance_to(centre) > ENTITY_RANGE:
+		if mid.distance_squared_to(centre) > reach_sq:
 			continue
-		var spin := art.spin(group_id)
-		var additive: bool = spin.is_empty() or spin["additive"]
-		var rotation := offset if art.no_rotate(group_id) \
-			else BulletRenderer.rotation_for(angle, offset, ProjectileArt.spun(spin, now), additive)
+		var no_rotate: bool = art[BulletRenderer.ART_NO_ROTATE]
+		var additive: bool = art[BulletRenderer.ART_ADDITIVE]
+		var turn: float = art[BulletRenderer.ART_TURN]
+		var rotation := offset if no_rotate else ((-angle + PI * 0.5 + offset + turn) if additive else turn)
 		# A no-rotate or continuously spinning shot is oriented against the world, as
 		# the flat view draws it, so it follows world-down; the rest follow their heading.
-		var pinned := art.no_rotate(group_id) or not additive
-		var heading := Vector2.DOWN if pinned else ProjectileAngle.direction(angle)
-		var afterimage: Color = art.fx(group_id)["afterimage"]
+		var heading := Vector2.DOWN if no_rotate or not additive else Vector2(sin(angle), cos(angle))
+		var afterimage: Color = art[BulletRenderer.ART_AFTERIMAGE]
 		if afterimage.a > 0.0 and trails < trail_budget:
+			trails += 1
 			for copy: Dictionary in BulletAfterimage.plan(mid, size, angle, afterimage):
 				var copy_size: float = copy["size"]
-				trails = _emit_trail(trails, texture, copy["at"],
-					Transform2D(rotation, Vector2(copy_size, copy_size), 0.0, Vector2.ZERO), copy["colour"], heading)
+				var trail := Transform2D(rotation, Vector2(copy_size, copy_size), 0.0, Vector2.ZERO)
+				var trail_origin := _projectile_origin(copy["at"], trail, BULLET_LIFT - 0.2)
+				_shots.add_blended(sheet, region, Transform3D(_projectile_basis(trail, heading, trail_origin), trail_origin),
+					copy["colour"])
 		# A trap lying in wait lies flat on the floor even under a low camera, where
 		# the moving shots stand up: stood up it read as a sign, not a trap.
-		used = _emit_projectile(used, texture, mid, Transform2D(rotation, Vector2(size, size), 0.0, Vector2.ZERO), heading,
-			bullet.trap)
-	for i in range(used, _projectiles.size()):
-		_projectiles[i].visible = false
-		_projectile_shadows[i].visible = false
-	for i in range(trails, _trails.size()):
-		_trails[i].visible = false
+		if _bullets_upright and not bullet.trap:
+			_emit_projectile(sheet, region, mid, Transform2D(rotation, Vector2(size, size), 0.0, Vector2.ZERO), heading,
+				outlined, grow)
+			continue
+		# Lying flat, _emit_projectile inlined: this runs for every shot on screen.
+		var quad := size + grow
+		var across := Vector2(cos(rotation), sin(rotation)) * quad
+		var batch: ShotBatches3D.Batch = art[SHOT_ART_BATCH]
+		var at := _shots.claim(batch)
+		batch.multimesh.set_instance_transform(at, Transform3D(Basis(Vector3(across.x, 0.0, across.y),
+			Vector3(across.y, 0.0, -across.x), Vector3.UP), Vector3(mid.x, BULLET_LIFT, mid.y)))
+		batch.multimesh.set_instance_color(at, outline_flag)
+		batch.multimesh.set_instance_custom_data(at, region)
+	_shots.finish()
 
 
 ## `shape` takes the sprite's unit square (x right, y down, centred) to world pixels,
-## exactly as the flat view draws it. A shadow shows only under an upright shot: a
-## flat one lies on its own.
-func _emit_projectile(index: int, texture: Texture2D, xz: Vector2, shape: Transform2D, heading: Vector2,
-		lying := false) -> int:
-	while _projectiles.size() <= index:
-		var made := _sprite_node(BaseMaterial3D.BILLBOARD_DISABLED)
-		_sprite_root.add_child(made)
-		_projectiles.append(made)
-		var shade := _new_shadow()
-		_sprite_root.add_child(shade)
-		_projectile_shadows.append(shade)
-	var sprite := _projectiles[index]
+## exactly as the flat view draws it; an outlined quad is `grow` wider and taller, so
+## the ring has room and the art inside stays that size. A shadow shows only under an
+## upright shot: a flat one lies on its own.
+func _emit_projectile(sheet: Texture2D, region: Color, xz: Vector2, shape: Transform2D, heading: Vector2,
+		outlined: bool, grow: float, lying := false) -> void:
 	var drawn := shape
-	if SpriteOutline.enabled:
-		# The outlined copy is the art plus a border, so the shape grows by the border
-		# to keep the art itself the size the flat view draws it.
-		var art_w := texture.get_width()
-		var art_h := texture.get_height()
-		var scale := OutlinedTextures.scale_for(shape.y.length() / float(art_h))
-		var outlined := _outlines.of_soon(texture, scale)
-		if outlined != texture:
-			texture = outlined
-			drawn = Transform2D(shape.x * (float(texture.get_width()) / float(art_w * scale)),
-				shape.y * (float(texture.get_height()) / float(art_h * scale)), shape.origin)
-	sprite.texture = texture
-	sprite.pixel_size = 1.0 / float(texture.get_height())
+	if grow > 0.0:
+		drawn = Transform2D(shape.x * (1.0 + grow / shape.x.length()),
+			shape.y * (1.0 + grow / shape.y.length()), shape.origin)
 	var upright := _bullets_upright and not lying
 	var origin := _projectile_origin(xz, shape, BULLET_LIFT, upright)
-	sprite.transform = Transform3D(_projectile_basis(texture, drawn, heading, origin, upright), origin)
-	sprite.visible = true
-	var shadow := _projectile_shadows[index]
-	shadow.visible = upright
+	_shots.add_solid(sheet, region, Transform3D(_projectile_basis(drawn, heading, origin, upright), origin), outlined)
 	if upright:
-		shadow.pixel_size = shape.x.length() / float(SHADOW_SIZE)
-		shadow.position = Vector3(xz.x, 0.2, xz.y)
-	return index + 1
+		var width := shape.x.length()
+		_shots.add_blended(_shadow, SHOT_SHADOW_REGION, Transform3D(SHOT_SHADOW_BASIS.scaled_local(Vector3(width, width, 1.0)),
+			Vector3(xz.x, 0.2, xz.y)), SHOT_SHADOW_TINT)
 
 
-## One afterimage copy, tinted and faded as the flat view stamps it.
-func _emit_trail(index: int, texture: Texture2D, xz: Vector2, shape: Transform2D, colour: Color, heading: Vector2) -> int:
-	while _trails.size() <= index:
-		var made := _sprite_node(BaseMaterial3D.BILLBOARD_DISABLED)
-		made.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
-		_sprite_root.add_child(made)
-		_trails.append(made)
-	var sprite := _trails[index]
-	sprite.texture = texture
-	sprite.pixel_size = 1.0 / float(texture.get_height())
-	sprite.modulate = colour
-	var origin := _projectile_origin(xz, shape, BULLET_LIFT - 0.2)
-	sprite.transform = Transform3D(_projectile_basis(texture, shape, heading, origin), origin)
-	sprite.visible = true
-	return index + 1
-
-
-## The sprite's 3D basis for a flat-view `shape`. Flat, the shape maps straight onto
+## The unit quad's 3D basis for a flat-view `shape`. Flat, the shape maps straight onto
 ## the floor (2D x is 3D x, 2D y is 3D z). Upright (a low camera), the sprite faces
 ## the camera, turned in the screen plane: it turns by however much the camera bends `heading` on screen at
 ## `at`, so its art rotation (angleOffset, spin) stays relative to where it is seen
 ## going. A ZERO heading keeps the drawn orientation.
-func _projectile_basis(texture: Texture2D, shape: Transform2D, heading: Vector2, at := Vector3.ZERO,
+func _projectile_basis(shape: Transform2D, heading: Vector2, at := Vector3.ZERO,
 		upright := _bullets_upright) -> Basis:
 	var across := shape.x
 	var down := shape.y
-	var basis: Basis
 	if upright:
 		var view := _camera.global_transform.basis
 		if heading != Vector2.ZERO:
 			var turn := _screen_heading(view, heading, at) - heading.angle()
 			across = across.rotated(turn)
 			down = down.rotated(turn)
-		basis = view * Basis(Vector3(across.x, -across.y, 0.0), Vector3(-down.x, down.y, 0.0), Vector3.BACK)
-	else:
-		basis = Basis(Vector3(across.x, 0.0, across.y), Vector3(-down.x, 0.0, -down.y), Vector3.UP)
-	# The flat view stretches every sprite into its square; pixel_size made it one
-	# unit tall, so this makes it one unit wide too.
-	return basis * Basis.from_scale(Vector3(float(texture.get_height()) / float(texture.get_width()), 1.0, 1.0))
+		return view * Basis(Vector3(across.x, -across.y, 0.0), Vector3(-down.x, down.y, 0.0), Vector3.BACK)
+	return Basis(Vector3(across.x, 0.0, across.y), Vector3(-down.x, 0.0, -down.y), Vector3.UP)
 
 
 ## The screen angle (y down) of a floor `heading` at `at`. Projecting a short step
