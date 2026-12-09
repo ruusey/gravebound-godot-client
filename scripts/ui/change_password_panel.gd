@@ -98,18 +98,12 @@ func submit() -> void:
 	var result: Dictionary = await data_service.change_password(current.text, new_password.text)
 	set_busy(false)
 	if not result["success"]:
-		_set_status(reason(str(result["result"])), true)
+		_set_status(str(result["result"]), true)
 		return
 	for field in [current, new_password, confirm]:
 		field.text = ""
 	close()
 	changed.emit()
-
-
-## The service's reason without the "HTTP 400: " the transport puts in front.
-static func reason(error: String) -> String:
-	var regex := RegEx.create_from_string("^HTTP \\d+: ")
-	return regex.sub(error, "")
 
 
 func set_busy(busy: bool) -> void:

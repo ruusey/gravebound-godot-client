@@ -78,7 +78,7 @@ func send_code() -> void:
 	var result: Dictionary = await data_service.request_password_reset(AccountForm.normalized(email.text))
 	set_busy(false)
 	if not result["success"]:
-		status_changed.emit(ChangePasswordPanel.reason(str(result["result"])), true)
+		status_changed.emit(str(result["result"]), true)
 		return
 	code_step.visible = true
 	code.grab_focus.call_deferred()
@@ -109,7 +109,7 @@ func reset() -> void:
 	var result: Dictionary = await data_service.reset_password(address, code.text.strip_edges(), new_password.text)
 	set_busy(false)
 	if not result["success"]:
-		status_changed.emit(ChangePasswordPanel.reason(str(result["result"])), true)
+		status_changed.emit(str(result["result"]), true)
 		return
 	reset_done.emit(address)
 

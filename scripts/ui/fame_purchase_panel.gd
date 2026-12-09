@@ -237,7 +237,7 @@ func buy(package_id: String) -> void:
 	if not result["success"]:
 		phase = Phase.BROWSING
 		var reason := str(result["result"])
-		if reason.begins_with("HTTP 503"):
+		if int(result.get("status", 0)) == 503:
 			enabled = false
 			message = "Fame purchases are unavailable right now."
 		else:

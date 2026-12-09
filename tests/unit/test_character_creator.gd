@@ -84,7 +84,7 @@ func test_a_failure_keeps_the_pick_and_reports_the_reason():
 	creator.options[0].button_pressed = true
 	backend.push_json(400, {"reason": "Character limit reached (15 max)"})
 	await creator._create(true)
-	assert_signal_emitted_with_parameters(creator, "failed", ["HTTP 400: Character limit reached (15 max)"])
+	assert_signal_emitted_with_parameters(creator, "failed", ["Character limit reached (15 max)"])
 	assert_signal_not_emitted(creator, "created")
 	assert_eq(creator.selected_class_id(), 0)
 	assert_false(creator.play_button.disabled, "ready for a retry")

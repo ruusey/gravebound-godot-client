@@ -101,7 +101,7 @@ func confirm() -> void:
 	var result: Dictionary = await data_service.confirm_email(code.text.strip_edges())
 	set_busy(false)
 	if not result["success"]:
-		_set_status(ChangePasswordPanel.reason(str(result["result"])), true)
+		_set_status(str(result["result"]), true)
 		return
 	close()
 	confirmed.emit(str(result["result"]))
@@ -115,7 +115,7 @@ func resend() -> void:
 	var result: Dictionary = await data_service.resend_email_code()
 	set_busy(false)
 	if not result["success"]:
-		_set_status(ChangePasswordPanel.reason(str(result["result"])), true)
+		_set_status(str(result["result"]), true)
 		return
 	resend_button.text = "Send a new code"
 	code.text = ""

@@ -57,7 +57,7 @@ func test_fetch_failure_carries_the_reason():
 	backend.push_json(401, {"message": "Unauthorized"})
 	var got: Dictionary = await LeaderboardRequest.top(service, 25)
 	assert_false(got["success"])
-	assert_string_contains(got["result"], "401")
+	assert_eq(got["result"], "Unauthorized")
 
 
 func test_fetch_rejects_a_body_that_is_not_a_list():

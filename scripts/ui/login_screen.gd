@@ -388,7 +388,7 @@ func _on_email_confirmed(_email: String) -> void:
 func _open_confirm_email() -> void:
 	var account: Dictionary = await data_service.account_email()
 	if account.is_empty():
-		set_status("Couldn't reach the account service. Try again in a moment.", true)
+		set_status(DataService.UNREACHABLE, true)
 		return
 	_confirm_email.open(str(account.get("email", "")), false)
 

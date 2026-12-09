@@ -134,7 +134,7 @@ func send_code() -> void:
 	var result: Dictionary = await data_service.change_email(password.text, address)
 	set_busy(false)
 	if not result["success"]:
-		_set_status(ChangePasswordPanel.reason(str(result["result"])), true)
+		_set_status(str(result["result"]), true)
 		return
 	password.text = ""
 	code_step.visible = true
@@ -153,7 +153,7 @@ func confirm() -> void:
 	var result: Dictionary = await data_service.confirm_email(code.text.strip_edges())
 	set_busy(false)
 	if not result["success"]:
-		_set_status(ChangePasswordPanel.reason(str(result["result"])), true)
+		_set_status(str(result["result"]), true)
 		return
 	close()
 	changed.emit(str(result["result"]))

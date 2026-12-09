@@ -19,42 +19,61 @@ func before_each():
 
 func test_interprets_a_successful_json_body():
 	var result := DataService.interpret_response(
-		HTTPRequest.RESULT_SUCCESS, 200, '{"a":1}'.to_utf8_buffer(), "http://x")
+		HTTPRequest.RESULT_SUCCESS, 200, '{"a":1}'.to_utf8_buffer())
 	assert_true(result["ok"])
 	assert_eq(int(result["body"]["a"]), 1)
 
 
 func test_interprets_a_transport_failure():
 	var result := DataService.interpret_response(
-		HTTPRequest.RESULT_CANT_CONNECT, 0, PackedByteArray(), "http://x")
+		HTTPRequest.RESULT_CANT_CONNECT, 0, PackedByteArray())
 	assert_false(result["ok"])
-	assert_string_contains(result["error"], "unreachable")
+	assert_eq(result["error"], DataService.UNREACHABLE)
 
 
-func test_interprets_an_error_body_with_a_reason():
-	var result := DataService.interpret_response(
-		HTTPRequest.RESULT_SUCCESS, 400, '{"reason":"bad password"}'.to_utf8_buffer(), "http://x")
+func test_an_error_object_gives_just_its_reason():
+	var result := DataService.interpret_response(HTTPRequest.RESULT_SUCCESS, 400,
+		'{"message":"Error trying to login account a@b.c","reason":"No account with email a@b.c was found."}'.to_utf8_buffer())
 	assert_false(result["ok"])
-	assert_string_contains(result["error"], "bad password")
-	assert_string_contains(result["error"], "400")
+	assert_eq(result["status"], 400)
+	assert_eq(result["error"], "No account with email a@b.c was found.")
 
 
-func test_interprets_an_error_body_with_a_message():
+func test_an_error_object_without_a_reason_gives_its_message():
 	var result := DataService.interpret_response(
-		HTTPRequest.RESULT_SUCCESS, 500, '{"message":"boom"}'.to_utf8_buffer(), "http://x")
-	assert_string_contains(result["error"], "boom")
+		HTTPRequest.RESULT_SUCCESS, 500, '{"message":"boom"}'.to_utf8_buffer())
+	assert_eq(result["error"], "boom")
 
 
-func test_interprets_a_non_json_error_body():
+func test_an_error_object_with_neither_never_shows_raw_json():
+	var result := DataService.interpret_response(HTTPRequest.RESULT_SUCCESS, 500,
+		'{"timestamp":"2026-12-08","status":500,"path":"/x"}'.to_utf8_buffer())
+	assert_eq(result["error"], "Something went wrong (error 500). Try again in a moment.")
+
+
+func test_the_maintenance_page_is_not_shown_as_text():
+	var page := "<!doctype html><html><head><title>Maintenance</title></head><body>down</body></html>"
+	for status in [502, 503, 504]:
+		var result := DataService.interpret_response(HTTPRequest.RESULT_SUCCESS, status, page.to_utf8_buffer())
+		assert_false(result["ok"])
+		assert_eq(result["error"], DataService.MAINTENANCE)
+
+
+func test_a_rate_limit_page_says_to_wait():
 	var result := DataService.interpret_response(
-		HTTPRequest.RESULT_SUCCESS, 502, "<html>gateway</html>".to_utf8_buffer(), "http://x")
-	assert_false(result["ok"])
-	assert_string_contains(result["error"], "gateway")
+		HTTPRequest.RESULT_SUCCESS, 429, "<html>429 Too Many Requests</html>".to_utf8_buffer())
+	assert_string_contains(result["error"], "Too many attempts")
+
+
+func test_a_short_plain_text_error_is_kept():
+	var result := DataService.interpret_response(
+		HTTPRequest.RESULT_SUCCESS, 400, "Invalid package".to_utf8_buffer())
+	assert_eq(result["error"], "Invalid package")
 
 
 func test_interprets_a_success_with_a_non_json_body():
 	var result := DataService.interpret_response(
-		HTTPRequest.RESULT_SUCCESS, 200, "plain".to_utf8_buffer(), "http://x")
+		HTTPRequest.RESULT_SUCCESS, 200, "plain".to_utf8_buffer())
 	assert_true(result["ok"])
 	assert_null(result["body"], "unparseable bodies come back as null, not a crash")
 

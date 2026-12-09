@@ -23,6 +23,11 @@ signal login_completed(success: bool, result: Variant)
 signal characters_completed(success: bool, characters: Array)
 signal character_created(success: bool, result: Variant)
 
+## Shown when a request can't reach the service at all.
+const UNREACHABLE := "Couldn't reach the account service. Try again in a moment."
+## Shown for the proxy's 502/503/504 (service down, restarting or in maintenance).
+const MAINTENANCE := "The server is down for maintenance. Try again in a few minutes."
+
 var base_url := "http://127.0.0.1"
 var account_guid := ""
 var token := ""
@@ -225,7 +230,7 @@ func fame_checkout(package_id: String) -> Dictionary:
 	var response := await send(HTTPClient.METHOD_POST,
 		"/data/account/%s/fame/checkout" % account_guid, body, true)
 	if not response["ok"]:
-		return {"success": false, "result": response["error"]}
+		return {"success": false, "result": response["error"], "status": response["status"]}
 	if not response["body"] is Dictionary:
 		return {"success": false, "result": "unexpected checkout response: %s" % str(response["body"])}
 	return {"success": true, "result": response["body"]}
@@ -239,7 +244,7 @@ func supporter_checkout(package_id: String) -> Dictionary:
 	var response := await send(HTTPClient.METHOD_POST,
 		"/data/account/%s/supporter/checkout" % account_guid, JSON.stringify({"packageId": package_id}), true)
 	if not response["ok"]:
-		return {"success": false, "result": response["error"]}
+		return {"success": false, "result": response["error"], "status": response["status"]}
 	if not response["body"] is Dictionary:
 		return {"success": false, "result": "unexpected checkout response: %s" % str(response["body"])}
 	return {"success": true, "result": response["body"]}
@@ -289,19 +294,36 @@ func headers_for(authenticated: bool) -> PackedStringArray:
 
 
 ## Pure translation of an HTTPRequest completion into {ok, body} / {ok, error}.
-static func interpret_response(http_result: int, status: int, body_bytes: PackedByteArray, url: String) -> Dictionary:
+static func interpret_response(http_result: int, status: int, body_bytes: PackedByteArray) -> Dictionary:
 	if http_result != HTTPRequest.RESULT_SUCCESS:
-		return {"ok": false, "error": "%s unreachable (result %d)" % [url, http_result]}
+		return {"ok": false, "status": 0, "error": UNREACHABLE}
 
 	var text := body_bytes.get_string_from_utf8()
 	var parsed = JSON.parse_string(text)
 	if status < 200 or status >= 300:
-		var reason := text
-		if parsed is Dictionary:
-			reason = str(parsed.get("reason", parsed.get("message", text)))
-		return {"ok": false, "error": "HTTP %d: %s" % [status, reason]}
+		return {"ok": false, "status": status, "error": failure_reason(status, parsed, text)}
 
 	return {"ok": true, "body": parsed}
+
+
+## A failed request in words for a player: the reason in the service's error
+## object ({message, reason}), else a plain line for the status. Never the raw
+## body: with the service down, that's the proxy's whole maintenance page.
+static func failure_reason(status: int, parsed: Variant, text: String) -> String:
+	if parsed is Dictionary:
+		for key in ["reason", "message", "error"]:
+			var value = parsed.get(key)
+			if value is String and value.strip_edges() != "":
+				return value.strip_edges()
+	match status:
+		429:
+			return "Too many attempts. Wait a moment and try again."
+		502, 503, 504:
+			return MAINTENANCE
+	var plain := text.strip_edges()
+	if plain != "" and plain.length() <= 200 and not plain.begins_with("<") and not plain.begins_with("{"):
+		return plain
+	return "Something went wrong (error %d). Try again in a moment." % status
 
 
 func _ensure_backend() -> void:
@@ -316,4 +338,4 @@ func send(method: int, path: String, body: String, authenticated: bool) -> Dicti
 	var url := base_url + path
 	@warning_ignore("redundant_await")
 	var raw: Array = await backend.perform(method, url, headers_for(authenticated), body)
-	return interpret_response(raw[0], raw[1], raw[2], base_url)
+	return interpret_response(raw[0], raw[1], raw[2])
