@@ -59,6 +59,10 @@ var _terms: TermsGate
 var _change_password: ChangePasswordPanel
 var _change_email: ChangeEmailPanel
 var _confirm_email: ConfirmEmailPanel
+## Continue with Steam, in the Steam build only (enable_steam).
+var _steam_sign_in: SteamSignIn
+## The email of a session that did not come from the form (a Steam sign-in).
+var _session_email := ""
 
 
 func _init(service: DataService = null, content: GameData = null) -> void:
@@ -142,7 +146,7 @@ func _ready() -> void:
 	_stage = CharacterStage.new(data_service, game_data)
 	_stage.status_changed.connect(set_status)
 	_stage.chosen.connect(func(uuid: String) -> void:
-		character_chosen.emit(_form.email_text(), _form.password_text(), uuid))
+		character_chosen.emit(_signed_in_email(), _form.password_text(), uuid))
 	column.add_child(_stage)
 
 	_status = Label.new()
@@ -229,8 +233,27 @@ func prefill(email: String, password: String) -> void:
 	_form.prefill(email, password)
 
 
+## The Steam build: Continue with Steam above the email form.
+func enable_steam(steam: SteamClient) -> void:
+	_steam_sign_in = SteamSignIn.new(data_service, steam)
+	_steam_sign_in.signed_in.connect(_on_steam_signed_in)
+	_steam_sign_in.status_changed.connect(set_status)
+	_form.get_parent().add_child(_steam_sign_in)
+	_form.get_parent().move_child(_steam_sign_in, _form.get_index())
+	TouchSize.grow_all(_steam_sign_in)
+
+
+## The launch's own Continue with Steam, when there is no saved session.
+func sign_in_with_steam() -> void:
+	if _steam_sign_in != null:
+		await _steam_sign_in.continue_with_steam(true)
+
+
 func forget_characters(status: String) -> void:
 	_stage.forget()
+	_session_email = ""
+	if _steam_sign_in != null:
+		_steam_sign_in.visible = true
 	_form.visible = true
 	_account.visible = false
 	visible = true
@@ -298,6 +321,10 @@ func _open_url(url: String) -> void:
 		OS.shell_open(url)
 
 
+func _signed_in_email() -> String:
+	return _session_email if _session_email != "" else _form.email_text()
+
+
 func set_status(text: String, is_error := false) -> void:
 	_status.text = text
 	_status.add_theme_color_override("font_color", Color(1, 0.5, 0.5) if is_error else Color(0.8, 0.8, 0.8))
@@ -315,7 +342,33 @@ func _on_login_pressed() -> void:
 		_form.password_text(), _terms.ask)
 	_listed(got)
 	if got["success"]:
+		await _link_steam()
 		_check_email(registered)
+
+
+## After an email sign-in in the Steam build, links that account to Steam if
+## Continue with Steam found none.
+func _link_steam() -> void:
+	if _steam_sign_in == null:
+		return
+	var linked: String = await _steam_sign_in.link_signed_in_account()
+	if linked != "":
+		set_status(linked, linked.begins_with("Signed in, but"))
+
+
+## A Steam session: the Terms gate, then the characters, as an email sign-in.
+func _on_steam_signed_in(session: Dictionary) -> void:
+	_form.set_busy(true)
+	var terms: Dictionary = await AccountSignIn.accept_terms(data_service, _terms.ask)
+	if not terms["success"]:
+		data_service.sign_out()
+		_form.set_busy(false)
+		set_status(terms["result"], true)
+		return
+	var got: Dictionary = await AccountSignIn.characters(data_service)
+	_listed(got, session)
+	if got["success"]:
+		_check_email(false)
 
 
 ## Desktop auto-login: list the account's characters with the saved session token,
@@ -353,15 +406,23 @@ func return_after_death() -> void:
 	_listed(got)
 
 
-func _listed(got: Dictionary) -> void:
+## `steam_session` is the data service's answer when Steam signed in: then nothing
+## is kept for the next launch, which signs in through Steam again.
+func _listed(got: Dictionary, steam_session := {}) -> void:
 	_form.set_busy(false)
 	if got["success"]:
-		last_email.save(_form.email_text())
-		# Desktop only (path is empty elsewhere): keep the token, not the password,
-		# so the next launch can resume() without a sign-in.
-		saved_session.save(_form.email_text(), data_service.account_guid, data_service.token)
+		_session_email = str(steam_session.get("email", ""))
+		if steam_session.is_empty():
+			last_email.save(_form.email_text())
+			# Desktop only (path is empty elsewhere): keep the token, not the password,
+			# so the next launch can resume() without a sign-in.
+			saved_session.save(_form.email_text(), data_service.account_guid, data_service.token)
 		_form.visible = false
-		_account.show_for(_form.email_text())
+		if _steam_sign_in != null:
+			_steam_sign_in.visible = false
+		# A Steam-only account's email is a placeholder; its name says who it is.
+		_account.show_for(str(steam_session["accountName"]) if steam_session.get("platformOnly", false)
+			else _signed_in_email())
 		_stage.game_data = game_data
 		_stage.show_account(got["characters"])
 	else:
@@ -396,12 +457,12 @@ func _open_confirm_email() -> void:
 ## After a sign-in (not after a death): a new account is asked for the welcome
 ## email's code; any other account without a confirmed email gets the Confirm
 ## email button and a reminder, since it can't get a reset code. Quiet for
-## guests, and while the service can't send email at all.
+## guests, Steam-only accounts, and while the service can't send email at all.
 func _check_email(registered: bool) -> void:
 	_account.show_confirm_email(false)
 	var account: Dictionary = await data_service.account_email()
 	if account.is_empty() or not account.get("available", false) or account.get("verified", false) \
-			or account.get("guest", false):
+			or account.get("guest", false) or account.get("platformOnly", false):
 		return
 	_account.show_confirm_email(true)
 	if registered:

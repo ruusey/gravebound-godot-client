@@ -17,6 +17,8 @@ var panel: PanelContainer
 var current_label: Label
 var new_email: LineEdit
 var password: LineEdit
+## A Steam-only account has no password, so none is asked for.
+var platform_only := false
 var send_button: Button
 var code_step: VBoxContainer
 var code: LineEdit
@@ -97,14 +99,18 @@ func open() -> void:
 	if account.is_empty():
 		return
 	show_account(str(account.get("email", "")), bool(account.get("verified", false)),
-		bool(account.get("guest", false)))
+		bool(account.get("guest", false)), bool(account.get("platformOnly", false)))
 
 
 ## The account's email and whether it is confirmed. An unconfirmed one is
 ## put in the field, so confirming it is just the password and Send code; a
 ## guest's made-up address is not.
-func show_account(email: String, verified: bool, guest := false) -> void:
-	if verified:
+func show_account(email: String, verified: bool, guest := false, steam_only := false) -> void:
+	platform_only = steam_only
+	password.visible = not steam_only
+	if steam_only:
+		current_label.text = "This account signs in with Steam. Add an email to sign in on the web and desktop too."
+	elif verified:
 		current_label.text = "Your email: %s (confirmed)" % email
 	elif guest:
 		current_label.text = "Your email: %s (guest account). Enter a real one to confirm it." % email
@@ -126,7 +132,7 @@ func send_code() -> void:
 	if address == "" or not "@" in address:
 		_set_status("Enter an email address.", true)
 		return
-	if password.text == "":
+	if password.text == "" and not platform_only:
 		_set_status("Enter your current password.", true)
 		return
 	set_busy(true)

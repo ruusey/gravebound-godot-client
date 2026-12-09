@@ -129,6 +129,7 @@ func _ready() -> void:
 	if _steam != null:
 		# Valve's rules: the Steam build sells only through the Steam Wallet.
 		screens.buy_fame.use_channel(SteamPurchaseChannel.new(_data_service, _steam))
+		screens.login.enable_steam(_steam)
 	var text_popup := TextPopup.new()
 	add_child(text_popup)
 	shop.text_popup = text_popup
@@ -345,6 +346,8 @@ func _load_content() -> void:
 		session.begin(config.email, config.password, config.character_uuid)
 	elif not screens.login.saved_session.read().is_empty():
 		await _resume_saved_session()
+	elif _steam != null:
+		await screens.login.sign_in_with_steam()
 
 
 ## Desktop auto-login: reuse the kept session token to list the account's
