@@ -9,6 +9,11 @@ name: Release builds
 #   gravebound-godot-linux.zip   -> single GraveBound.x86_64 (pck embedded)
 #   gravebound-godot-macos.zip   -> GraveBound.app (universal x86_64+arm64, UNSIGNED)
 #
+# Once Steamworks is set up (repo variable STEAM_APP_ID), the same tag also
+# builds the Steam client ("Windows Steam" preset + the GodotSteam addon) and,
+# with STEAM_USERNAME / STEAM_CONFIG_VDF secrets, uploads it through SteamPipe
+# to the STEAM_BRANCH branch (default "beta"; going live stays a manual step).
+#
 # The macOS .app is UNSIGNED: CI has no Apple Developer certificate, so codesign
 # + notarization are disabled in the export preset. Gatekeeper blocks it on first
 # launch -- users right-click the .app -> Open, or run
@@ -39,6 +44,9 @@ env:
   WIN_ASSET: gravebound-godot-windows.zip
   LINUX_ASSET: gravebound-godot-linux.zip
   MAC_ASSET: gravebound-godot-macos.zip
+  STEAM_ASSET: gravebound-godot-steam-windows.zip
+  GODOTSTEAM_URL: https://codeberg.org/godotsteam/godotsteam/releases/download/v4.24-gde/godotsteam-4.24-gdextension-plugin-4.4.zip
+  GODOTSTEAM_SHA256: d4358888959a03f4df0c71aafbcdca8f34b8cb9d4522aa5c8454f0e9e3debbf7
 
 jobs:
   release:
@@ -196,6 +204,38 @@ jobs:
           # tag-push ordering -- deploy-remote.bat pulls the web zip from there.
           make_latest: 'true'
 
+      # Last in the job: the GodotSteam addon it adds must not reach the exports
+      # above, which would then try to load a Steam library they never ship.
+      - name: Export Steam build
+        if: startsWith(github.ref, 'refs/tags/v') && vars.STEAM_APP_ID != ''
+        env:
+          STEAM_APP_ID: ${{ vars.STEAM_APP_ID }}
+        run: |
+          set -euo pipefail
+          curl -sSL --retry 5 --retry-all-errors --retry-delay 5 -o /tmp/godotsteam.zip "$GODOTSTEAM_URL"
+          echo "$GODOTSTEAM_SHA256  /tmp/godotsteam.zip" | sha256sum -c -
+          unzip -q /tmp/godotsteam.zip 'addons/godotsteam/godotsteam.gdextension' 'addons/godotsteam/win64/*' -d .
+          # SteamClient reads the app id from here to relaunch through Steam when needed.
+          printf '\n[steam]\n\ninitialization/app_data/app_id=%s\n' "$STEAM_APP_ID" >> project.godot
+          ~/godot/godot --headless --path "$PROJECT_DIR" --import
+          mkdir -p build/steam
+          ~/godot/godot --headless --path "$PROJECT_DIR" --export-release "Windows Steam" build/steam/GraveBound.exe || true
+          for file in GraveBound.exe steam_api64.dll libgodotsteam.windows.template_release.x86_64.dll; do
+            test -f "build/steam/$file" || { echo "Steam export produced no $file" >&2; exit 1; }
+          done
+          (cd build/steam && zip "$GITHUB_WORKSPACE/$STEAM_ASSET" GraveBound.exe steam_api64.dll libgodotsteam.windows.template_release.x86_64.dll)
+          ls -la build/steam "$STEAM_ASSET"
+
+      # Kept off the GitHub release: the Steam build only runs under Steam.
+      - name: Upload Steam build as a workflow artifact
+        if: startsWith(github.ref, 'refs/tags/v') && vars.STEAM_APP_ID != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: gravebound-steam-build
+          path: ${{ env.STEAM_ASSET }}
+          if-no-files-found: error
+          retention-days: 7
+
   # Embed the .exe icon on a NATIVE Windows runner. rcedit is a Windows binary;
   # running it under wine on the Linux release job silently no-ops, so the .exe
   # kept shipping the default Godot icon. Here it runs natively, then overwrites
@@ -235,6 +275,45 @@ jobs:
         with:
           tag_name: ${{ github.ref_name }}
           files: ${{ env.WIN_ASSET }}
+
+  # Uploads the Steam build through SteamPipe. STEAM_CONFIG_VDF is the base64 of
+  # steamcmd's config/config.vdf after one interactive login of the build account
+  # (see game-ci/steam-deploy), so CI needs no Steam Guard code.
+  steam-deploy:
+    needs: release
+    if: startsWith(github.ref, 'refs/tags/v') && vars.STEAM_APP_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HAS_LOGIN: ${{ secrets.STEAM_USERNAME != '' && secrets.STEAM_CONFIG_VDF != '' }}
+    steps:
+      - name: Download Steam build
+        uses: actions/download-artifact@v4
+        with:
+          name: gravebound-steam-build
+
+      - name: Unpack into the depot layout
+        run: |
+          set -euo pipefail
+          mkdir -p steam-build/windows
+          unzip -q "$STEAM_ASSET" -d steam-build/windows
+          ls -la steam-build/windows
+
+      - name: Upload to Steam
+        if: env.HAS_LOGIN == 'true'
+        uses: game-ci/steam-deploy@v3
+        with:
+          username: ${{ secrets.STEAM_USERNAME }}
+          configVdf: ${{ secrets.STEAM_CONFIG_VDF }}
+          appId: ${{ vars.STEAM_APP_ID }}
+          buildDescription: ${{ github.ref_name }}
+          rootPath: steam-build
+          depot1Path: windows
+          releaseBranch: ${{ vars.STEAM_BRANCH || 'beta' }}
+
+      - name: Note a skipped upload
+        if: env.HAS_LOGIN != 'true'
+        run: echo "::notice::Steam build exported but not uploaded -- set the STEAM_USERNAME and STEAM_CONFIG_VDF secrets to upload it."
 
   # Keep only the newest releases and the artifacts of the newest runs, so old
   # builds don't pile up in storage. Tags are kept: version bumps read them.
