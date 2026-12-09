@@ -1,31 +1,35 @@
 class_name FxNinjaShuriken
 extends RefCounted
 
-## NINJA_SHURIKEN (102): a throwing star loosed as one stroke of a calligraphy
-## brush, from the Ninja (`pos`) to where it flies (`target`). A swelling ink
-## stroke on a pale wash races out with a thin crimson vein down its middle,
-## dry-brush bristle streaks trailing off its edges, and at its head the
-## outline of a four-point star spins in ink and white. The stroke dries
-## from the tail and flicks ink droplets, some crimson, off its far end.
+## NINJA_SHURIKEN (102): the throw of a star as one short stroke of a
+## calligraphy brush, from the Ninja (`pos`) along the aim toward `target`,
+## which the server puts at the star's full reach. A swelling ink stroke on a
+## pale wash flicks out from the hand with a thin crimson vein down its
+## middle and dry-brush bristle streaks off its edges, dries from the tail
+## and flicks ink droplets, some crimson, off its far end. The star itself is
+## the projectile (group 168): the stroke used to race its own spinning star
+## out to the cursor in a fraction of the real one's flight, a second star
+## that outran the first and stopped short of its reach.
 
 const INK := Color("16111c")
 const WASH := Color("ece6da")
 const CRIMSON := Color("d02040")
 const TRAVEL := 0.35
+## How far the stroke flicks out from the hand: a few of its widths.
+const FLICK := 3.0
 
 
 static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, _colour: Color, _elapsed_ms: int) -> void:
 	var from: Vector2 = fx["pos"]
-	var to := FxKit.line_end(fx)
-	var span := to - from
-	var dir := span.normalized() if span.length() > 1.0 else Vector2.RIGHT
+	var full := FxKit.line_end(fx) - from
+	var dir := full.normalized() if full.length() > 1.0 else Vector2.RIGHT
 	var size: float = clampf(fx["radius"], 12.0, 48.0)
+	var span := dir * size * FLICK
 	var head_t := FxKit.ease_out(FxKit.phase(progress, 0.0, TRAVEL))
 	var tail_t := FxKit.ease_in(FxKit.phase(progress, 0.25, 0.95))
 	var fade := 1.0 - FxKit.phase(progress, 0.6, 0.88)
 	_stroke(canvas, from, span, dir, size, head_t, tail_t, fade)
-	_droplets(canvas, to, dir, size, progress, FxKit.seed_of(fx))
-	_star(canvas, from + span * head_t, size, progress, fade)
+	_droplets(canvas, from + span, dir, size, progress, FxKit.seed_of(fx))
 
 
 ## Where the stroke runs `f` of the way along: a shallow S-curve across.
@@ -66,19 +70,6 @@ static func _stroke(canvas: CanvasItem, from: Vector2, span: Vector2, dir: Vecto
 			var f := lerpf(tail_t, tail_t + (head_t - tail_t) * 0.45, float(k) / 5.0)
 			bristle.append(_along(from, span, dir, size, f) + dir.orthogonal() * s * size * (0.42 + 0.05 * k))
 		Fx.polyline(canvas, bristle, 2.0, Color(INK, 0.6 * fade))
-
-
-## The star at the stroke's head: an ink outline and a white one inside it,
-## spinning hard, gone once the stroke has landed.
-static func _star(canvas: CanvasItem, at: Vector2, size: float, progress: float, fade: float) -> void:
-	var alpha := (1.0 - FxKit.phase(progress, TRAVEL, TRAVEL + 0.25)) * fade
-	if alpha <= 0.0:
-		return
-	var spin := progress * 26.0
-	var star := size * 1.4
-	Fx.polygon(canvas, FxBladeShapes.star(at, spin, star * 1.15), Color(INK, alpha * 0.85))
-	FxBladeShapes.outline(canvas, FxBladeShapes.star(at, spin, star), 3.0, Color(Color.WHITE, alpha))
-	CircleStamp.disc(canvas, at, star * 0.08, Color(CRIMSON, alpha))
 
 
 ## Ink flicked off the far end as the stroke lands: droplets flung forward
