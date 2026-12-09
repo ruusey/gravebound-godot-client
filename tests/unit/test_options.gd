@@ -55,12 +55,15 @@ func test_outlines_and_wall_bands_follow_their_switches():
 func test_other_players_bullets_hide_but_ours_and_enemies_never_do():
 	state.apply_packet("LoadPacket", {"players": [WireHelper.player(1, "me", Vector2.ZERO),
 		WireHelper.player(2, "them", Vector2(10, 0))]})
-	var theirs := Projectile.from_fields({"src_entity_id": 2})
-	var ours := Projectile.from_fields({"src_entity_id": 1})
+	var theirs := Projectile.from_fields({"src_entity_id": 2, "flags": [ProjectileKind.PLAYER_SIDE]})
+	var ours := Projectile.from_fields({"src_entity_id": 1, "flags": [ProjectileKind.PLAYER_SIDE]})
 	var enemy := Projectile.from_fields({"src_entity_id": 77})
+	# Fired by a player we haven't loaded: bullets load two tiles further out than players.
+	var unseen := Projectile.from_fields({"src_entity_id": 88, "flags": [ProjectileKind.PLAYER_SIDE]})
 	assert_false(BulletRenderer._hidden(state, theirs), "on by default")
 	state.settings.set_on("show_other_bullets", false)
 	assert_true(BulletRenderer._hidden(state, theirs))
+	assert_true(BulletRenderer._hidden(state, unseen), "a shooter off the edge of what we loaded")
 	assert_false(BulletRenderer._hidden(state, ours))
 	assert_false(BulletRenderer._hidden(state, enemy))
 
@@ -69,10 +72,10 @@ func test_a_pvp_opponents_bullets_always_show():
 	state.apply_packet("LoadPacket", {"players": [WireHelper.player(1, "me", Vector2.ZERO),
 		WireHelper.player(2, "them", Vector2(10, 0)), WireHelper.player(3, "other", Vector2(20, 0))]})
 	state.settings.set_on("show_other_bullets", false)
-	var theirs := Projectile.from_fields({"src_entity_id": 2})
+	var theirs := Projectile.from_fields({"src_entity_id": 2, "flags": [ProjectileKind.PLAYER_SIDE]})
 	state.apply_packet("InteractionPacket", WireHelper.interaction(Interaction.Kind.PVP, Interaction.Event.STARTED, "them"))
 	assert_false(BulletRenderer._hidden(state, theirs), "the shots that can hit us")
-	assert_true(BulletRenderer._hidden(state, Projectile.from_fields({"src_entity_id": 3})), "not anyone else's")
+	assert_true(BulletRenderer._hidden(state, Projectile.from_fields({"src_entity_id": 3, "flags": [ProjectileKind.PLAYER_SIDE]})), "not anyone else's")
 	state.apply_packet("InteractionPacket", WireHelper.interaction(Interaction.Kind.PVP, Interaction.Event.WON, "them"))
 	assert_true(BulletRenderer._hidden(state, theirs), "the match is over")
 

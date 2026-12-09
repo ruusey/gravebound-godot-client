@@ -15,6 +15,9 @@ const PLAYER_PROJECTILE := 10
 const ALLY_PROJECTILE := 11
 const PARAMETRIC := 12
 const INVERTED_PARAMETRIC := 13
+## Set by the server on every bullet from the players' side (a player, a companion, a
+## summon), so another player's shot is known even when its shooter isn't loaded.
+const PLAYER_SIDE := 14
 const ORBITAL := 20
 const ARMOR_PIERCING := 23
 const PASS_THROUGH_TERRAIN := 24
