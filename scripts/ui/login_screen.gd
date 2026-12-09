@@ -42,6 +42,9 @@ var saved_session := SavedSession.new()
 ## Wired by Screens: opens the Buy Fame panel, and whether fame is on sale.
 var buy_fame := Callable()
 var buy_fame_shown := Callable()
+## Opens a link in-game and answers whether it did (the Steam overlay); the
+## browser is used when unset or when it says no.
+var open_link := Callable()
 
 ## "auto" shows the scrolling dungeon once its data has loaded and falls back to
 ## the torchlit hall otherwise; "torches"/"dungeon" force one (the capture harness
@@ -312,9 +315,11 @@ func _link(text: String, tooltip: String, url: String) -> Button:
 	return link
 
 
-## Open in a new browser tab on web (so the game is not navigated away from),
-## the OS browser on desktop. Mirrors GuildActions.open_editor.
+## Open in the Steam overlay in the Steam build, a new browser tab on web (so the
+## game is not navigated away from), the OS browser on desktop.
 func _open_url(url: String) -> void:
+	if open_link.is_valid() and open_link.call(url):
+		return
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.open(%s, '_blank')" % JSON.stringify(url))
 	else:

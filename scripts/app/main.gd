@@ -150,6 +150,9 @@ func _ready() -> void:
 	session.entered_realm.connect(_on_entered_realm)
 	session.died.connect(screens.death.fell)
 	session.arena_ended.connect(screens.arena_results.show_results)
+	if _steam != null:
+		SteamPresence.follow(_steam, session)
+		screens.login.open_link = _steam.open_overlay_url
 	input = PlayerInput.new(state, client, _world, game_data)
 	screens.auto_fire.on = func() -> bool: return input.auto_fire
 	portals = PortalInput.new(state, client, game_data)

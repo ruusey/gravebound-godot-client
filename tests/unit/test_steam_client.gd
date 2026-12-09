@@ -58,3 +58,29 @@ func test_links_open_in_the_overlay_and_presence_is_set():
 	assert_eq(fake.presence, {"status": "In the realm", "steam_display": "#Status"})
 	steam.set_presence("")
 	assert_eq(fake.presence, {})
+
+
+## SessionController's two signals SteamPresence follows.
+class FakeSession extends RefCounted:
+	signal entered_realm(response: Dictionary)
+	signal died(player_name: String, grave: Dictionary)
+
+
+func test_presence_follows_the_session():
+	steam.start()
+	var session := FakeSession.new()
+	SteamPresence.follow(steam, session)
+	assert_eq(fake.presence["status"], SteamPresence.CHOOSING)
+	session.entered_realm.emit({})
+	assert_eq(fake.presence["status"], SteamPresence.PLAYING)
+	session.died.emit("Digger", {})
+	assert_eq(fake.presence["status"], SteamPresence.CHOOSING)
+
+
+func test_login_links_open_in_the_overlay():
+	steam.start()
+	var screen := LoginScreen.new(service, GameData.new())
+	add_child_autofree(screen)
+	screen.open_link = steam.open_overlay_url
+	screen._open_url(LoginScreen.WIKI_URL)
+	assert_eq(fake.overlay_pages, [LoginScreen.WIKI_URL])
