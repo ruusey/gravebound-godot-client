@@ -34,6 +34,10 @@ class Board extends Node2D:
 	var drawn := 0
 
 	func _draw() -> void:
+		# A front board made ahead of its wearer (update fills every index up to the one
+		# it needs) draws once on entering the tree, before anyone wears it.
+		if effects == null or not effects.players.has(wearer):
+			return
 		if front:
 			drawn = effects.draw_front(self, wearer)
 			return
