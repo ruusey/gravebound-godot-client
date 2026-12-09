@@ -154,3 +154,54 @@ func test_a_login_screen_without_settings_has_no_picker():
 	var screen := LoginScreen.new()
 	add_child_autofree(screen)
 	assert_eq(screen.find_children("*", "LanguageRow", true, false).size(), 0)
+
+
+func _server_text() -> ServerText:
+	var text := ServerText.new()
+	text.apply({
+		"server-text.json:a:text": {"source": ContentTranslation.source_hash("{player} joined the game"),
+			"text": "{player} se unió al juego"},
+		"server-text.json:b:text": {"source": ContentTranslation.source_hash("DODGE"), "text": "ESQUIVA"},
+		"realm-events.json:1:announceMessage": {"source": ContentTranslation.source_hash("A dragon wakes in %s!"),
+			"text": "¡Un dragón despierta en %s!"},
+		"terrains.json:2:zones.0.displayName": {"source": ContentTranslation.source_hash("Ashen Wastes"),
+			"text": "Páramo Ceniciento"},
+	})
+	return text
+
+
+func test_a_server_line_is_rebuilt_from_its_template_and_values():
+	var shown := _server_text().shown("Ana joined the game",
+		JSON.stringify({"t": "{player} joined the game", "a": {"player": "Ana"}}))
+	assert_eq(shown, "Ana se unió al juego")
+
+
+func test_data_text_with_ordered_values_translates_its_values_too():
+	var shown := _server_text().shown("A dragon wakes in Ashen Wastes!",
+		JSON.stringify({"t": "A dragon wakes in %s!", "a": [{"t": "Ashen Wastes"}]}))
+	assert_eq(shown, "¡Un dragón despierta en Páramo Ceniciento!")
+
+
+func test_a_line_without_values_translates_from_its_english():
+	var text := _server_text()
+	assert_eq(text.shown("DODGE"), "ESQUIVA")
+	assert_eq(text.shown("-125"), "-125")
+	assert_eq(text.shown("Not in the catalog"), "Not in the catalog")
+
+
+func test_a_template_that_does_not_fit_its_values_falls_back_to_the_english():
+	var shown := _server_text().shown("A dragon wakes in nowhere!",
+		JSON.stringify({"t": "A dragon wakes in %s!", "a": []}))
+	assert_eq(shown, "A dragon wakes in nowhere!")
+
+
+func test_english_shows_what_the_server_sent():
+	var text := ServerText.new()
+	assert_eq(text.shown("Ana joined the game", JSON.stringify({"t": "{player} joined the game",
+		"a": {"player": "Ana"}})), "Ana joined the game")
+
+
+func test_only_the_game_lines_are_translated_not_player_chat():
+	assert_true(ChatLog.from_game({"from": ChatLog.SYSTEM}))
+	assert_true(ChatLog.from_game({"from": ChatLog.EVENT}))
+	assert_false(ChatLog.from_game({"from": "Ana", "to": "Player", "message": "DODGE"}))

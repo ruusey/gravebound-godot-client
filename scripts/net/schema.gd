@@ -4,7 +4,7 @@
 #   python3 tools/gen_schema.py <java-src-root>
 #
 # Source tree : C:\Users\ruuse\Documents\GitHub\gravebound\src
-# Generated   : 2026-12-07 23:44:54Z
+# Generated   : 2026-12-09 15:37:42Z
 # Packets     : 64
 # Entities    : 24
 #
@@ -452,11 +452,13 @@ const PACKETS := {
 		["text", "string", false],
 		["posX", "float", false],
 		["posY", "float", false],
+		["localized", "string", false],
 	],
 	"TextPacket": [
 		["from", "string", false],
 		["to", "string", false],
 		["message", "string", false],
+		["localized", "string", false],
 	],
 	"TutorialCardPacket": [
 		["header", "string", false],

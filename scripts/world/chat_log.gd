@@ -20,6 +20,8 @@ const SYSTEM := "SYSTEM"
 ## returns before its log ("never display in chat"); the native appends it and
 ## then only skips the bubble, which is why its chat fills with coordinates.
 const EVENT_MARKER := "EVENT_MARKER"
+## A realm event's announcement.
+const EVENT := "EVENT"
 ## The `to` a received /tell arrives with; `from` is who sent it.
 const WHISPER_IN := "WHISPER_IN"
 ## The `to` the echo of our own /tell arrives with; `from` is who we sent it to.
@@ -74,6 +76,12 @@ func apply_text(data: Dictionary) -> void:
 	while lines.size() > MAX_LINES:
 		lines.pop_front()
 	revision += 1
+
+
+## Whether the game wrote the line, rather than a player, so it can be translated.
+static func from_game(data: Dictionary) -> bool:
+	var from := String(data.get("from", ""))
+	return from == SYSTEM or from == EVENT or String(data.get("localized", "")) != ""
 
 
 static func is_system(line: Dictionary) -> bool:

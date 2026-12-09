@@ -38,6 +38,7 @@ var library := ContentLibrary.new()
 var language := GameLanguage.ENGLISH
 var translation := ContentTranslation.new()
 var interface_text := UiTranslation.new()
+var server_text := ServerText.new()
 ## ui-text.json's English by id, read with the first translation.
 var _interface_texts := {}
 var sprites := SpriteCache.new()
@@ -126,6 +127,7 @@ func use_language(code: String) -> void:
 	if code == GameLanguage.ENGLISH or _source == null:
 		translation.reset()
 		interface_text.remove()
+		server_text.reset()
 	else:
 		var catalog: Variant = await _read_json(ContentTranslation.catalog_file(code))
 		if _interface_texts.is_empty():
@@ -135,6 +137,7 @@ func use_language(code: String) -> void:
 		var entries: Dictionary = catalog.get("entries", {}) if catalog is Dictionary else {}
 		translation.apply(library, entries)
 		interface_text.apply(code, _interface_texts, entries)
+		server_text.apply(entries)
 	language_applied.emit()
 
 

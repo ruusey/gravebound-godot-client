@@ -61,7 +61,8 @@ func test_a_line_is_a_text_packet_under_our_name():
 	var packets := _sent()
 	assert_eq(packets.size(), 1)
 	assert_eq(packets[0]["name"], "TextPacket")
-	assert_eq(packets[0]["data"], {"from": "Ruu", "to": "Player", "message": "hello there"},
+	assert_eq(packets[0]["data"], {"from": "Ruu", "to": "Player", "message": "hello there",
+		"localized": ""},
 		"trimmed, and addressed the way the web client addresses it")
 
 

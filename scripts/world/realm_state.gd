@@ -24,6 +24,8 @@ var particles: ParticleField
 ## Pixel chips sprayed off whatever a shot hits; driven by the hit packet below.
 var hit_burst: HitBurst
 var texts: DamageText
+## Shows the server's chat lines and floating text in the chosen language.
+var server_text: ServerText
 var chat: ChatLog
 var bubbles: ChatBubbles
 var abilities: AbilityState
@@ -77,6 +79,7 @@ func _init(content: GameData = null, clock: Callable = Callable()) -> void:
 	particles = ParticleField.new(null if content == null else content.projectiles_art)
 	hit_burst = HitBurst.new(content)
 	texts = DamageText.new()
+	server_text = ServerText.new() if content == null else content.server_text
 	chat = ChatLog.new(clock)
 	bubbles = ChatBubbles.new(clock)
 	abilities = AbilityState.new(clock)
@@ -134,9 +137,13 @@ func apply_packet(name: String, data: Dictionary) -> void:
 		"PlayerPosAckPacket":
 			movement.apply_position_ack(data)
 		"TextEffectPacket":
+			data["text"] = server_text.shown(String(data.get("text", "")), String(data.get("localized", "")))
 			texts.apply_text_effect(data, entities, projectiles, local)
 			hit_burst.consider(data, entities, projectiles, local, settings)
 		"TextPacket":
+			if ChatLog.from_game(data):
+				data["message"] = server_text.shown(String(data.get("message", "")),
+					String(data.get("localized", "")))
 			for listener in [chat, bubbles, transition, minimap]:
 				listener.apply_text(data)
 		"GlobalPlayerPositionPacket":
