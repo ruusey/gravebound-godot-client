@@ -45,6 +45,13 @@ IDENTIFIER = re.compile(
     r"|^[a-z0-9]+(?:-[a-z0-9]+)+$"   # kebab-case ids and flags
     r"|^[/-]"                        # URL paths and command-line flags
     r"|^(res|user|https?)://")
+PLACEHOLDER = re.compile(r"%[-0-9.]*[sdf]")
+# A key built from values (Item_%d, canopy:%s:%d, guest_%s@...), a file name or an address.
+MACHINE_KEY = re.compile(r"^\S*(?:[_@]|://|:.|\.[a-z]{2,4}$)\S*$")
+# A chat command and its arguments (buyaura %d).
+COMMAND = re.compile(r"^[a-z]+(?: %[-0-9.]*[sdf])+$")
+# Developer diagnostics: reports for us, not text a player reads.
+DIAGNOSTIC_SCRIPTS = {"hitch_recorder", "motion_trace", "pacing_probe"}
 ESCAPES = {"n": "\n", "t": "\t", '"': '"', "\\": "\\"}
 
 
@@ -53,7 +60,9 @@ def unescape(raw):
 
 
 def is_text(text):
-    if not re.search(r"[A-Za-z]{2}", text) or IDENTIFIER.match(text):
+    if not re.search(r"[A-Za-z]{2}", text) or IDENTIFIER.match(text) or COMMAND.match(text):
+        return False
+    if MACHINE_KEY.match(PLACEHOLDER.sub("0", text)):
         return False
     # Only formatting around one value ("%s:", "[%s]") is not something to translate.
     return bool(re.search(r"[A-Za-z]{2}", re.sub(r"%[-0-9.]*[sdf]|\[/?[^\]]*\]", "", text)))
@@ -63,6 +72,8 @@ def collect(scripts=SCRIPTS):
     """English text -> the script names it appears in, sorted."""
     found = {}
     for path in sorted(scripts.rglob("*.gd")):
+        if path.stem in DIAGNOSTIC_SCRIPTS:
+            continue
         for line in path.read_text(encoding="utf-8").splitlines():
             if NOT_TEXT_LINE.search(line):
                 continue
