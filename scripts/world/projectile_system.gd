@@ -344,8 +344,11 @@ func advance(delta: float) -> void:
 					or (traits & ProjectileKind.TRAIT_OWN and bullet.traveled > bullet.range)
 		if drop:
 			_dropped.append(bullet.id)
-		elif traits & ProjectileKind.TRAIT_OWN \
+		elif traits & ProjectileKind.TRAIT_OWN and not bullet.trap \
 				and not traits & (ProjectileKind.TRAIT_PIERCES | ProjectileKind.TRAIT_HOMING):
+			# A trap lies still until it arms and the server springs it, so it is
+			# never hit-predicted: an enemy near where it landed consumed it here
+			# within 50ms -- inside its landing delay, so it was never drawn.
 			_own_live.append(bullet)
 	for id in _dropped:
 		bullets.erase(id)
