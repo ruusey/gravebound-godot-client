@@ -87,6 +87,9 @@ func _ready() -> void:
 	_data_service.base_url = ServerAddress.data_url(config)
 	add_child(_data_service)
 	_steam = SteamLaunch.start(self)
+	GameLanguage.apply(GameLanguage.resolve(state.settings.language,
+		_steam.language() if _steam != null else "", OS.get_locale()))
+	state.settings.language_changed.connect(_on_language_changed)
 	_http = GodotHttpBackend.new(self)
 	game_data.guild_badges.fetch = func(path: String) -> Array:
 		var raw: Array = await _http.perform(HTTPClient.METHOD_GET, _data_service.base_url + path, PackedStringArray(), "")
@@ -328,7 +331,7 @@ func _load_content() -> void:
 	var source := config.open_content_source(BrowserFetchBackend.new() if OS.has_feature("web") else _http)
 	_startup.mark("screens built")
 	game_data.tables_loaded.connect(_startup.mark.bind("content in"), CONNECT_ONE_SHOT)
-	var loaded: bool = await game_data.load_from(source)
+	var loaded: bool = await game_data.load_from(source, GameLanguage.current())
 	_startup.mark("sprites in")
 	_startup.watch_frames()
 	if loaded:
@@ -351,6 +354,12 @@ func _load_content() -> void:
 		await _resume_saved_session()
 	elif _steam != null:
 		await screens.login.sign_in_with_steam()
+
+
+## The interface switches at once; the content's text once its translation is read.
+func _on_language_changed(code: String) -> void:
+	GameLanguage.apply(code)
+	await game_data.use_language(code)
 
 
 ## Desktop auto-login: reuse the kept session token to list the account's

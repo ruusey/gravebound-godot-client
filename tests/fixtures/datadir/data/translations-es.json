@@ -1,0 +1,13 @@
+{
+  "language": "es",
+  "entries": {
+    "game-items.json:100:name": {
+      "source": "5f719c4341",
+      "text": "Arco corto"
+    },
+    "game-items.json:101:name": {
+      "source": "1281817952",
+      "text": "Escopeta"
+    }
+  }
+}

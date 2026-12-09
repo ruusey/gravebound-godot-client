@@ -1,0 +1,96 @@
+extends GutTest
+
+## Which language a player gets, the data service's translations laid over the
+## content, and the picker in the options.
+
+const PATH := "user://test_language_settings.cfg"
+const DATADIR := "res://tests/fixtures/datadir"
+
+var locale_before := ""
+
+
+func before_each():
+	locale_before = TranslationServer.get_locale()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+
+
+func after_each():
+	TranslationServer.set_locale(locale_before)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+
+
+func test_a_saved_choice_beats_steam_and_the_system():
+	assert_eq(GameLanguage.resolve("de", "fr", "ru_RU"), "de")
+	assert_eq(GameLanguage.resolve("", "fr", "ru_RU"), "fr")
+	assert_eq(GameLanguage.resolve("", "", "ru_RU"), "ru")
+	assert_eq(GameLanguage.resolve("", "", "ja_JP"), "en")
+
+
+func test_a_regional_locale_falls_under_its_language():
+	assert_eq(GameLanguage.supported("es_MX"), "es")
+	assert_eq(GameLanguage.supported("pt"), "pt_BR")
+	assert_eq(GameLanguage.supported("pt_PT"), "pt_BR")
+	assert_eq(GameLanguage.supported("fr-CA"), "fr")
+	assert_eq(GameLanguage.supported("it_IT"), "")
+
+
+func test_a_translation_replaces_only_english_it_was_made_from():
+	var content := GameData.new()
+	assert_true(await content.load_from(FileContentSource.new(ProjectSettings.globalize_path(DATADIR)), "es"))
+	assert_eq(content.items[100]["name"], "Arco corto")
+	# Translated from English the item no longer has, so its own English stays.
+	assert_eq(content.items[101]["name"], "Scattergun")
+
+
+func test_switching_back_to_english_restores_the_text():
+	var content := GameData.new()
+	await content.load_from(FileContentSource.new(ProjectSettings.globalize_path(DATADIR)), "es")
+	await content.use_language("en")
+	assert_eq(content.items[100]["name"], "Short Bow")
+	await content.use_language("es")
+	assert_eq(content.items[100]["name"], "Arco corto")
+
+
+func test_a_language_with_nothing_served_keeps_the_english():
+	var content := GameData.new()
+	await content.load_from(FileContentSource.new(ProjectSettings.globalize_path(DATADIR)), "ru")
+	assert_eq(content.items[100]["name"], "Short Bow")
+
+
+func test_a_key_reaches_into_lists():
+	var library := ContentLibrary.new()
+	library.maps = {7: {"dialogueTriggers": [{"header": "Hi", "text": "Press R to skip."}]}}
+	var english := "Press R to skip."
+	var applied := ContentTranslation.new().apply(library, {
+		"maps.json:7:dialogueTriggers.0.text": {"source": ContentTranslation.source_hash(english), "text": "Pulsa R para saltar."},
+		"maps.json:7:dialogueTriggers.3.text": {"source": "0000000000", "text": "nothing there"},
+		"quests.json:1:name": {"source": "0000000000", "text": "not loaded by the client"},
+	})
+	assert_eq(applied, 1)
+	assert_eq(library.maps[7]["dialogueTriggers"][0]["text"], "Pulsa R para saltar.")
+
+
+func test_picking_a_language_is_kept_and_switches_the_interface():
+	var settings := GameSettings.new()
+	settings.load_from(PATH)
+	var row := LanguageRow.new(settings)
+	add_child_autofree(row)
+	var picked := []
+	settings.language_changed.connect(func(code: String) -> void: picked.append(code))
+	for index in row.picker.item_count:
+		if row.picker.get_item_metadata(index) == "fr":
+			row.picker.item_selected.emit(index)
+	assert_eq(picked, ["fr"])
+	var reloaded := GameSettings.new()
+	reloaded.load_from(PATH)
+	assert_eq(reloaded.language, "fr")
+
+
+func test_the_picker_lists_each_language_by_its_own_name():
+	var row := LanguageRow.new(null)
+	add_child_autofree(row)
+	assert_eq(row.picker.item_count, GameLanguage.NAMES.size())
+	assert_eq(row.picker.auto_translate_mode, Node.AUTO_TRANSLATE_MODE_DISABLED)
+	GameLanguage.apply("de")
+	row.refresh()
+	assert_eq(row.picker.get_item_text(row.picker.selected), "Deutsch")

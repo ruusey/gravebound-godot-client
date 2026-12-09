@@ -6,6 +6,8 @@ extends RefCounted
 
 ## The JSON is in and the sheets it names are about to be fetched.
 signal tables_loaded
+## The content now reads in `language` (use_language).
+signal language_applied
 
 const DEFAULT_TILE_SPRITE_SIZE := SpriteCache.DEFAULT_SPRITE_SIZE
 const TILE_RENDER_SIZE := 32
@@ -32,6 +34,9 @@ const SUBMERGING_LIQUIDS := ["water", "lava"]
 const TILE_CAPTIONS := {"display_text": "Read"}
 
 var library := ContentLibrary.new()
+## The language the content's text is in, and what put it there.
+var language := GameLanguage.ENGLISH
+var translation := ContentTranslation.new()
 var sprites := SpriteCache.new()
 ## Class artwork, which is involved enough to live on its own.
 var classes_art := ClassSprites.new(library, sprites)
@@ -99,14 +104,39 @@ var _tallest_spill := 0
 ## Content first, then every sheet it refers to. Awaited, because over HTTP
 ## both are requests; against the data repo on disk neither suspends, so the
 ## desktop path stays effectively synchronous through the same call.
-func load_from(source: ContentSource) -> bool:
+func load_from(source: ContentSource, code := GameLanguage.ENGLISH) -> bool:
 	_source = source
 	var loaded: bool = await library.load_from(source)
+	await use_language(code)
 	tables_loaded.emit()
 	levels.parse(library.exp_levels)
 	await sprites.preload_sheets(source, library.sheet_keys())
 	ready = true
 	return loaded
+
+
+## Puts the data service's translation into `code` over the content's English; English
+## itself, or a language with no translations served yet, leaves the English.
+func use_language(code: String) -> void:
+	language = code
+	if code == GameLanguage.ENGLISH or _source == null:
+		translation.reset()
+	else:
+		var entries := await _translations(code)
+		if language != code:
+			return
+		translation.apply(library, entries)
+	language_applied.emit()
+
+
+func _translations(code: String) -> Dictionary:
+	var read: Array = await _source.read(ContentTranslation.catalog_file(code))
+	if int(read[0]) != OK:
+		return {}
+	var parsed: Variant = JSON.parse_string(PackedByteArray(read[1]).get_string_from_utf8())
+	if not parsed is Dictionary or not parsed.get("entries") is Dictionary:
+		return {}
+	return parsed["entries"]
 
 
 func summary() -> String:

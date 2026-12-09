@@ -27,6 +27,7 @@ var controls: ControlsTab
 var scale_row: ScaleRow
 var zoom_row: ScaleRow
 var orbit_row: OrbitSpeedRow
+var language_row: LanguageRow
 var level_rows: Array[LevelRow] = []
 var lighting_flat: Container
 var lighting_25d: Container
@@ -67,6 +68,8 @@ func _ready() -> void:
 	var display := VBoxContainer.new()
 	display.name = "Display"
 	tabs.add_child(display)
+	language_row = LanguageRow.new(settings)
+	display.add_child(language_row)
 	_boxes(display, GameSettings.DISPLAY)
 	scale_row = ScaleRow.new(settings, ScaleRow.UI)
 	display.add_child(scale_row)
@@ -143,6 +146,8 @@ func refresh() -> void:
 		scale_row.refresh()
 	if orbit_row != null:
 		orbit_row.refresh()
+	if language_row != null:
+		language_row.refresh()
 	for row in level_rows:
 		row.refresh()
 	if lighting_25d != null:

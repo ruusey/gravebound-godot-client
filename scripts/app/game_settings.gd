@@ -13,6 +13,8 @@ extends RefCounted
 ## or a scripted render always sees the defaults and never touches the file.
 
 signal changed
+## The player picked another language (set_language).
+signal language_changed(code: String)
 
 const DEFAULT_PATH := "user://settings.cfg"
 const SECTION := "settings"
@@ -87,6 +89,8 @@ var ui_scale := 0.0
 var world_zoom := 0.0
 ## How fast the 2.5D camera turns, as a multiple of its default rate (OrbitSpeedRow).
 var orbit_speed := 1.0
+## The language the player picked; "" until they pick one, which follows Steam or the system.
+var language := ""
 var _values := {}
 var _levels := {}
 var _panels := {}
@@ -140,6 +144,7 @@ func load_from(file_path: String) -> void:
 		world_zoom = float(file.get_value(SECTION, "world_zoom", 0.0))
 		sound_volume = float(file.get_value(SECTION, "sound_volume", sound_volume))
 		orbit_speed = float(file.get_value(SECTION, "orbit_speed", orbit_speed))
+		language = String(file.get_value(SECTION, "language", ""))
 		for action in file.get_section_keys(KEYS) if file.has_section(KEYS) else []:
 			keys[action] = int(file.get_value(KEYS, action, 0))
 		for panel in file.get_section_keys(PANELS) if file.has_section(PANELS) else []:
@@ -160,12 +165,21 @@ func save() -> void:
 	file.set_value(SECTION, "world_zoom", world_zoom)
 	file.set_value(SECTION, "sound_volume", sound_volume)
 	file.set_value(SECTION, "orbit_speed", orbit_speed)
+	file.set_value(SECTION, "language", language)
 	var keys := KeyBindings.custom()
 	for action in keys:
 		file.set_value(KEYS, action, keys[action])
 	for panel in _panels:
 		file.set_value(PANELS, panel, _panels[panel])
 	file.save(path)
+
+
+func set_language(code: String) -> void:
+	if code == language:
+		return
+	language = code
+	save()
+	language_changed.emit(code)
 
 
 ## Whether a panel was folded by choice; `otherwise` when nothing was chosen.
