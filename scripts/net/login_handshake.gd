@@ -38,10 +38,12 @@ static func client_version() -> String:
 	return String(ProjectSettings.get_setting("application/config/version", "dev"))
 
 
-## Which builds this one is held to: a desktop client must match the latest release
-## (its updater installs that at once), a web client the build /play serves.
+## Which builds this one is held to: a desktop or Steam client must match the latest
+## release (the updater or Steam installs that), a web client the build /play serves.
 static func client_platform() -> String:
-	return "web" if OS.has_feature("web") else "desktop"
+	if OS.has_feature("web"):
+		return "web"
+	return "steam" if SteamClient.is_steam_build() else "desktop"
 
 
 ## The body is a ServerCommandMessage: the word after the slash and the

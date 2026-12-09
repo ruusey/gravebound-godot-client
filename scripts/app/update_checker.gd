@@ -40,9 +40,10 @@ var _latest := {}
 var _locked := false
 
 
-## Kick off the check. Safe to call unconditionally -- it self-gates on web/dev.
+## Kick off the check. Safe to call unconditionally -- it self-gates on web/dev,
+## and on Steam, which updates the game itself.
 func check() -> void:
-	if OS.has_feature("web"):
+	if OS.has_feature("web") or SteamClient.is_steam_build():
 		return
 	var current := String(ProjectSettings.get_setting("application/config/version", ""))
 	if current.is_empty() or current == "dev":
@@ -59,21 +60,30 @@ func check() -> void:
 
 ## The server refused our login as out of date. The web build updates by
 ## reloading the page (every /play file is served no-cache, so the reload is the
-## new build); a desktop build runs the release check, which locks on finding it.
+## new build); the Steam build quits so Steam can download it; a desktop build
+## runs the release check, which locks on finding it.
 func require_update(reason: String) -> void:
 	if _locked:
 		return
-	if not OS.has_feature("web"):
+	if SteamClient.is_steam_build():
+		_require_restart(reason, "Quit", get_tree().quit)
+	elif OS.has_feature("web"):
+		_require_restart("%s\n\nReload to get the new version." % reason, "Reload",
+			func() -> void: JavaScriptBridge.eval("window.location.reload()"))
+	else:
 		check()
-		return
+
+
+## A dialog with one way out, `action`; there is no going back into the game.
+func _require_restart(text: String, button: String, action: Callable) -> void:
 	_dialog = AcceptDialog.new()
 	_dialog.title = "Update required"
-	_dialog.dialog_text = "%s\n\nReload to get the new version." % reason
+	_dialog.dialog_text = text
 	_dialog.exclusive = true
 	_dialog.unresizable = true
 	_dialog.dialog_close_on_escape = false
-	_dialog.get_ok_button().text = "Reload"
-	_dialog.confirmed.connect(func() -> void: JavaScriptBridge.eval("window.location.reload()"))
+	_dialog.get_ok_button().text = button
+	_dialog.confirmed.connect(action)
 	# There is nothing to go back to: closing it just shows it again.
 	_dialog.close_requested.connect(func() -> void: _dialog.popup_centered(Vector2i(480, 220)))
 	_locked = true

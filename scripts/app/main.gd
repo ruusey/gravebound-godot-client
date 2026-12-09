@@ -41,6 +41,8 @@ var _data_service: DataService
 var _http: HttpBackend
 var _startup: StartupTrace
 var _updater: UpdateChecker
+## The Steam API in the Steam build; null in every other build.
+var _steam: SteamClient
 
 
 func _ready() -> void:
@@ -84,6 +86,7 @@ func _ready() -> void:
 	_data_service = DataService.new()
 	_data_service.base_url = ServerAddress.data_url(config)
 	add_child(_data_service)
+	_steam = SteamLaunch.start(self)
 	_http = GodotHttpBackend.new(self)
 	game_data.guild_badges.fetch = func(path: String) -> Array:
 		var raw: Array = await _http.perform(HTTPClient.METHOD_GET, _data_service.base_url + path, PackedStringArray(), "")

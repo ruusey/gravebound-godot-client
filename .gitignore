@@ -13,3 +13,6 @@ __pycache__/
 *.pyc
 
 
+
+# Steam: names the app when the game is run outside Steam during development.
+steam_appid.txt
