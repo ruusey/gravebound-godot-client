@@ -879,21 +879,24 @@ func _place_entities(centre: Vector2) -> int:
 			if outlined != texture:
 				texture = outlined
 				pad = OutlinedTextures.PAD
+		# Every player and enemy standing in water or lava has its legs under the surface.
+		var wades: bool = (item["kind"] == "players" or item["kind"] == "enemies") and state.tiles.wades(pos, int(size))
 		used = _place(used, texture, ground,
 			draw.y, draw.x, size, bool(item["flip"]), item.get("modulate", Color.WHITE),
-			item.get("rotation", NAN), pad, on_hitbox)
+			item.get("rotation", NAN), pad, on_hitbox, wades)
 		_set_glow(_entities[used - 1], item.get("glow", LootArt.NO_GLOW), size, ground)
 	return used
 
 
 func _place(index: int, texture: Texture2D, xz: Vector2, height: float, width: float,
-		cell: float, flip: bool, modulate: Color, heading: float, pad := 0, on_hitbox := false) -> int:
+		cell: float, flip: bool, modulate: Color, heading: float, pad := 0, on_hitbox := false,
+		wades := false) -> int:
 	while _entities.size() <= index:
 		var made := _new_billboard()
 		BodyStencil.attach(made)
 		_sprite_root.add_child(made)
 		_entities.append(made)
-	_configure(_entities[index], texture, xz, height, width, cell, flip, modulate, heading, pad, on_hitbox)
+	_configure(_entities[index], texture, xz, height, width, cell, flip, modulate, heading, pad, on_hitbox, wades)
 	return index + 1
 
 
@@ -938,9 +941,10 @@ func _new_billboard() -> Sprite3D:
 ## `pad` is the clear border an outlined copy adds round the art (OutlinedTextures):
 ## the art inside it is what is sized and stood on the ground.
 ## `on_hitbox` draws the art centred on `xz` on screen instead (see _hitbox_stand).
+## `wades` sinks a camera-facing body into the liquid it stands in (see _wading_cut).
 func _configure(sprite: Sprite3D, texture: Texture2D, xz: Vector2, height: float,
 		width: float, cell: float, flip: bool, modulate: Color, heading := NAN, pad := 0,
-		on_hitbox := false) -> void:
+		on_hitbox := false, wades := false) -> void:
 	var tex_h := float(texture.get_height() - pad * 2)
 	var tex_w := float(texture.get_width() - pad * 2)
 	var ground := Vector3(xz.x, 0.0, xz.y)
@@ -976,7 +980,18 @@ func _configure(sprite: Sprite3D, texture: Texture2D, xz: Vector2, height: float
 		# The quad is centred on the art (the border is even), so a lift of half its
 		# height puts the art's bottom row, not the border under it, on the ground;
 		# a hitbox body's node is already where its centre belongs.
-		sprite.offset = Vector2(-side if flip else side, 0.0 if on_hitbox else tex_h * 0.5)
+		var lift := 0.0 if on_hitbox else tex_h * 0.5
+		var cut := _wading_cut(texture, tex_h, height, cell, pad) if wades else 0.0
+		sprite.region_enabled = cut > 0.0
+		if cut > 0.0:
+			# The bottom rows (the border under the art, then `cut` rows of it) go,
+			# and the quad shrinks to what is left. Re-centring it there keeps its
+			# bottom edge where the art's feet were, so the top drops by `cut`: the
+			# body sits low with its legs under the surface.
+			sprite.region_rect = Rect2(0.0, 0.0, float(texture.get_width()),
+				float(texture.get_height()) - pad - cut)
+			lift += (pad - cut) * 0.5
+		sprite.offset = Vector2(-side if flip else side, lift)
 		# Billboarding is render-only, so the node's local axes are world axes.
 		shadow.transform = flat_shadow
 		return
@@ -984,6 +999,7 @@ func _configure(sprite: Sprite3D, texture: Texture2D, xz: Vector2, height: float
 	# where the heading's world direction lands on screen -- the flat view's turn.
 	if sprite.billboard != BaseMaterial3D.BILLBOARD_DISABLED:
 		sprite.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	sprite.region_enabled = false
 	var view := _camera.global_transform.basis
 	var along := view.transposed() * Vector3(cos(heading), 0.0, sin(heading))
 	var basis := view * Basis(Vector3.BACK, -atan2(-along.y, along.x))
@@ -993,6 +1009,16 @@ func _configure(sprite: Sprite3D, texture: Texture2D, xz: Vector2, height: float
 	# The node turns now, so the shadow undoes that to lie flat where it would.
 	flat_shadow.origin -= lift
 	shadow.transform = Transform3D(basis.inverse(), Vector3.ZERO) * flat_shadow
+
+
+## How many of the art's texture rows a wading body loses under the surface: the
+## flat view's Wading.SINK of its cell (of its art, when that is the shorter), so a
+## body drawn at its cell loses the same 30% in both views.
+func _wading_cut(texture: Texture2D, art_rows: float, height: float, cell: float, pad: int) -> float:
+	if height <= 0.0 or art_rows <= 0.0:
+		return 0.0
+	var cut := roundf(Wading.SINK * minf(cell, height) * art_rows / height)
+	return clampf(cut, 0.0, float(texture.get_height() - pad * 2 - 1))
 
 
 ## How world directions on the ground run on screen (y down), from the camera's
