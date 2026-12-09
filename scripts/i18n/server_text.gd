@@ -10,8 +10,19 @@ extends RefCounted
 ## looked up by the hash of their English among every translation in the catalog,
 ## so a boss's line from the enemy data translates the same as the server's own.
 
+## The catalog the game is showing, for UI code that holds no ServerText of its own.
+static var current: ServerText = null
+## Runs of digits a script line was built with ("3 effigies remain."), matched against
+## a template with {0}, {1}... in their places.
+static var _numbers: RegEx = null
+
 ## source hash -> translated text.
 var _by_source := {}
+
+
+## `english` in the chosen language, by its English.
+static func of(english: String) -> String:
+	return english if current == null else current.translated(english)
 
 
 func apply(entries: Dictionary) -> void:
@@ -39,9 +50,41 @@ func shown(english: String, localized: String = "") -> String:
 
 
 func translated(english: String) -> String:
-	if not _has_words(english):
+	if _by_source.is_empty() or not _has_words(english):
 		return english
-	return String(_by_source.get(ContentTranslation.source_hash(english), english))
+	var found: Variant = _by_source.get(ContentTranslation.source_hash(english))
+	if found != null:
+		return String(found)
+	return _translated_with_numbers(english)
+
+
+## Each name in a comma-joined list (a realm's modifiers) translated on its own.
+static func list_of(joined: String) -> String:
+	var parts := joined.split(",")
+	for index in parts.size():
+		var name := parts[index].strip_edges()
+		if name != "":
+			parts[index] = parts[index].replace(name, of(name))
+	return ",".join(parts)
+
+
+func _translated_with_numbers(english: String) -> String:
+	if _numbers == null:
+		_numbers = RegEx.create_from_string("[0-9][0-9,.]*[0-9]|[0-9]")
+	var matches := _numbers.search_all(english)
+	if matches.is_empty():
+		return english
+	var template := ""
+	var values := {}
+	var at := 0
+	for index in matches.size():
+		var number: RegExMatch = matches[index]
+		template += english.substr(at, number.get_start() - at) + "{%d}" % index
+		values[str(index)] = number.get_string()
+		at = number.get_end()
+	template += english.substr(at)
+	var found: Variant = _by_source.get(ContentTranslation.source_hash(template))
+	return english if found == null else String(found).format(values)
 
 
 ## The text of one node, or null when it cannot be filled.

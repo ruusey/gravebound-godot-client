@@ -205,3 +205,35 @@ func test_only_the_game_lines_are_translated_not_player_chat():
 	assert_true(ChatLog.from_game({"from": ChatLog.SYSTEM}))
 	assert_true(ChatLog.from_game({"from": ChatLog.EVENT}))
 	assert_false(ChatLog.from_game({"from": "Ana", "to": "Player", "message": "DODGE"}))
+	assert_true(ChatLog.addressed_to({"from": "Training Dummy", "to": "Ana"}, "Ana"))
+	assert_false(ChatLog.addressed_to({"from": "Bo", "to": "Player"}, "Ana"))
+	assert_false(ChatLog.addressed_to({"from": "Bo", "to": ""}, ""))
+
+
+func test_a_script_line_built_with_numbers_matches_its_numbered_template():
+	var text := ServerText.new()
+	text.apply({"server-text.json:c:text": {"source": ContentTranslation.source_hash("{0} effigies remain."),
+		"text": "Quedan {0} efigies."}})
+	assert_eq(text.translated("3 effigies remain."), "Quedan 3 efigies.")
+	assert_eq(text.translated("12 spore pods remain."), "12 spore pods remain.")
+
+
+func test_ui_code_reaches_the_shown_catalog_through_of():
+	var before := ServerText.current
+	ServerText.current = _server_text()
+	assert_eq(ServerText.of("DODGE"), "ESQUIVA")
+	assert_eq(ServerText.list_of("DODGE, Ashen Wastes, Unknown"), "ESQUIVA, Páramo Ceniciento, Unknown")
+	ServerText.current = null
+	assert_eq(ServerText.of("DODGE"), "DODGE")
+	ServerText.current = before
+
+
+func test_an_interaction_failure_is_rebuilt_from_its_template():
+	var state := RealmState.new()
+	state.server_text.apply({"server-text.json:d:text": {
+		"source": ContentTranslation.source_hash("{player}'s party is full."),
+		"text": "El grupo de {player} está lleno."}})
+	state.apply_packet("InteractionPacket", {"kind": Interaction.Kind.PARTY, "event": Interaction.Event.FAILED,
+		"otherName": "", "detail": "Ana's party is full.",
+		"localized": JSON.stringify({"t": "{player}'s party is full.", "a": {"player": "Ana"}})})
+	assert_eq(state.interactions.notices.back()["text"].contains("El grupo de Ana está lleno."), true)

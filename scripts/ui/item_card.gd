@@ -31,11 +31,12 @@ const ARCHETYPE_LABELS := {1: "Sword", 2: "Axe", 3: "Hammer", 10: "Dagger", 11: 
 static func lines(item: Dictionary, content: GameData = null, viewer := {}) -> Array:
 	var definition := {} if content == null else content.item_definition(int(item.get("itemId", -1)))
 	var rarity := ForgeRules.rarity(item)
-	var out: Array = [[str(item.get("name", definition.get("name", "Unknown Item"))), ItemTooltip.RARITY_COLOURS[rarity]]]
+	var out: Array = [[ServerText.of(str(item.get("name", definition.get("name", "Unknown Item")))),
+		ItemTooltip.RARITY_COLOURS[rarity]]]
 	out.append([" - ".join(_subtitle(item, rarity, content)), MUTED])
 	if content != null and viewer.has("class_id"):
 		out.append(compatibility(item, definition, int(viewer["class_id"]), content))
-	var description := str(item.get("description", definition.get("description", "")))
+	var description := ServerText.of(str(item.get("description", definition.get("description", ""))))
 	if description != "":
 		out.append([description, BODY])
 	var damage: Dictionary = item.get("damage", {})

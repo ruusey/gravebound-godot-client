@@ -131,7 +131,7 @@ func apply_global_positions(data: Dictionary) -> void:
 func apply_purification(data: Dictionary) -> void:
 	realm = {"progress": int(data.get("progress", 0)), "goal": int(data.get("goal", 0)),
 		"difficulty": float(data.get("difficulty", 0.0)), "tier": int(data.get("tier", 0)),
-		"modifiers": String(data.get("modifiers", ""))}
+		"modifiers": ServerText.list_of(String(data.get("modifiers", "")))}
 
 
 ## SYSTEM's "Hop mode: ON|OFF", or from EVENT_MARKER `ADD|eventId|bossId|x|y|name`
@@ -148,7 +148,7 @@ func apply_text(data: Dictionary) -> void:
 		markers[parts[2]] = {
 			"event_id": int(parts[1]),
 			"position": Vector2(parts[3].to_float(), parts[4].to_float()),
-			"name": "|".join(parts.slice(5)),
+			"name": ServerText.of("|".join(parts.slice(5))),
 			"seen_ms": int(_clock.call()),
 		}
 	elif parts[0] == "REMOVE" and parts.size() >= 2:

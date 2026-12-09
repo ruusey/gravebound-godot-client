@@ -141,7 +141,7 @@ func apply_packet(name: String, data: Dictionary) -> void:
 			texts.apply_text_effect(data, entities, projectiles, local)
 			hit_burst.consider(data, entities, projectiles, local, settings)
 		"TextPacket":
-			if ChatLog.from_game(data):
+			if ChatLog.from_game(data) or ChatLog.addressed_to(data, local.name):
 				data["message"] = server_text.shown(String(data.get("message", "")),
 					String(data.get("localized", "")))
 			for listener in [chat, bubbles, transition, minimap]:
@@ -171,6 +171,9 @@ func apply_packet(name: String, data: Dictionary) -> void:
 		"OpenExchangeMarketPacket":
 			market.apply_open(data, local.id)
 		"InteractionPacket":
+			var localized := String(data.get("localized", ""))
+			if int(data.get("event", -1)) == Interaction.Event.FAILED or localized != "":
+				data["detail"] = server_text.shown(String(data.get("detail", "")), localized)
 			interactions.apply(data)
 		"AcceptTradeRequestPacket", "UpdateTradePacket", \
 				"UpdatePlayerTradeSelectionPacket":
@@ -193,8 +196,8 @@ func apply_packet(name: String, data: Dictionary) -> void:
 			social.apply(data)
 		"TutorialCardPacket":
 			card = {
-				"header": String(data.get("header", "")),
-				"text": String(data.get("text", "")),
+				"header": server_text.translated(String(data.get("header", ""))),
+				"text": server_text.translated(String(data.get("text", ""))),
 				"until_ms": Time.get_ticks_msec() + int(data.get("durationMs", 0)),
 			}
 

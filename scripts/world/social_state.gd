@@ -40,7 +40,7 @@ func apply(data: Dictionary) -> void:
 			"class_id": int(row.get("classId", 0)),
 			"level": int(row.get("level", 0)),
 			"dye_id": int(row.get("dyeId", 0)),
-			"location": String(row.get("location", "")),
+			"location": ServerText.of(String(row.get("location", ""))),
 			"equipment": (row.get("equipment", []) as Array).map(
 				func(id) -> Dictionary: return {"itemId": int(id)}),
 		}

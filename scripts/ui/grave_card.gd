@@ -35,7 +35,7 @@ static func facts(grave: Dictionary, content: GameData) -> Array:
 	lines.append("%s  -  %s" % [cls, maxed] if cls != "" else maxed)
 	var killer := String(grave.get("killedBy", ""))
 	if killer != "":
-		lines.append("Killed by %s" % killer)
+		lines.append(TranslationServer.translate("Killed by %s") % ServerText.of(killer))
 	var blow := int(grave.get("killingBlow", 0))
 	if blow > 0:
 		lines.append("Final blow: %d damage" % blow)

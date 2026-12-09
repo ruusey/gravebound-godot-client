@@ -4,7 +4,7 @@
 #   python3 tools/gen_schema.py <java-src-root>
 #
 # Source tree : C:\Users\ruuse\Documents\GitHub\gravebound\src
-# Generated   : 2026-12-09 15:37:42Z
+# Generated   : 2026-12-09 17:53:49Z
 # Packets     : 64
 # Entities    : 24
 #
@@ -298,6 +298,7 @@ const PACKETS := {
 		["otherName", "string", false],
 		["detail", "string", false],
 		["durationMs", "int", false],
+		["localized", "string", false],
 	],
 	"InvestSkillPointPacket": [
 		["slot", "byte", false],

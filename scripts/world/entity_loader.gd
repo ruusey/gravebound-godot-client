@@ -59,13 +59,13 @@ static func apply(registry: EntityRegistry, data: Dictionary, now: float) -> int
 		var portal := registry.upsert(registry.portals, int(wire.get("id", 0)), -1)
 		portal["portal_id"] = int(wire.get("portalId", 0))
 		portal["to_realm_id"] = int(wire.get("toRealmId", 0))
-		portal["label"] = wire.get("targetLabel", "")
+		portal["label"] = ServerText.of(String(wire.get("targetLabel", "")))
 		portal["difficulty"] = float(wire.get("targetDifficulty", 0.0))
 		portal["tier"] = int(wire.get("targetTier", 0))
 		portal["player_count"] = int(wire.get("targetPlayerCount", 0))
 		portal["purified"] = int(wire.get("targetPurificationProgress", 0))
 		portal["goal"] = int(wire.get("targetPurificationGoal", 0))
-		portal["modifiers"] = String(wire.get("targetModifiers", ""))
+		portal["modifiers"] = ServerText.list_of(String(wire.get("targetModifiers", "")))
 		registry.snapshot_from_wire(portal, wire, now)
 	return rare_spotted
 

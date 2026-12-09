@@ -124,6 +124,7 @@ func load_from(source: ContentSource, code := GameLanguage.ENGLISH) -> bool:
 ## yet, leaves the English.
 func use_language(code: String) -> void:
 	language = code
+	ServerText.current = server_text
 	if code == GameLanguage.ENGLISH or _source == null:
 		translation.reset()
 		interface_text.remove()

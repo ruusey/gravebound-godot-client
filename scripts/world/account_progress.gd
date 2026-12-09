@@ -61,6 +61,8 @@ func apply(name: String, data: Dictionary, local_id: int) -> void:
 			var parsed: Variant = reader.data if reader.parse(String(data.get("json", ""))) == OK else null
 			var list: Variant = parsed.get("quests") if parsed is Dictionary else null
 			quests = list if list is Array else []
+			for quest in quests:
+				_translate_quest(quest)
 		"WardrobeStatePacket":
 			var reader := JSON.new()
 			var parsed: Variant = reader.data if reader.parse(String(data.get("json", ""))) == OK else null
@@ -114,3 +116,17 @@ func objective_complete(type: String) -> bool:
 ## A quest's status, with the web's default for one that names none.
 static func status_of(quest: Dictionary) -> String:
 	return String(quest.get("status", AVAILABLE)).to_upper()
+
+
+## The quest's wording arrives in English from the server; the data service translated it.
+static func _translate_quest(quest: Variant) -> void:
+	if not quest is Dictionary:
+		return
+	for field in ["name", "desc", "cat"]:
+		if quest.get(field) is String:
+			quest[field] = ServerText.of(quest[field])
+	var objectives: Variant = quest.get("objectives")
+	if objectives is Array:
+		for objective in objectives:
+			if objective is Dictionary and objective.get("label") is String:
+				objective["label"] = ServerText.of(objective["label"])

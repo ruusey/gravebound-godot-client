@@ -84,6 +84,12 @@ static func from_game(data: Dictionary) -> bool:
 	return from == SYSTEM or from == EVENT or String(data.get("localized", "")) != ""
 
 
+## Whether a line names `name` as its recipient: a script's NPC speaking to one
+## player. A player's chat line carries the sender's chat role there instead.
+static func addressed_to(data: Dictionary, name: String) -> bool:
+	return name != "" and String(data.get("to", "")) == name
+
+
 static func is_system(line: Dictionary) -> bool:
 	return String(line.get("from", "")) == SYSTEM
 
