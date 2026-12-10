@@ -28,6 +28,8 @@ const PROP_TILE := 120
 const SHALLOW_WATER_TILE := 5
 ## A floor that burns: damaging, and (like every shipped lava tile) slowing too.
 const LAVA_TILE := 25
+## BlobMan's Radioactive Slime, a glowing pool you wade in.
+const SLIME_TILE := 668
 const ROCK_TILE := 21
 ## A square wall -- 8x8, no front face of its own -- which is what the
 ## side-bands are for.
@@ -38,7 +40,7 @@ const TALL_WALL_TILE := 593
 
 static func names() -> Array:
 	return ["terrain", "entities", "ysort", "bullets", "collision", "overlap",
-		"walk_left", "walk_right", "walk_up", "walk_down", "walls", "feather", "effects", "walldepth", "shadows", "attack_left", "attack_right", "attack_up", "spin", "portals", "transition", "transition_named", "damage", "damage_fading", "chat", "death", "wading", "inventory", "abilities", "potion_storage", "fame_store", "forge", "minimap", "trails", "login", "exchange_market", "wall_bands", "effects_cast", "effects_generic", "effects_holy", "effects_dark", "effects_arcane", "effects_knight", "effects_rogue", "effects_trapper", "effects_heavy", "trade", "player_hud", "party", "nearby", "item_card", "options", "options_controls", "options_graphics", "masteries", "dev_overlay", "blind", "dyes", "quests", "quest_stars", "login_delete", "login_stats", "terms", "how_to", "leaderboard", "loot_preview", "minimap_hop", "billboards", "chunk_seams", "tall_walls", "shores", "vault", "touch_phone", "quest_complete", "companions", "phone_play", "phone_bag", "phone_menu", "phone_chat", "phone_map", "phone_loot", "phone_loot_bag", "login_account", "wall_plus", "buy_fame", "buy_fame_waiting", "auto_fire", "grave"]
+		"walk_left", "walk_right", "walk_up", "walk_down", "walls", "feather", "effects", "walldepth", "shadows", "attack_left", "attack_right", "attack_up", "spin", "portals", "transition", "transition_named", "damage", "damage_fading", "chat", "death", "wading", "inventory", "abilities", "potion_storage", "fame_store", "forge", "minimap", "trails", "login", "exchange_market", "wall_bands", "effects_cast", "effects_generic", "effects_holy", "effects_dark", "effects_arcane", "effects_knight", "effects_rogue", "effects_trapper", "effects_heavy", "trade", "player_hud", "party", "nearby", "item_card", "options", "options_controls", "options_graphics", "masteries", "dev_overlay", "blind", "dyes", "quests", "quest_stars", "login_delete", "login_stats", "terms", "how_to", "leaderboard", "loot_preview", "minimap_hop", "billboards", "chunk_seams", "tall_walls", "shores", "slime", "vault", "touch_phone", "quest_complete", "companions", "phone_play", "phone_bag", "phone_menu", "phone_chat", "phone_map", "phone_loot", "phone_loot_bag", "login_account", "wall_plus", "buy_fame", "buy_fame_waiting", "auto_fire", "grave"]
 
 
 ## A second step, applied after the first rendered frame, for scenarios whose
@@ -127,6 +129,7 @@ static func apply(name: String, state: RealmState) -> void:
 		"chunk_seams": _chunk_seams(state)
 		"tall_walls": _tall_walls(state)
 		"shores": _shores(state)
+		"slime": _slime(state)
 		"buy_fame", "buy_fame_waiting", "leaderboard": _entities(state)
 		# The login screen: no realm at all, the capture raises the screen itself.
 		"login", "login_dungeon", "login_overworld", "login_account", "login_delete", "login_stats", "terms", "how_to": pass
@@ -1298,6 +1301,25 @@ static func _shores(state: RealmState) -> void:
 	state.local.id = 1
 	state.local.position = Vector2(-16, -16)
 	state.apply_packet("LoadPacket", {"players": [_player(1, "Ruu", Vector2(-16, 200), 0)]})
+
+
+## A round pool of glowing slime, as a sticky bomb leaves it, and a strip of it, as a
+## slime wave trails it, on grass, with us wading in the pool.
+static func _slime(state: RealmState) -> void:
+	var tiles: Array = []
+	for x in range(-16, 17):
+		for y in range(-12, 13):
+			var tile_id := GRASS_TILE
+			var pool := Vector2(x + 4, y)
+			if pool.length() < 3.6 + 0.6 * sin(3.0 * pool.angle() + 0.5):
+				tile_id = SLIME_TILE
+			if x >= 3 and x <= 12 and y >= -2 and y <= 0:
+				tile_id = SLIME_TILE
+			tiles.append({"tileId": tile_id, "layer": 0, "xIndex": y, "yIndex": x})
+	state.apply_packet("LoadMapPacket", _map(tiles))
+	state.local.id = 1
+	state.local.position = Vector2(-144, 0)
+	state.apply_packet("LoadPacket", {"players": [_player(1, "Ruu", Vector2(-144, 0), 0)]})
 
 
 ## The server's top five as the Menu's Leaderboard lists them, fame and

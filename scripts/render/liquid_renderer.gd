@@ -1,7 +1,7 @@
 class_name LiquidRenderer
 extends TileRenderer
 
-## Water and lava in their own chunk-cached layer, animated entirely by a shader.
+## Water, lava and slime in their own chunk-cached layer, animated entirely by a shader.
 ##
 ## A subclass of TileRenderer so it inherits the ground's chunk caching and camera
 ## culling -- the cells are drawn ONCE and kept, and the GPU animates them from TIME
@@ -25,9 +25,12 @@ const LIQUID := 2
 
 ## A shoreless liquid cell (no land neighbours, or any lava cell). The shader's shore
 ## branch is gated on the red/green mask, which is zero here, so blue/alpha are free --
-## alpha carries the water(0)/lava(1) flag that drives the animation from data.liquid.
+## alpha carries the water(0)/slime(0.5)/lava(1) flag that picks the animation from
+## data.liquid. A shore cell with no lip (blue zero) carries the same flag.
 const NO_SHORE_WATER := Color(0.0, 0.0, 1.0, 0.0)
 const NO_SHORE_LAVA := Color(0.0, 0.0, 1.0, 1.0)
+const SLIME_FLAG := 0.5
+const NO_SHORE_SLIME := Color(0.0, 0.0, 1.0, SLIME_FLAG)
 ## Two lips further apart than this (RGB, 0-1) are different ground.
 const MIXED_LIPS := 0.12
 
@@ -35,8 +38,9 @@ const MIXED_LIPS := 0.12
 var _liquid_key := []
 ## land id * 65536 + liquid id -> _lip()
 var _lips := {}
-## liquid id -> whether it is lava, which keeps its plain edge: shores are water's.
-var _lava := {}
+## liquid id -> its data.liquid kind. Lava keeps its plain edge, slime draws its own
+## rim and every other liquid takes water's shore.
+var _kinds := {}
 
 
 func _init() -> void:
@@ -56,7 +60,7 @@ func refresh() -> void:
 	if tiles.cleared or _liquid_key != key:
 		chunks.drop_all()
 		_lips.clear()
-		_lava.clear()
+		_kinds.clear()
 		_liquid_key = key
 	if not tiles.changed_cells.is_empty():
 		chunks.mark(tiles.changed_cells)   # mark only; the ground layer clears them
@@ -107,11 +111,15 @@ func paint_cells(canvas: CanvasItem, own: Rect2i) -> Dictionary:
 						sides |= 1 << i
 					if kinds[at + CORNER_STEPS[i] * width + CORNER_STEPS[i + 4]] == LAND:
 						corners |= 1 << i
-				# Lava never gets a shore (its edge stays plain); a shoreless water cell
-				# carries the water flag; otherwise water builds its shore band.
+				# Lava never gets a shore (its edge stays plain); slime carries its flag and
+				# just the land sides, from which it draws its own rim; a shoreless water
+				# cell carries the water flag; otherwise water builds its shore band.
+				var kind := _kind(tile_id)
 				var shore: Color
-				if _is_lava(tile_id):
+				if kind == "lava":
 					shore = NO_SHORE_LAVA
+				elif kind == "slime":
+					shore = Color(sides / 15.0, corners / 15.0, 0.0, SLIME_FLAG) if sides or corners else NO_SHORE_SLIME
 				elif sides == 0 and corners == 0:
 					shore = NO_SHORE_WATER
 				else:
@@ -138,7 +146,7 @@ func _shore(base: Dictionary, cell: Vector2i, liquid_id: int, sides: int, corner
 		elif tile_id != land and not mixed:
 			mixed = _distance(_lip(tile_id, liquid_id), _lip(land, liquid_id)) > MIXED_LIPS
 	if mixed:
-		return Color(sides / 15.0, corners / 15.0, 0.0, 1.0)
+		return Color(sides / 15.0, corners / 15.0, 0.0, 0.0)
 	var lip := _lip(land, liquid_id)
 	var red := maxi(roundi(lip.r * 31.0), 1)
 	var green := roundi(lip.g * 63.0)
@@ -165,7 +173,7 @@ func _lip(land: int, liquid_id: int) -> Color:
 	return lip
 
 
-func _is_lava(liquid_id: int) -> bool:
-	if not _lava.has(liquid_id):
-		_lava[liquid_id] = content.tile_is_lava(liquid_id)
-	return _lava[liquid_id]
+func _kind(liquid_id: int) -> String:
+	if not _kinds.has(liquid_id):
+		_kinds[liquid_id] = content.liquid_kind(liquid_id)
+	return _kinds[liquid_id]

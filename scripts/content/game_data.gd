@@ -464,6 +464,12 @@ func tile_is_lava(tile_id: int) -> bool:
 	return _liquid_tiles.get(tile_id, "") == "lava"
 
 
+## A liquid tile's data.liquid kind ("water", "lava", "slime", ...), lower case; "" for dry ground.
+func liquid_kind(tile_id: int) -> String:
+	_build_liquids()
+	return _liquid_tiles.get(tile_id, "")
+
+
 func tile_submerges(tile_id: int) -> bool:
 	_build_liquids()
 	return SUBMERGING_LIQUIDS.has(_liquid_tiles.get(tile_id, ""))
