@@ -23,12 +23,26 @@ static func passive_lines(abilities: AbilityCatalog, class_id: int) -> Array:
 		[str(passive.get("description", "")), BODY]]
 
 
+## Statuses the server counts as debuffs (StatusEffectType.DEBUFFS): the
+## Impairment mastery lengthens these on enemies, the Support one everything else on allies.
+const DEBUFF_IDS := [2, 3, 11, 15, 16, 17, 21, 22, 23, 27, 28, 31, 32, 36, 38, 46]
+## Per mastery level, the share a caster mastery adds to buff/debuff durations
+## (PlayerSkillHelper.CASTER_DURATION_PER_LEVEL).
+const CASTER_DURATION_PER_LEVEL := 0.0015
+const SUPPORT_CASTER := 6
+const IMPAIRMENT_CASTER := 7
+
+
 ## `subtitle` leads the second line ("Active - Key 1"); the tags follow it.
+## `mastery_levels` are the caster's mastery levels by the server's ordinal
+## (Mastery.SKILLS); empty when unknown, as for a companion.
 static func ability_lines(abilities: AbilityCatalog, id: int, invested: int, stats: Dictionary,
-		subtitle: String) -> Array:
+		subtitle: String, mastery_levels: Array = []) -> Array:
 	var definition := abilities.ability(id)
 	if definition.is_empty():
 		return []
+	var caster := {"mastery_levels": mastery_levels,
+		"debuff_bonus_ms": _passive_debuff_bonus_ms(abilities.passive(int(definition.get("classId", -1))), stats)}
 	var lines: Array = [[str(definition.get("name", "")), NAME_COLOUR]]
 	var tags := _tags_text(definition)
 	if tags != "":
@@ -43,7 +57,7 @@ static func ability_lines(abilities: AbilityCatalog, id: int, invested: int, sta
 	if upkeep != "":
 		lines.append([upkeep, MANA_COLOUR])
 	for effect in definition.get("effects", []):
-		var effect_text := _effect_text(effect, definition, invested, stats)
+		var effect_text := _effect_text(effect, definition, invested, stats, caster)
 		if effect_text != "":
 			lines.append([effect_text, EFFECT_COLOUR])
 	for scaling in definition.get("scalings", []):
@@ -134,16 +148,16 @@ static func _upkeep_text(definition: Dictionary, invested: int) -> String:
 
 
 ## One effect in words: a status and its duration, a heal, a shield, and so on.
-static func _effect_text(effect: Dictionary, definition: Dictionary, invested: int, stats: Dictionary) -> String:
+## `caster` carries what the duration needs beyond the stats: mastery levels and
+## the class passive's enemy-debuff bonus (see ability_lines).
+static func _effect_text(effect: Dictionary, definition: Dictionary, invested: int, stats: Dictionary,
+		caster: Dictionary = {}) -> String:
 	var kind := str(effect.get("type", "")).to_upper()
 	var target := _target_text(str(effect.get("target", "")))
 	match kind:
 		"STATUS_APPLY":
-			# Total duration at the current rank (base + per-point/per-stat scaling),
-			# so the shown duration equals the real one -- base alone was wrong for
-			# every scaling self-buff and HoT.
-			var duration := (float(effect.get("baseDurationMs", 0))
-				+ _status_duration_bonus(effect, definition, invested, stats)) / 1000.0
+			# The duration the server will actually set at this rank and kit.
+			var duration := _status_duration_ms(effect, definition, invested, stats, caster) / 1000.0
 			var status := _status_name(effect.get("statusId", ""))
 			return TranslationServer.translate("Apply %s%s%s") % [status, (" %.1fs" % duration) if duration > 0 else "", target]
 		"HEAL":
@@ -249,22 +263,49 @@ static func _effect_total(effect: Dictionary, definition: Dictionary, invested: 
 	return total
 
 
-## Extra duration (ms) a status gains at the current rank. Mirrors the server: a
-## SELF status takes every "DURATION" scaling (selfDurationBonusMs); a targeted
-## status (allies/enemies) takes the "STATUS_DURATION_MS" scalings keyed to its
-## own effect index (statusDurationBonusMs).
-static func _status_duration_bonus(effect: Dictionary, definition: Dictionary, invested: int,
-		stats: Dictionary) -> float:
-	var is_self := str(effect.get("target", "")).to_upper() == "SELF"
+## A STATUS_APPLY's duration (ms) as ServerAbilityHelper sets it. Whoever it lands
+## on, it is the base plus every ability-wide "DURATION" scaling plus the
+## "STATUS_DURATION_MS" scalings keyed to its own effect index (each truncated to
+## whole ms, as the server's int casts do). On enemies it also gets the class
+## passive's DEBUFF_DURATION_ENEMY bonus. Then the caster masteries: an ally buff
+## lengthens with Support Caster, an aoe_targeted debuff on enemies with Impairment
+## Caster (a projectile's on-hit debuff does not).
+static func _status_duration_ms(effect: Dictionary, definition: Dictionary, invested: int,
+		stats: Dictionary, caster: Dictionary = {}) -> float:
+	var target := str(effect.get("target", "")).to_upper()
 	var index: int = definition.get("effects", []).find(effect)
-	var bonus := 0.0
+	var ms := float(effect.get("baseDurationMs", 0))
 	for scaling in definition.get("scalings", []):
-		var target := str(scaling.get("target", "")).to_upper()
-		if is_self and target == "DURATION":
-			bonus += _scaling_contribution(scaling, invested, stats)
-		elif target == "STATUS_DURATION_MS" and int(scaling.get("effectIndex", -1)) == index:
-			bonus += _scaling_contribution(scaling, invested, stats)
-	return bonus
+		var kind := str(scaling.get("target", "")).to_upper()
+		if kind == "DURATION" or (kind == "STATUS_DURATION_MS" and int(scaling.get("effectIndex", -1)) == index):
+			ms += int(_scaling_contribution(scaling, invested, stats))
+	var status_text := str(effect.get("statusId", "")).strip_edges()
+	var debuff := status_text.is_valid_int() and DEBUFF_IDS.has(int(status_text))
+	var levels: Array = caster.get("mastery_levels", [])
+	if target == "ENEMIES_HIT":
+		ms += float(caster.get("debuff_bonus_ms", 0))
+		if debuff and _has_tag(definition, "aoe_targeted"):
+			ms = roundf(ms * _caster_multiplier(levels, IMPAIRMENT_CASTER))
+	elif target == "ALLIES_HIT" and not debuff:
+		ms = roundf(ms * _caster_multiplier(levels, SUPPORT_CASTER))
+	return ms
+
+
+static func _caster_multiplier(levels: Array, ordinal: int) -> float:
+	var level := int(levels[ordinal]) if ordinal < levels.size() else 0
+	return 1.0 + level * CASTER_DURATION_PER_LEVEL
+
+
+## The class passive's DEBUFF_DURATION_ENEMY bonus (ms): whole seconds of its
+## source stat over its divisor, as PassiveModifierHelper computes it.
+static func _passive_debuff_bonus_ms(passive: Dictionary, stats: Dictionary) -> int:
+	var ms := 0
+	for modifier in passive.get("modifiers", []):
+		if str(modifier.get("type", "")).to_upper() != "DEBUFF_DURATION_ENEMY":
+			continue
+		var divisor := int(modifier.get("divisor", 1))
+		ms += (int(stats.get(str(modifier.get("sourceStat", "")).to_lower(), 0)) / (divisor if divisor != 0 else 1)) * 1000
+	return ms
 
 
 ## The scalings of `target` keyed to effect `index`, summed at the current rank.
@@ -277,10 +318,22 @@ static func _indexed_bonus(definition: Dictionary, index: int, target: String, i
 	return bonus
 
 
-## How much a scaling adds right now: the stat (or invested points) times the
-## coefficient. Linear only -- the server's other curves aren't previewed.
+## How much a scaling adds right now, by its curve and cap as ScalingCurve.apply
+## computes it: LINEAR (stat x coeff, held to cap), DIMINISHING (saturates at cap),
+## THRESHOLD (coeff once stat reaches cap), LINEAR_THRESHOLD (coeff per point above cap).
 static func _scaling_contribution(scaling: Dictionary, invested: int, stats: Dictionary) -> float:
-	return _stat_value(str(scaling.get("stat", "")), invested, stats) * _coeff(scaling, invested)
+	var stat := _stat_value(str(scaling.get("stat", "")), invested, stats)
+	var coeff := _coeff(scaling, invested)
+	var cap := float(scaling.get("cap", 0))
+	match str(scaling.get("curve", "LINEAR")).strip_edges().to_upper():
+		"DIMINISHING":
+			return stat * coeff if cap <= 0.0 else cap * (1.0 - exp(-stat * coeff / cap))
+		"THRESHOLD":
+			return coeff if stat >= cap else 0.0
+		"LINEAR_THRESHOLD":
+			return coeff * maxf(0.0, stat - cap)
+	var raw := stat * coeff
+	return cap if cap > 0.0 and raw > cap else raw
 
 
 ## The coefficient at the invested points: coeff + coeffPerSkillPoint per point, as the server reads it.

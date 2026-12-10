@@ -65,3 +65,44 @@ func test_a_ground_field_names_its_length_damage_and_status():
 		{"stat": "SKILL_POINTS", "coeff": 600, "target": "STATUS_DURATION_MS", "effectIndex": 0}]}
 	assert_eq(AbilityDescriber._effect_text(definition["effects"][0], definition, 2, {"dex": 40}),
 		"Field 4.2s: enemies inside take 130 damage per second and get Slow")
+
+
+func test_an_ally_buff_lasts_its_base_plus_every_duration_scaling():
+	# Paladin Fortify: 1s + 20 ms per WIS + 1s per point, on the party.
+	var definition := {"effects": [{"type": "STATUS_APPLY", "statusId": "1", "target": "ALLIES_HIT",
+		"baseDurationMs": 1000}], "scalings": [
+		{"stat": "WIS", "coeff": 20, "target": "DURATION"},
+		{"stat": "SKILL_POINTS", "coeff": 1000, "target": "DURATION"}]}
+	assert_string_contains(AbilityDescriber._effect_text(definition["effects"][0], definition, 5, {"wis": 75}),
+		" 7.5s")
+
+
+func test_support_mastery_lengthens_ally_buffs_but_not_self_ones():
+	var definition := {"effects": [
+		{"type": "STATUS_APPLY", "statusId": "30", "target": "ALLIES_HIT", "baseDurationMs": 10000},
+		{"type": "STATUS_APPLY", "statusId": "18", "target": "SELF", "baseDurationMs": 10000}], "scalings": []}
+	var levels := [0, 0, 0, 0, 0, 0, 40, 0, 0]
+	assert_eq(AbilityDescriber._status_duration_ms(definition["effects"][0], definition, 0, {},
+		{"mastery_levels": levels}), 10600.0, "+0.15% a level")
+	assert_eq(AbilityDescriber._status_duration_ms(definition["effects"][1], definition, 0, {},
+		{"mastery_levels": levels}), 10000.0)
+
+
+func test_an_aoe_debuff_takes_the_passive_bonus_and_impairment_mastery():
+	var definition := {"tags": ["aoe_targeted"], "effects": [
+		{"type": "STATUS_APPLY", "statusId": "21", "target": "ENEMIES_HIT", "baseDurationMs": 2000}],
+		"scalings": [{"stat": "SKILL_POINTS", "coeff": 200, "target": "DURATION"}]}
+	var caster := {"mastery_levels": [0, 0, 0, 0, 0, 0, 0, 20, 0], "debuff_bonus_ms": 1000}
+	# (2000 + 3 x 200 + 1000) x 1.03
+	assert_eq(AbilityDescriber._status_duration_ms(definition["effects"][0], definition, 3, {}, caster), 3708.0)
+
+
+func test_a_passive_debuff_bonus_is_whole_seconds_of_its_stat():
+	var passive := {"modifiers": [{"type": "DEBUFF_DURATION_ENEMY", "sourceStat": "WIS", "divisor": 25}]}
+	assert_eq(AbilityDescriber._passive_debuff_bonus_ms(passive, {"wis": 74}), 2000)
+
+
+func test_a_capped_scaling_stops_at_its_cap():
+	assert_eq(AbilityDescriber._scaling_contribution({"stat": "WIS", "coeff": 50, "cap": 2000}, 0, {"wis": 60}), 2000.0)
+	assert_eq(AbilityDescriber._scaling_contribution({"stat": "WIS", "coeff": 5, "cap": 50, "curve": "THRESHOLD"},
+		0, {"wis": 60}), 5.0)

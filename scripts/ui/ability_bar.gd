@@ -119,8 +119,11 @@ func describe(index: int) -> Array:
 	if index == 0:
 		return AbilityDescriber.passive_lines(content.abilities, class_id)
 	var slot := index - 1
+	var mastery_levels: Array = []
+	for xp in state.progress.mastery_xp:
+		mastery_levels.append(Mastery.level_for_xp(int(xp)))
 	return AbilityDescriber.ability_lines(content.abilities, content.abilities.hotbar_id(class_id, slot),
-		state.abilities.invested[slot], state.local.stats, tr("Active - Key %s") % KEYS[index])
+		state.abilities.invested[slot], state.local.stats, tr("Active - Key %s") % KEYS[index], mastery_levels)
 
 
 func _on_pressed(index: int) -> void:
