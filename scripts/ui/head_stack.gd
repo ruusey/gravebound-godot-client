@@ -61,6 +61,11 @@ func chip_count() -> int:
 	return _chips.get_child_count() if _chips.visible else 0
 
 
+## The chips' rectangle in this control's own space; empty with none showing.
+func chip_rect() -> Rect2:
+	return Rect2(_chips.position, _chips.size) if chip_count() > 0 else Rect2()
+
+
 func has_bubble() -> bool:
 	return _bubble.visible
 

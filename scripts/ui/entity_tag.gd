@@ -233,6 +233,12 @@ func has_bubble() -> bool:
 	return _head.has_bubble()
 
 
+## The chips over its head in its parent's (the screen's) space; empty with none.
+func chip_column() -> Rect2:
+	var chips := _head.chip_rect()
+	return Rect2(chips.position + _head.position + position, chips.size) if chips.has_area() else chips
+
+
 ## A maximum the client has not learned yet reads as full, not as empty; the
 ## web client does the same.
 static func fraction(current: int, maximum: int) -> float:

@@ -392,3 +392,59 @@ func test_the_supporter_badge_shows_only_beside_a_supporters_name_never_on_an_en
 	assert_false(tag._badge.visible, "gone when the pooled tag turns into an enemy's")
 	tag.show_player(Vector2.ZERO, 32.0, "Other", Color.WHITE, 1, 1, 1, 1, [], [], {}, 0, "", null)
 	assert_false(tag._badge.visible, "not for a player who isn't a supporter")
+
+
+## A player standing in a column of buffs with a number about it.
+func _buffed_player_hit() -> void:
+	state.local.id = 1
+	state.local.stats = {"hp": 100, "mp": 50}
+	state.apply_packet("LoadPacket", {"players": [WireHelper.player(1, "Ruu", Vector2(40, 60))]})
+	state.apply_packet("PlayerStatePacket", {"playerId": 1, "health": 50, "mana": 10,
+		"effectIds": [4, 19, 14, 18, 6], "effectTimes": [], "effectStacks": [1, 1, 1, 1, 1]})
+	state.apply_packet("TextEffectPacket", {"textEffectId": 0, "entityType": GameConstants.ENTITY_PLAYER,
+		"targetEntityId": 1, "text": "42", "posX": 0.0, "posY": 0.0})
+
+
+func _assert_number_beside_the_chips() -> void:
+	var column := _tag("player", 1).chip_column()
+	assert_true(column.has_area(), "the buffs are up")
+	var label: Label = overlay._labels._numbers._live.values()[0]
+	var left := label.position.x + label.size.x * 0.5 * (1.0 - label.scale.x)
+	assert_gte(left, column.end.x, "right of the chips, not over them")
+
+
+func test_a_number_on_a_buffed_player_floats_beside_the_chips():
+	_buffed_player_hit()
+	overlay.refresh()
+	_assert_number_beside_the_chips()
+	state.advance(0.5, Vector2.ZERO, 0.0)
+	overlay.refresh()
+	_assert_number_beside_the_chips()
+
+
+func test_in_2_5d_a_number_on_a_buffed_player_floats_beside_the_chips():
+	_buffed_player_hit()
+	_turned_camera()
+	overlay.refresh()
+	_assert_number_beside_the_chips()
+
+
+func test_a_number_without_chips_stays_centred():
+	state.local.id = 1
+	state.local.stats = {"hp": 100, "mp": 50}
+	state.apply_packet("LoadPacket", {"players": [WireHelper.player(1, "Ruu", Vector2(40, 60))]})
+	state.apply_packet("TextEffectPacket", {"textEffectId": 0, "entityType": GameConstants.ENTITY_PLAYER,
+		"targetEntityId": 1, "text": "42", "posX": 50.0, "posY": 70.0})
+	overlay.refresh()
+	assert_almost_eq(_number_centre().x, 50.0, 1.0)
+
+
+func test_numbers_draw_over_every_tag_made_after_them():
+	_buffed_player_hit()
+	overlay.refresh()
+	state.apply_packet("LoadPacket", {"players": [WireHelper.player(2, "Late", Vector2(80, 60))]})
+	overlay.refresh()
+	var label: Label = overlay._labels._numbers._live.values()[0]
+	var late := _tag("player", 2)
+	assert_true(late.get_parent().get_index() < label.get_parent().get_index(),
+		"the numbers' layer sits after the tags' layer")

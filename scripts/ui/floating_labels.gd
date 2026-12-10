@@ -6,7 +6,8 @@ extends RefCounted
 ##
 ## Pooled Labels under the overlay's root -- captions by portal id, numbers
 ## by slot, as the web client's `_damageTextSlots` -- placed on whole screen
-## pixels. A number is centred on the hit, fading and shrinking as it goes,
+## pixels. The numbers have a layer of their own over the captions and over
+## every tag made before this, so a head of status chips never hides one. A number is centred on the hit, fading and shrinking as it goes,
 ## which is what both references do: alpha from the life left, scale
 ## 0.8 + 0.4 of it.
 
@@ -33,18 +34,24 @@ static func caption_room() -> float:
 	return CAPTION_GAP + ThemeDB.fallback_font.get_height(CAPTION_SIZE)
 
 func _init(root: Control) -> void:
-	_captions = ControlPool.new(root, func() -> Control: return _label(TagStyles.caption_label()))
-	_graves = ControlPool.new(root, func() -> Control: return _label(TagStyles.caption_label()))
-	_tile_captions = ControlPool.new(root, func() -> Control: return _label(TagStyles.caption_label()))
-	_numbers = ControlPool.new(root, func() -> Control: return _label(TagStyles.damage_label()), true)
+	var captions_layer := EntityOverlay.screen_layer()
+	root.add_child(captions_layer)
+	var numbers_layer := EntityOverlay.screen_layer()
+	root.add_child(numbers_layer)
+	_captions = ControlPool.new(captions_layer, func() -> Control: return _label(TagStyles.caption_label()))
+	_graves = ControlPool.new(captions_layer, func() -> Control: return _label(TagStyles.caption_label()))
+	_tile_captions = ControlPool.new(captions_layer, func() -> Control: return _label(TagStyles.caption_label()))
+	_numbers = ControlPool.new(numbers_layer, func() -> Control: return _label(TagStyles.damage_label()), true)
 
 
 ## `over` places a number (its text entry -> screen point, or null behind the
 ## camera), `ground` the captions under portals and tiles (world point -> screen
 ## point) and `hang` a grave's caption under its art (world point, drop -> screen
-## point), each in place of to_screen when given (the 2.5D view).
+## point), each in place of to_screen when given (the 2.5D view). `clear` moves a
+## number's screen centre (its text entry, centre, half width -> centre) off what
+## it would cover, in either view.
 func show_all(state: RealmState, content: GameData, to_screen: Transform2D, view: Rect2,
-		over := Callable(), ground := Callable(), hang := Callable()) -> void:
+		over := Callable(), ground := Callable(), hang := Callable(), clear := Callable()) -> void:
 	captions = 0
 	texts = 0
 	tile_captions = 0
@@ -52,7 +59,7 @@ func show_all(state: RealmState, content: GameData, to_screen: Transform2D, view
 		_show_captions(state, to_screen, view, ground)
 		_show_graves(state, content, to_screen, view, hang)
 		_show_tile_labels(state, to_screen, view, ground)
-		_show_numbers(state, to_screen, view, over)
+		_show_numbers(state, to_screen, view, over, clear)
 	_captions.sweep()
 	_graves.sweep()
 	_tile_captions.sweep()
@@ -173,7 +180,8 @@ static func _under(to_screen: Transform2D, ground: Callable, world_topleft: Vect
 	return feet + Vector2(0.0, CAPTION_GAP)
 
 
-func _show_numbers(state: RealmState, to_screen: Transform2D, view: Rect2, over: Callable) -> void:
+func _show_numbers(state: RealmState, to_screen: Transform2D, view: Rect2, over: Callable,
+		clear: Callable) -> void:
 	if not state.settings.is_on("show_damage_numbers"):
 		return
 	for text in state.texts.texts:
@@ -194,7 +202,10 @@ func _show_numbers(state: RealmState, to_screen: Transform2D, view: Rect2, over:
 		label.modulate = Color(text["colour"], fade)
 		label.pivot_offset = label.size * 0.5
 		label.scale = Vector2.ONE * number_scale(fade)
-		label.position = (on_screen - label.size * 0.5).round()
+		var centre: Vector2 = on_screen
+		if clear.is_valid():
+			centre = clear.call(text, centre, label.size.x * 0.5 * label.scale.x)
+		label.position = (centre - label.size * 0.5).round()
 		texts += 1
 
 

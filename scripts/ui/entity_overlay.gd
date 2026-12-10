@@ -44,10 +44,14 @@ var _labels: FloatingLabels
 var _loot: LootPreviews
 var _vignette: BlindVignette
 var _melee: MeleeReticle
+## Each player's status chips on screen this frame, by id: what its numbers float beside.
+var _player_chips := {}
 ## Supplies the aim point (mouse's world position): the 3D ground raycast, or the
 ## 2D camera's global mouse. Returns a Vector2, or anything else for "no aim".
 ## Wired by Main; only the melee reticle reads it.
 var world_aim: Callable = func() -> Variant: return null
+## Screen pixels between a player's status chips and a number floating beside them.
+const CHIP_CLEAR := 4.0
 ## In the 2.5D view, how high over its spot a number shows when its target is gone:
 ## about a body's middle.
 const NUMBER_LIFT := 24.0
@@ -82,27 +86,34 @@ func setup(realm_state: RealmState, game_data: GameData = null) -> void:
 
 func _ready() -> void:
 	layer = 1
-	_root = Control.new()
-	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root = screen_layer()
 	add_child(_root)
 	# Under every tag, as each tag's own bar was under its name and chips.
 	_bars = EnemyBars.new()
 	_root.add_child(_bars)
-	_player_tags = ControlPool.new(_root, func() -> Control: return EntityTag.new())
-	_enemy_tags = ControlPool.new(_root, func() -> Control: return EntityTag.new())
+	# The tags keep to their own layer, so one made later still draws under the numbers.
+	var tags := screen_layer()
+	_root.add_child(tags)
+	_player_tags = ControlPool.new(tags, func() -> Control: return EntityTag.new())
+	_enemy_tags = ControlPool.new(tags, func() -> Control: return EntityTag.new())
 	_labels = FloatingLabels.new(_root)
 	_melee = MeleeReticle.new()
 	_root.add_child(_melee)
 	# Over the names and numbers, under the dark: where the web keeps it.
-	var loot_root := Control.new()
-	loot_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	loot_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var loot_root := screen_layer()
 	add_child(loot_root)
 	_loot = LootPreviews.new(loot_root)
 	# Last, so it darkens the names and bars too, as the web's tops its uiLayer.
 	_vignette = BlindVignette.new()
 	add_child(_vignette)
+
+
+## A screen-sized Control that lets the mouse through, for the overlay's layers.
+static func screen_layer() -> Control:
+	var control := Control.new()
+	control.set_anchors_preset(Control.PRESET_FULL_RECT)
+	control.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return control
 
 
 func _process(_delta: float) -> void:
@@ -113,6 +124,7 @@ func _process(_delta: float) -> void:
 func refresh() -> void:
 	chips = 0
 	bubbles = 0
+	_player_chips.clear()
 	var to_screen := world_projector if project_3d else get_viewport().get_canvas_transform()
 	var view := world_view if project_3d else ViewRect.of(_root)
 	var grounded := null if exact else state
@@ -126,7 +138,7 @@ func refresh() -> void:
 	_melee.place(grounded, content, to_screen, world_aim.call())
 	_labels.show_all(state, content, to_screen, view,
 		_place_text if project_3d else Callable(), _place_ground if project_3d else Callable(),
-		_place_under if project_3d else Callable())
+		_place_under if project_3d else Callable(), _beside_chips)
 	_loot.show_all(state, content, to_screen, _root.size, _place_under if project_3d else Callable())
 	_vignette.follow(state, to_screen, _root.size)
 
@@ -152,6 +164,20 @@ func _place_text(text: Dictionary) -> Variant:
 		return null
 	var lift := float(text.get("lane", 0.0)) + float(text["rise"])
 	return at - Vector2(0.0, lift * world_scale.call(anchor, 0.0))
+
+
+## A number about a player whose chips it would float through goes up their right
+## side instead, from its first frame, so it never jumps as it rises.
+func _beside_chips(text: Dictionary, centre: Vector2, half_width: float) -> Vector2:
+	if int(text.get("target_type", 0)) != GameConstants.ENTITY_PLAYER:
+		return centre
+	var column: Variant = _player_chips.get(int(text.get("target_id", 0)))
+	if column == null:
+		return centre
+	var right: float = column.end.x + CHIP_CLEAR + half_width
+	if centre.x >= right or centre.x <= column.position.x - CHIP_CLEAR - half_width:
+		return centre
+	return Vector2(right, centre.y)
 
 
 ## The square on screen a player or enemy is drawn in (see _box), or null when it is
@@ -265,6 +291,9 @@ func _show_players(view: Rect2) -> void:
 			String(player.get("guild", "")),
 			content.worn_badge_texture(player) if content != null else null)
 		chips += tag.chip_count()
+		var column := tag.chip_column()
+		if column.has_area():
+			_player_chips[int(id)] = column
 		if tag.has_bubble():
 			bubbles += 1
 
