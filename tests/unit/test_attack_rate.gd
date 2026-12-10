@@ -9,8 +9,8 @@ const SERVER_TOLERANCE := 0.6
 
 
 func _server_shots(dex: int, mul: float, effects: Array) -> float:
-	# The Java, transcribed: truncate once, then scale.
-	var shots := float(int((6.5 * (dex + 17.3)) / 75.0))
+	# The Java, transcribed: truncate once, cap at ten, then scale.
+	var shots := float(mini(10, int((6.5 * (dex + 17.3)) / 75.0)))
 	if mul > 0.0:
 		shots *= mul
 	if effects.has(AttackRate.BERSERK):
@@ -29,6 +29,13 @@ func test_shots_per_second_by_dex():
 	assert_eq(AttackRate.per_second(12, 1.0, []), 2.0)
 	assert_eq(AttackRate.per_second(50, 1.0, []), 5.0)
 	assert_eq(AttackRate.per_second(100, 1.0, []), 10.0)
+
+
+func test_dex_buys_at_most_ten_base_shots():
+	# Past about 98 DEX more DEX adds no fire rate; the weapon and BERSERK still scale it.
+	assert_eq(AttackRate.per_second(200, 1.0, []), 10.0)
+	assert_almost_eq(AttackRate.per_second(200, 1.5, []), 15.0, 0.001, "dagger")
+	assert_almost_eq(AttackRate.per_second(200, 1.0, [AttackRate.BERSERK]), 15.0, 0.001)
 
 
 func test_the_weapon_scales_it():
@@ -97,7 +104,7 @@ func test_every_interval_clears_the_servers_gate():
 	# server accepts a shot after SERVER_TOLERANCE of ITS interval, so ours
 	# has to be at least that long for every combination, or shots are
 	# spawned locally and refused.
-	for dex in [0, 1, 12, 37, 50, 75, 100]:
+	for dex in [0, 1, 12, 37, 50, 75, 100, 200]:
 		for mul in [0.55, 0.7, 0.85, 1.0, 1.1, 1.25, 1.5]:
 			for effects in [[], [AttackRate.BERSERK], [AttackRate.DAZED]]:
 				var ours := AttackRate.interval(dex, mul, effects)

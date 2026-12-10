@@ -21,6 +21,9 @@ extends RefCounted
 const BASE := 6.5
 const DEX_OFFSET := 17.3
 const DEX_DIVISOR := 75.0
+## The most base shots a second DEX can buy, before the weapon's attack speed and
+## BERSERK (CombatMath.MAX_BASE_SHOTS_PER_SECOND).
+const MAX_BASE_SHOTS := 10
 ## BERSERK is +50% fire rate. SPEEDY is movement only -- both references say
 ## so, having once had it here.
 const BERSERK_MULTIPLIER := 1.5
@@ -42,7 +45,7 @@ const BERSERK := 19
 
 ## Shots per second the server will accept.
 static func per_second(dex: int, attack_speed_mul: float, effects: Array) -> float:
-	var shots := float(int((BASE * (dex + DEX_OFFSET)) / DEX_DIVISOR))
+	var shots := float(mini(MAX_BASE_SHOTS, int((BASE * (dex + DEX_OFFSET)) / DEX_DIVISOR)))
 	if attack_speed_mul > 0.0:
 		shots *= attack_speed_mul
 	if effects.has(BERSERK):
