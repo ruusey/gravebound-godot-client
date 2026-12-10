@@ -153,7 +153,7 @@ static func _effect_text(effect: Dictionary, definition: Dictionary, invested: i
 			var percent_text := (" + %s%% max HP" % _number(percent)) if percent > 0.0 else ""
 			return TranslationServer.translate("Heal %d HP%s%s") % [_effect_total(effect, definition, invested, stats, "HEAL"), percent_text, target]
 		"SHIELD":
-			return TranslationServer.translate("Shield %d HP%s") % [_effect_total(effect, definition, invested, stats, "SHIELD"), target]
+			return TranslationServer.translate("Shield %d HP%s") % [_effect_total(effect, definition, invested, stats, "SHIELD_AMOUNT"), target]
 		"CLEANSE":
 			var count := int(effect.get("baseMagnitude", 0))
 			return "Cleanse " + ("all effects" if count <= 0 else TranslationServer.translate("%d effects") % count)
