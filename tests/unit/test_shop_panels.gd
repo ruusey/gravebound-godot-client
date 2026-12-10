@@ -155,15 +155,16 @@ func test_the_fame_store_lists_the_catalogue_with_the_balance():
 	_enter()
 	fame._process(0.0)
 	assert_false(fame.visible)
-	state.apply_packet("OpenFameStorePacket", {"playerId": 9, "accountFame": 120})
+	state.apply_packet("OpenFameStorePacket", {"playerId": 9, "accountFame": 120, "storeId": "fame_store"})
 	fame._process(0.0)
 	assert_true(fame.visible)
+	assert_eq(fame._title.text, "FAME STORE")
 	assert_string_contains(fame._balance.text, "120")
 	assert_eq(fame._rows.size(), 2, "the two priced items the fixture knows")
 	assert_eq(fame._rows[0]["item_id"], 200, "cheapest first")
 	assert_false(fame._rows[0]["button"].disabled, "100 fame, 120 held")
 	assert_true(fame._rows[1]["button"].disabled, "500 fame")
-	state.apply_packet("OpenFameStorePacket", {"playerId": 9, "accountFame": 20})
+	state.apply_packet("OpenFameStorePacket", {"playerId": 9, "accountFame": 20, "storeId": "fame_store"})
 	fame._process(0.0)
 	assert_true(fame._rows[0]["button"].disabled, "after a purchase the new balance disables it")
 	state.fame.close()
@@ -173,16 +174,32 @@ func test_the_fame_store_lists_the_catalogue_with_the_balance():
 
 func test_a_buy_button_sends_the_purchase():
 	_in_game()
-	state.apply_packet("OpenFameStorePacket", {"playerId": 9, "accountFame": 1000})
+	state.apply_packet("OpenFameStorePacket", {"playerId": 9, "accountFame": 1000, "storeId": "fame_store"})
 	fame._process(0.0)
 	fame._rows[1]["button"].pressed.emit()
 	assert_eq(_names(), ["BuyFameItemPacket"])
 	assert_eq(int(transport.sent_packets()[0]["data"]["itemId"]), 104)
 
 
+func test_the_alchemist_shows_his_own_store_with_free_items():
+	_enter()
+	state.apply_packet("OpenFameStorePacket", {"playerId": 9, "accountFame": 0, "storeId": "alchemist"})
+	fame._process(0.0)
+	assert_eq(fame._title.text, "ALCHEMIST")
+	assert_eq(fame._rows.size(), 1)
+	assert_eq(fame._rows[0]["item_id"], 104)
+	assert_false(fame._rows[0]["button"].disabled, "free with no fame")
+	assert_eq(fame._rows[0]["button"].get_parent().get_child(1).get_child(1).text, "Free")
+	assert_false(fame._tabs.has(FameStorePanel.COSMETICS), "no wardrobe at the Alchemist")
+	state.apply_packet("OpenFameStorePacket", {"playerId": 9, "accountFame": 120, "storeId": "fame_store"})
+	fame._process(0.0)
+	assert_eq(fame._title.text, "FAME STORE", "the other store rebuilds the rows")
+	assert_eq(fame._rows.size(), 2)
+
+
 func test_the_rows_wait_for_content_and_carry_a_card():
 	_enter()
-	state.apply_packet("OpenFameStorePacket", {"playerId": 9, "accountFame": 1000})
+	state.apply_packet("OpenFameStorePacket", {"playerId": 9, "accountFame": 1000, "storeId": "fame_store"})
 	fame._process(0.0)
 	fame._rows[0]["button"].get_parent().mouse_entered.emit()
 	assert_true(fame._tooltip.visible)

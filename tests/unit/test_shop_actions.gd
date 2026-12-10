@@ -203,9 +203,11 @@ func test_item_in_reads_both_sides():
 # --- the fame store ----------------------------------------------------------
 
 func test_buying_sends_the_item_id_when_the_balance_covers_it():
-	state.apply_packet("OpenFameStorePacket", {"playerId": 9, "accountFame": 500})
+	state.apply_packet("OpenFameStorePacket", {"playerId": 9, "accountFame": 500, "storeId": "fame_store"})
 	assert_true(shop.buy(104))
-	assert_eq(int(_only("BuyFameItemPacket")["itemId"]), 104)
+	var sent: Dictionary = _only("BuyFameItemPacket")
+	assert_eq(int(sent["itemId"]), 104)
+	assert_eq(sent["storeId"], "fame_store", "the store whose price applies")
 	transport.clear_sent()
 	assert_true(shop.buy(200))
 	assert_eq(_sent().size(), 1)
@@ -213,16 +215,23 @@ func test_buying_sends_the_item_id_when_the_balance_covers_it():
 
 func test_no_purchase_the_server_would_refuse():
 	assert_false(shop.buy(200), "the store is not open")
-	state.apply_packet("OpenFameStorePacket", {"playerId": 9, "accountFame": 99})
+	state.apply_packet("OpenFameStorePacket", {"playerId": 9, "accountFame": 99, "storeId": "fame_store"})
 	assert_false(shop.buy(200), "100 fame, 99 held")
 	assert_false(shop.buy(102), "not for sale")
 	assert_eq(_sent().size(), 0)
 
 
+func test_a_free_item_is_bought_with_no_fame():
+	state.apply_packet("OpenFameStorePacket", {"playerId": 9, "accountFame": 0, "storeId": "alchemist"})
+	assert_false(shop.buy(200), "the Alchemist doesn't sell it")
+	assert_true(shop.buy(104))
+	assert_eq(_only("BuyFameItemPacket")["storeId"], "alchemist")
+
+
 func test_nothing_is_sent_outside_a_realm():
 	state.apply_packet("LoadMapPacket", {"realmId": 1, "tiles": [WireHelper.tile(300, 1, 6, 5)]})
 	_open_store([{"itemId": 105, "stackable": true, "stackCount": 4}])
-	state.apply_packet("OpenFameStorePacket", {"playerId": 9, "accountFame": 500})
+	state.apply_packet("OpenFameStorePacket", {"playerId": 9, "accountFame": 500, "storeId": "fame_store"})
 	client.stop_playing()
 	assert_false(shop.interact_nearby())
 	assert_false(shop.take(1000))

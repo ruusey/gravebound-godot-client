@@ -584,7 +584,7 @@ static func _potion_storage(state: RealmState) -> void:
 ## the crown, so both states of the Buy button are in one frame.
 static func _fame_store(state: RealmState) -> void:
 	_entities(state)
-	state.apply_packet("OpenFameStorePacket", {"playerId": state.local.id, "accountFame": 1200})
+	state.apply_packet("OpenFameStorePacket", {"playerId": state.local.id, "accountFame": 1200, "storeId": "fame_store"})
 
 
 ## The forge open with a full bench: the armour we wear, a crystal, and

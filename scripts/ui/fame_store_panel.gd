@@ -1,18 +1,19 @@
 class_name FameStorePanel
 extends CanvasLayer
 
-## The fame store: what is for sale, what it costs, and what you have, in tabs.
+## A store from `stores.json` -- the Fame Store, the Alchemist -- titled with its name: what
+## is for sale, what it costs, and what you have, in tabs.
 ##
 ## Cosmetics has a subtab per kind: class skins, dyes, Auras (cosmetic effects drawn round
 ## the player; not status effects) and badges, the Auras with a live preview beside the list
-## of the one under the mouse. Auras, skins and badges are the Wardrobe's own list, bought through the same
-## /wardrobe commands. Keys and Enchanting hold the rest of `fame-store.json`, cheapest
-## first, each item with its icon, name, price and a Buy button that is only live when
-## the balance covers it; Other catches an item that fits neither. A tab with nothing in it
-## is left out. The balance is whatever the server said last, from the store or the
-## wardrobe; a refusal arrives as a SYSTEM line in the chat.
+## of the one under the mouse. Auras, skins and badges are the Wardrobe's own list, bought
+## through the same /wardrobe commands, and only a store marked `wardrobe` offers them.
+## Keys and Enchanting hold the rest of the store's items, cheapest first, each item with
+## its icon, name, price ("Free" at 0) and a Buy button that is only live when the balance
+## covers it; Other catches an item that fits neither. A tab with nothing in it is left out.
+## The balance is whatever the server said last, from the store or the wardrobe; a refusal
+## arrives as a SYSTEM line in the chat.
 
-const TITLE := "FAME STORE"
 const ICON_PX := 32
 const LIST_HEIGHT := 360.0
 const WIDTH := 640.0
@@ -43,6 +44,7 @@ var content: GameData
 var shop: ShopActions
 
 var _root: PanelContainer
+var _title: Label
 var _balance: Label
 var _tab_bar: TabBar
 ## The Cosmetics tab's own tabs, one per kind of cosmetic.
@@ -64,6 +66,7 @@ var _subs: Array = []
 var _sub := ""
 var _drawn := -1
 var _built_wardrobe := -1
+var _built_store := ""
 var _built := false
 
 
@@ -86,7 +89,8 @@ func _ready() -> void:
 	var column := InventoryLayout.column(_root)
 	var bar := HBoxContainer.new()
 	column.add_child(bar)
-	InventoryLayout.heading(bar, TITLE).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title = InventoryLayout.heading(bar, "")
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var close := Button.new()
 	close.text = "Close"
 	close.pressed.connect(func() -> void: state.fame.close())
@@ -149,7 +153,7 @@ func _process(_delta: float) -> void:
 		state.fame.balance = state.progress.wardrobe_fame
 		state.fame.version += 1
 	# Content can land after the panel is built; the rows wait for it.
-	if not _built or wardrobe != _built_wardrobe:
+	if not _built or wardrobe != _built_wardrobe or state.fame.store_id != _built_store:
 		_build()
 	if state.fame.version != _drawn:
 		refresh()
@@ -184,7 +188,7 @@ static func tab_for(definition: Dictionary) -> String:
 
 func _items_by_tab() -> Dictionary:
 	var out := {}
-	for entry in FameStore.catalogue(content):
+	for entry in FameStore.catalogue(content, state.fame.store_id):
 		var tab := tab_for(content.item_definition(entry[0]))
 		if not out.has(tab):
 			out[tab] = []
@@ -198,8 +202,11 @@ func _for_sale(rows: Array) -> Array:
 
 func _build() -> void:
 	_built_wardrobe = state.progress.wardrobe_version
+	_built_store = state.fame.store_id
+	var store := state.fame.store(content)
+	_title.text = ServerText.of(String(store.get("name", ""))).to_upper()
 	var items := _items_by_tab()
-	var cosmetics := _cosmetics(items.get(COSMETICS, []))
+	var cosmetics := _cosmetics(items.get(COSMETICS, []), bool(store.get("wardrobe", false)))
 	var tabs := TAB_ORDER.filter(func(tab: String) -> bool:
 		return items.has(tab) if tab != COSMETICS else not cosmetics.is_empty())
 	_built = not tabs.is_empty()
@@ -245,15 +252,15 @@ static func _lay_out(bar: TabBar, shown: Array, tabs: Array, current: String) ->
 	return tabs
 
 
-## Each kind of cosmetic for sale, by its subtab; a kind with none for sale is left out.
-func _cosmetics(dyes: Array) -> Dictionary:
-	var kinds := {
-		SKINS: content.library.sorted_skins(_for_sale(state.progress.skins).filter(func(row: Dictionary) -> bool:
-			return not content.library.skins.get(int(row.get("id", 0)), {}).is_empty())),
-		DYES: dyes,
-		AURAS: _aura_rows(),
-		BADGES: _for_sale(state.progress.badges),
-	}
+## Each kind of cosmetic for sale, by its subtab; a kind with none for sale is left out. Only
+## a store with the wardrobe sells skins, Auras and badges.
+func _cosmetics(dyes: Array, wardrobe: bool) -> Dictionary:
+	var kinds := {DYES: dyes}
+	if wardrobe:
+		kinds[SKINS] = content.library.sorted_skins(_for_sale(state.progress.skins).filter(
+			func(row: Dictionary) -> bool: return not content.library.skins.get(int(row.get("id", 0)), {}).is_empty()))
+		kinds[AURAS] = _aura_rows()
+		kinds[BADGES] = _for_sale(state.progress.badges)
 	var out := {}
 	for kind in kinds:
 		if not kinds[kind].is_empty():
@@ -397,7 +404,7 @@ func _item_row(entry: Array) -> void:
 	row.add_child(words)
 	InventoryLayout.heading(words, str(definition.get("name", tr("Item %d") % item_id))) \
 		.add_theme_color_override("font_color", Color.WHITE)
-	InventoryLayout.heading(words, tr("%s Fame") % Mastery.thousands(entry[1]))
+	InventoryLayout.heading(words, tr("Free") if entry[1] == 0 else tr("%s Fame") % Mastery.thousands(entry[1]))
 	var button := Button.new()
 	button.text = "Buy"
 	button.pressed.connect(func() -> void: if shop != null: shop.buy(item_id))

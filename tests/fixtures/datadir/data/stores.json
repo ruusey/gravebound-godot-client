@@ -1,0 +1,20 @@
+[
+ {
+  "items": {
+   "104": 500,
+   "200": 100,
+   "9999": 5
+  },
+  "name": "Fame Store",
+  "storeId": "fame_store",
+  "wardrobe": true
+ },
+ {
+  "items": {
+   "104": 0
+  },
+  "name": "Alchemist",
+  "storeId": "alchemist",
+  "wardrobe": false
+ }
+]

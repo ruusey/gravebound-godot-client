@@ -210,7 +210,7 @@ func _open_fame_store() -> FameStorePanel:
 	state.apply_packet("WardrobeStatePacket", {"playerId": 1, "open": false, "json": JSON.stringify({
 		"fame": 20000, "classId": 0, "badges": [], "skins": [],
 		"cosmeticEffects": [{"id": 1, "owned": false, "cost": 2000}], "wornCosmeticEffects": []})})
-	state.apply_packet("OpenFameStorePacket", {"playerId": 1, "accountFame": 20000})
+	state.apply_packet("OpenFameStorePacket", {"playerId": 1, "accountFame": 20000, "storeId": "fame_store"})
 	fame._process(0.0)
 	return fame
 

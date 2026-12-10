@@ -99,10 +99,9 @@ func take(store_index: int) -> bool:
 func buy(item_id: int) -> bool:
 	if not state.fame.is_open or content == null:
 		return false
-	var cost := int(content.library.fame_store.get(item_id, 0))
-	if not state.fame.can_afford(cost):
+	if not state.fame.can_afford(state.fame.cost_of(content, item_id)):
 		return false
-	return _send("BuyFameItemPacket", {"itemId": item_id})
+	return _send("BuyFameItemPacket", {"itemId": item_id, "storeId": state.fame.store_id})
 
 
 ## The exchange the panel has set up, as ExchangeItemsPacket: give

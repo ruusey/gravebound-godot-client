@@ -4,7 +4,7 @@
 #   python3 tools/gen_schema.py <java-src-root>
 #
 # Source tree : C:\Users\ruuse\Documents\GitHub\gravebound\src
-# Generated   : 2026-12-09 20:36:00Z
+# Generated   : 2026-12-10 19:45:02Z
 # Packets     : 64
 # Entities    : 24
 #
@@ -199,6 +199,7 @@ const PACKETS := {
 	],
 	"BuyFameItemPacket": [
 		["itemId", "int", false],
+		["storeId", "string", false],
 	],
 	"CommandPacket": [
 		["playerId", "long", false],
@@ -353,6 +354,7 @@ const PACKETS := {
 	"OpenFameStorePacket": [
 		["playerId", "long", false],
 		["accountFame", "long", false],
+		["storeId", "string", false],
 	],
 	"OpenForgePacket": [
 		["playerId", "long", false],

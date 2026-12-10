@@ -31,7 +31,7 @@ const SOURCES := {
 ## SOURCES a data service without them still loads: an absent one leaves its table empty.
 const OPTIONAL_SOURCES := ["badges.json", "cosmetic-effects.json"]
 ## The content files read outside SOURCES; prefetched together with them.
-const OTHER_FILES := ["fame-store.json", "exp-levels.json", "animations.json", "dungeons.json",
+const OTHER_FILES := ["stores.json", "exp-levels.json", "animations.json", "dungeons.json",
 		"dungeon-rooms.json", "terrains.json", "sounds.json"]
 
 var tiles := {}
@@ -66,8 +66,9 @@ var badges := {}
 ## Cosmetic effects (Auras) by effectId: layers of glow, light, particles and arcs drawn
 ## around a player. Not status effects. Optional, like badges.
 var cosmetic_effects := {}
-## itemId -> fame cost; the one content file that is an object, not a list.
-var fame_store := {}
+## The stores a tile opens, by storeId (the tile's interactionType): {name, wardrobe,
+## items: itemId -> fame cost}, where 0 is free and wardrobe adds the skins, Auras and badges.
+var stores := {}
 ## exp-levels.json as it comes: level -> "min-max". ExperienceLevels reads it.
 var exp_levels := {}
 ## sounds.json as it comes: the event/archetype/ability-tag -> ogg map Sfx reads.
@@ -99,9 +100,14 @@ func load_from(source: ContentSource) -> bool:
 		for entry in entries:
 			destination[int(entry.get(id_field, -1))] = entry
 
-	var prices: Dictionary = await _read_object(source, "fame-store.json")
-	for key in prices:
-		fame_store[int(key)] = int(prices[key])
+	for entry in await _read_array(source, "stores.json"):
+		var prices := {}
+		var items: Variant = entry.get("items", {})
+		if items is Dictionary:
+			for key in items:
+				prices[int(key)] = int(items[key])
+		stores[String(entry.get("storeId", ""))] = {"name": String(entry.get("name", "")),
+			"wardrobe": bool(entry.get("wardrobe", false)), "items": prices}
 	exp_levels = await _read_object(source, "exp-levels.json")
 	# Animations are keyed by objectId. Player class sets drive the character
 	# sprites; enemy sets drive enemy walk/attack frames (EntityQueue). Class ids

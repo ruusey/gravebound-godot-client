@@ -61,6 +61,7 @@ static func verb(candidate: Dictionary, guild_name := "") -> String:
 				return TranslationServer.translate("Your Guild: %s") % guild_name
 		"forge": return "Use Forge"
 		"fame_store": return "Open Fame Store"
+		"alchemist": return "Visit the Alchemist"
 		"wardrobe": return "Open Wardrobe"
 		"potion_storage": return "Open Potion Storage"
 		"guild_potion_storage": return "Open Guild Potion Storage"

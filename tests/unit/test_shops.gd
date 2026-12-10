@@ -68,6 +68,7 @@ func test_nothing_without_content_or_an_interactive_tile():
 func test_the_prompts_words_are_the_web_clients():
 	assert_eq(TileInteract.verb({"type": "forge"}), "Use Forge")
 	assert_eq(TileInteract.verb({"type": "fame_store"}), "Open Fame Store")
+	assert_eq(TileInteract.verb({"type": "alchemist", "name": "Alchemist_Cauldron"}), "Visit the Alchemist")
 	assert_eq(TileInteract.verb({"type": "potion_storage"}), "Open Potion Storage")
 	assert_eq(TileInteract.verb({"type": "exchange_market"}), "Open Exchange Market")
 	assert_eq(TileInteract.verb({"type": "vault_chest"}), "Buy Chests")
@@ -136,23 +137,30 @@ func test_store_slots_live_above_the_bag_in_one_index_space():
 # --- the fame store ---------------------------------------------------------
 
 func test_the_fame_store_opens_with_a_balance():
-	state.apply_packet("OpenFameStorePacket", {"playerId": 9, "accountFame": 1234})
+	state.apply_packet("OpenFameStorePacket", {"playerId": 9, "accountFame": 1234, "storeId": "fame_store"})
 	assert_true(state.fame.is_open)
 	assert_eq(state.fame.balance, 1234)
-	state.apply_packet("OpenFameStorePacket", {"playerId": 10, "accountFame": 9})
+	state.apply_packet("OpenFameStorePacket", {"playerId": 10, "accountFame": 9, "storeId": "fame_store"})
 	assert_eq(state.fame.balance, 1234, "another player's")
+	assert_eq(state.fame.store_id, "fame_store")
+	assert_eq(state.fame.store(content).get("name"), "Fame Store")
 	state.fame.close()
 	assert_false(state.fame.is_open)
 
 
 func test_the_catalogue_is_the_content_cheapest_first():
-	var rows := FameStore.catalogue(content)
+	var rows := FameStore.catalogue(content, "fame_store")
 	assert_eq(rows, [[200, 100], [104, 500]], "9999 is priced but not an item")
-	assert_eq(FameStore.catalogue(null), [])
+	assert_eq(FameStore.catalogue(content, "alchemist"), [[104, 0]], "each store has its own prices")
+	assert_eq(FameStore.catalogue(content, "nobody"), [])
+	assert_eq(FameStore.catalogue(null, "fame_store"), [])
 
 
 func test_affording():
 	state.fame.balance = 100
 	assert_true(state.fame.can_afford(100))
 	assert_false(state.fame.can_afford(101))
-	assert_false(state.fame.can_afford(0), "nothing is free")
+	assert_true(state.fame.can_afford(0), "a free item")
+	assert_false(state.fame.can_afford(-1), "not for sale")
+	state.fame.balance = 0
+	assert_true(state.fame.can_afford(0), "free needs no fame")
