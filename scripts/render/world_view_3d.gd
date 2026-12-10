@@ -898,7 +898,7 @@ func _place_entities(centre: Vector2) -> int:
 			if outlined != texture:
 				texture = outlined
 				pad = OutlinedTextures.PAD
-		# Every player and enemy standing in water or lava has its legs under the surface.
+		# Every player and enemy standing in water, lava or slime has its legs under the surface.
 		var wades: bool = (item["kind"] == "players" or item["kind"] == "enemies") and state.tiles.wades(pos, int(size))
 		used = _place(used, texture, ground,
 			draw.y, draw.x, size, bool(item["flip"]), item.get("modulate", Color.WHITE),

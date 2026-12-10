@@ -28,7 +28,7 @@ const NO_LOOK: Array = []
 ## StatusEffectType.SLOWED.
 const SLOWED_EFFECT := 21
 ## The data.liquid kinds a player stands in up to the shins, and is drawn sunk into.
-const SUBMERGING_LIQUIDS := ["water", "lava"]
+const SUBMERGING_LIQUIDS := ["water", "lava", "slime"]
 ## Interaction types whose floated caption reads differently from the capitalized
 ## type name. Anything absent falls back to `type.capitalize()`.
 const TILE_CAPTIONS := {"display_text": "Read"}

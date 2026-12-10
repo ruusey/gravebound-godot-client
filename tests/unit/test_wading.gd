@@ -1,6 +1,6 @@
 extends GutTest
 
-## Standing in water or lava: the legs go under, and only ours do.
+## Standing in water, lava or slime: the legs go under, and only ours do.
 
 var state: RealmState
 var content: GameData
@@ -61,11 +61,15 @@ func test_a_slowing_tile_that_is_not_a_liquid_is_not_waded():
 	assert_false(state.tiles.wades(Vector2(0, 0), 32), "but the feet stay out")
 
 
-func test_only_water_and_lava_submerge():
+func test_only_water_lava_and_slime_submerge():
 	content.library.tiles[SWAMP]["data"]["liquid"] = "acid"
 	content.library.tiles[GRASS]["data"]["liquid"] = "lava"
 	assert_true(content.tile_submerges(WET), "water")
 	assert_true(content.tile_submerges(GRASS), "lava")
+	content.library.tiles[GRASS]["data"]["liquid"] = "slime"
+	content._liquid_built = false
+	content._liquid_tiles.clear()
+	assert_true(content.tile_submerges(GRASS), "slime")
 	assert_false(content.tile_submerges(SWAMP), "another liquid animates but does not sink you")
 
 

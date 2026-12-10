@@ -154,7 +154,7 @@ func slows(position: Vector2, entity_size: int) -> bool:
 	return tile_id > 0 and _content.tile_slows(tile_id)
 
 
-## Whether an entity stands in water or lava, and is drawn sunk into it. Keyed
+## Whether an entity stands in water, lava or slime, and is drawn sunk into it. Keyed
 ## on the tile's liquid, not on slowing: bushes and swamp slow without being
 ## liquid, and speed paths "slow" by a negative factor.
 func wades(position: Vector2, entity_size: int) -> bool:

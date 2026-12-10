@@ -3,7 +3,7 @@ extends RefCounted
 
 ## Legs under the water.
 ##
-## A character standing in water or lava is drawn sunk into it: the body drops
+## A character standing in water, lava or slime is drawn sunk into it: the body drops
 ## by 30% of its cell and is then clipped back to the cell, so what is left is
 ## the top seven tenths sitting low in the liquid. The web client does it with
 ## a mask and the same 0.30; clipping the drawn rect and taking the matching
