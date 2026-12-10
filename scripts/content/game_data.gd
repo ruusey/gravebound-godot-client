@@ -61,6 +61,10 @@ var _source: ContentSource
 var _topping_up := false
 var _topped_up_at := -TOP_UP_GAP_MS
 var _top_up_tried := {}   # "badge:7" / "skin:12" -> true once a top-up went looking for it
+## The same for projectile groups the server added after this client started.
+var _groups_topping_up := false
+var _groups_topped_up_at := -TOP_UP_GAP_MS
+var _groups_top_up_tried := {}   # group id -> true once a top-up went looking for it
 var ready := false
 ## tile id -> {color, radius in tiles, flickers}; built once from data.light,
 ## shared by the 2D SceneLighting and the 3D view. See light_emitters().
@@ -543,6 +547,39 @@ func projectile_texture(group_id: int) -> AtlasTexture:
 	if ready:
 		_proj_tex_by_group[group_id] = texture
 	return texture
+
+
+## A bullet's group this client doesn't know was added on the server after it started: the
+## server still moves and lands those shots, but with no definition they draw nothing. Re-reads
+## projectile-groups.json at most once every TOP_UP_GAP_MS and once per group. Fire and forget,
+## like the cosmetics top-up: the shots draw from the frame after the groups arrive.
+func note_projectile_group(group_id: int) -> void:
+	if group_id <= 0 or library.projectile_groups.has(group_id):
+		return
+	if _source == null or _groups_topping_up or _groups_top_up_tried.has(group_id) \
+			or Time.get_ticks_msec() - _groups_topped_up_at < TOP_UP_GAP_MS:
+		return
+	_groups_top_up_tried[group_id] = true
+	_groups_topping_up = true
+	_groups_topped_up_at = Time.get_ticks_msec()
+	_top_up_projectile_groups()
+
+
+func _top_up_projectile_groups() -> void:
+	var keys: Array = await library.reload_projectile_groups(_source)
+	for key in keys:
+		if sprites.holds(key):
+			continue
+		sprites.expect(key)
+		var texture := await SheetPreloader.read_sheet(_source, key)
+		if texture != null:
+			sprites.store(key, texture)
+	# Groups looked up before they arrived cached as empty: look them up again.
+	_proj_tex_by_group.clear()
+	_proj_light_by_group.clear()
+	_slow_ms_by_group.clear()
+	projectiles_art.forget()
+	_groups_topping_up = false
 
 
 ## How long a shot from this group slows the player it hits, in ms, or 0. The

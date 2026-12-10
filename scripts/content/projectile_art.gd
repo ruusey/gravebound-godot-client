@@ -23,6 +23,14 @@ func _init(library: ContentLibrary) -> void:
 	_library = library
 
 
+## Drops every cached attribute, after the groups were read again.
+func forget() -> void:
+	_offsets.clear()
+	_spins.clear()
+	_no_rotate.clear()
+	_fx.clear()
+
+
 ## Extra rotation the group's art needs, from its angleOffset template. The
 ## sprites are drawn pointing diagonally, so most groups carry PI/4; without
 ## it every shot is drawn 45 degrees off its heading. Only positive offsets

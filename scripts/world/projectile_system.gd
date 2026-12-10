@@ -130,6 +130,8 @@ func apply_load(data: Dictionary) -> void:
 			# would draw the same bullet twice.
 			continue
 		var bullet := Projectile.from_wire(wire, now)
+		if _content != null:
+			_content.note_projectile_group(bullet.group_id)
 		if _entities != null and bullet.flag_bits & (1 << ProjectileKind.ANCHORED):
 			ProjectileTracking.capture_anchor(bullet, _entities, _player)
 		ProjectileMotion.catch_up(bullet, _catchup_latency * 0.5, now)

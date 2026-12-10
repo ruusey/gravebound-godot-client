@@ -213,6 +213,24 @@ func reload_cosmetics(source: ContentSource) -> Array:
 	return keys.keys()
 
 
+## Re-reads projectile-groups.json, so a group added on the server while the client runs can be
+## drawn. A file that can't be read leaves the table as it was. Returns every sheet the groups use.
+func reload_projectile_groups(source: ContentSource) -> Array:
+	var rows := await _read_optional_array(source, "projectile-groups.json")
+	if rows.is_empty():
+		return []
+	var fresh := {}
+	for entry in rows:
+		fresh[int(entry.get("projectileGroupId", -1))] = entry
+	projectile_groups = fresh
+	var keys := {}
+	for id in projectile_groups:
+		var key := String(projectile_groups[id].get("spriteKey", ""))
+		if key != "":
+			keys[key] = true
+	return keys.keys()
+
+
 func _read_object(source: ContentSource, filename: String) -> Dictionary:
 	var result: Array = await source.read(filename)
 	if result[0] != OK:
