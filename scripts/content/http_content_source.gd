@@ -14,8 +14,16 @@ extends ContentSource
 
 const PATH := "/game-data/"
 
+## A read found the service down or restarting and will try again in `seconds`.
+signal service_waiting(seconds: int)
+
 var base_url := ""
 var backend: HttpBackend = null
+## Seconds to wait before each retry while the service is restarting; empty, none.
+var retry_delays_s: Array = []
+## True once a read gave up with the service still down, so the failure is
+## an outage to report as one, not a list of missing files.
+var service_down := false
 
 
 func _init(url := "", http: HttpBackend = null) -> void:
@@ -26,8 +34,20 @@ func _init(url := "", http: HttpBackend = null) -> void:
 func read(name: String) -> Array:
 	if backend == null:
 		return [ERR_UNAVAILABLE, PackedByteArray()]
-	var result: Array = await backend.perform(
-		HTTPClient.METHOD_GET, url_for(name), PackedStringArray(), "")
+	var result: Array = []
+	var attempt := 0
+	while true:
+		result = await backend.perform(HTTPClient.METHOD_GET, url_for(name), PackedStringArray(), "")
+		var tree := Engine.get_main_loop() as SceneTree
+		if attempt >= retry_delays_s.size() or tree == null \
+				or not DataService.is_transient(HTTPClient.METHOD_GET, result):
+			break
+		var wait_s := float(retry_delays_s[attempt])
+		attempt += 1
+		service_waiting.emit(ceili(wait_s))
+		await tree.create_timer(wait_s).timeout
+	if DataService.is_transient(HTTPClient.METHOD_GET, result):
+		service_down = true
 	if int(result[0]) != HTTPRequest.RESULT_SUCCESS:
 		return [ERR_CANT_CONNECT, PackedByteArray()]
 	if int(result[1]) != 200:

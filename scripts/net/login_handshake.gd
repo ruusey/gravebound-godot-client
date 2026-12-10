@@ -76,9 +76,9 @@ static func interpret(data: Dictionary) -> Dictionary:
 		LOGIN_RESPONSE:
 			if body is Dictionary and body.get("success", false):
 				return {"kind": "login_ok", "body": body, "reason": ""}
-			return {"kind": "login_rejected", "body": body, "reason": "server rejected the login"}
+			return {"kind": "login_rejected", "body": body, "reason": "The server rejected the login."}
 		SERVER_ERROR:
-			var reason := str(body.get("message", body)) if body is Dictionary else str(body)
+			var reason := DataService.readable(str(body.get("message", body)) if body is Dictionary else str(body))
 			if body is Dictionary and int(body.get("code", 0)) == CLIENT_OUTDATED:
 				return {"kind": "update_required", "body": body, "reason": reason}
 			return {"kind": "server_error", "body": body, "reason": reason}

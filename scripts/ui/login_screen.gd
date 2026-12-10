@@ -134,6 +134,8 @@ func _ready() -> void:
 	_server_select = ServerSelect.new(data_service, _apply_server)
 	column.add_child(_server_select)
 
+	if data_service != null:
+		data_service.service_waiting.connect(show_service_waiting)
 	_form = AccountForm.new(data_service)
 	_form.submitted.connect(_on_login_pressed)
 	_form.status_changed.connect(set_status)
@@ -336,6 +338,11 @@ func _signed_in_email() -> String:
 	return _session_email if _session_email != "" else _form.email_text()
 
 
+## The account service is restarting and a request will try again on its own.
+func show_service_waiting(seconds: int) -> void:
+	set_status(tr("The server is restarting -- trying again in %d s ...") % seconds)
+
+
 func set_status(text: String, is_error := false) -> void:
 	_status.text = text
 	_status.add_theme_color_override("font_color", Color(1, 0.5, 0.5) if is_error else Color(0.8, 0.8, 0.8))
@@ -395,6 +402,12 @@ func resume(email: String) -> void:
 		last_email.save(email)
 		_listed(got)
 		_check_email(false)
+	elif got.get("transient", false):
+		# The service is down, not the session: keep it for the next launch.
+		data_service.sign_out()
+		_form.set_busy(false)
+		_form.visible = true
+		set_status(got["result"], true)
 	else:
 		saved_session.forget()
 		data_service.sign_out()

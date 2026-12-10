@@ -94,7 +94,7 @@ func _on_login_succeeded(response: Dictionary) -> void:
 
 func _on_login_failed(reason: String) -> void:
 	login_screen.visible = true
-	login_screen.set_status("Login rejected: %s" % reason, true)
+	login_screen.set_status(DataService.readable(reason), true)
 
 
 func _on_update_required(reason: String) -> void:

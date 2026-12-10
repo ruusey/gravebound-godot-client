@@ -225,3 +225,53 @@ func test_signals_are_emitted_alongside_the_return_value():
 	backend.push_json(200, {"characters": []})
 	await service.fetch_characters()
 	assert_signal_emitted_with_parameters(service, "characters_completed", [true, []])
+
+
+# --- service restarts and readable failures ---------------------------------
+
+func test_a_restart_is_retried_until_the_service_answers():
+	service.retry_delays_s = [0.01, 0.01]
+	backend.push_raw(HTTPRequest.RESULT_SUCCESS, 502, "<!DOCTYPE html><html>Maintenance</html>")
+	backend.push_raw(HTTPRequest.RESULT_CANT_CONNECT, 0, "")
+	backend.push_json(200, {"accountGuid": "g", "token": "t"})
+	var result: Dictionary = await service.login("a", "b")
+	assert_true(result["success"])
+	assert_eq(backend.requests.size(), 3)
+	assert_signal_emit_count(service, "service_waiting", 2)
+
+
+func test_a_restart_that_outlasts_the_retries_reads_as_maintenance():
+	service.retry_delays_s = [0.01]
+	backend.push_raw(HTTPRequest.RESULT_SUCCESS, 502, "<html>Maintenance</html>")
+	backend.push_raw(HTTPRequest.RESULT_SUCCESS, 502, "<html>Maintenance</html>")
+	var result: Dictionary = await service.login("a", "b")
+	assert_false(result["success"])
+	assert_eq(result["result"], DataService.MAINTENANCE)
+
+
+func test_a_services_own_503_is_not_retried():
+	service.retry_delays_s = [0.01]
+	backend.push_json(503, {"reason": "Purchases are switched off."})
+	var result: Dictionary = await service.login("a", "b")
+	assert_eq(result["result"], "Purchases are switched off.")
+	assert_eq(backend.requests.size(), 1)
+
+
+func test_a_down_service_keeps_the_character_fetch_transient():
+	service.token = "t"
+	service.account_guid = "g"
+	backend.push_raw(HTTPRequest.RESULT_SUCCESS, 503, "<html>Maintenance</html>")
+	var result: Dictionary = await service.fetch_characters()
+	assert_false(result["success"])
+	assert_true(result["transient"])
+	assert_eq(result["result"], DataService.MAINTENANCE)
+
+
+func test_readable_never_shows_a_raw_body():
+	assert_eq(DataService.readable("Failed to perform Client Login. Reason: <!DOCTYPE html><html></html>"),
+		DataService.MAINTENANCE)
+	assert_eq(DataService.readable(
+		'Failed to perform Client Login. Reason: {"message":"Error","reason":"Login failed - invalid email and password combination"}'),
+		"Login failed - invalid email and password combination")
+	assert_eq(DataService.readable("Your previous session is still saving. Try again in a moment."),
+		"Your previous session is still saving. Try again in a moment.")

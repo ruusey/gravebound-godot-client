@@ -52,8 +52,12 @@ static func accept_terms(service: DataService, agree: Callable) -> Dictionary:
 	return {"success": true}
 
 
+## On a failure `transient` is true when the service was down rather than the
+## session refused, so a saved session is worth keeping.
 static func characters(service: DataService) -> Dictionary:
 	var listed: Dictionary = await service.fetch_characters()
 	if not listed["success"]:
+		if listed.get("transient", false):
+			return {"success": false, "transient": true, "result": str(listed.get("result", DataService.MAINTENANCE))}
 		return {"success": false, "result": "Signed in, but the character list could not be loaded."}
 	return {"success": true, "characters": listed["characters"]}

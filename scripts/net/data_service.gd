@@ -22,11 +22,15 @@ extends Node
 signal login_completed(success: bool, result: Variant)
 signal characters_completed(success: bool, characters: Array)
 signal character_created(success: bool, result: Variant)
+## A request found the service down or restarting and will try again in `seconds`.
+signal service_waiting(seconds: int)
 
 ## Shown when a request can't reach the service at all.
 const UNREACHABLE := "Couldn't reach the account service. Try again in a moment."
 ## Shown for the proxy's 502/503/504 (service down, restarting or in maintenance).
 const MAINTENANCE := "The server is down for maintenance. Try again in a few minutes."
+## Waits between tries while the service is restarting (~20 s on a deploy): ~35 s in all.
+const RESTART_RETRY_S := [2.0, 3.0, 5.0, 5.0, 10.0, 10.0]
 
 var base_url := "http://127.0.0.1"
 var account_guid := ""
@@ -36,6 +40,9 @@ var token := ""
 var account := {}
 ## Defaults to a real HTTPRequest on first use; tests assign a scripted backend.
 var backend: HttpBackend = null
+## Seconds to wait before each retry of a request the restarting service could not
+## answer. Empty means no retries; the game sets RESTART_RETRY_S.
+var retry_delays_s: Array = []
 
 
 func _ready() -> void:
@@ -52,7 +59,7 @@ func login(email: String, password: String) -> Dictionary:
 		return _finish_login(false, response["error"])
 	var payload = response["body"]
 	if not payload is Dictionary or not payload.has("token"):
-		return _finish_login(false, tr("unexpected login response: %s") % str(payload))
+		return _finish_login(false, tr("The server sent an unexpected login response. Try again in a moment."))
 	token = str(payload["token"])
 	account_guid = str(payload.get("accountGuid", ""))
 	return _finish_login(true, payload)
@@ -64,7 +71,7 @@ func fetch_characters() -> Dictionary:
 		return _finish_characters(false, [])
 	var response := await send(HTTPClient.METHOD_GET, "/data/account/%s" % account_guid, "", true)
 	if not response["ok"]:
-		return _finish_characters(false, [])
+		return _finish_characters(false, [], response["error"])
 	var payload = response["body"]
 	if not payload is Dictionary:
 		return _finish_characters(false, [])
@@ -276,9 +283,15 @@ func _finish_login(success: bool, result: Variant) -> Dictionary:
 	return {"success": success, "result": result}
 
 
-func _finish_characters(success: bool, characters: Array) -> Dictionary:
+## On a failure, `reason` says why; `transient` marks the service being down or
+## unreachable (not an error it sent), which is no reason to drop a saved session.
+func _finish_characters(success: bool, characters: Array, reason := "") -> Dictionary:
 	characters_completed.emit(success, characters)
-	return {"success": success, "characters": characters}
+	var finished := {"success": success, "characters": characters}
+	if not success:
+		finished["result"] = reason
+		finished["transient"] = reason == MAINTENANCE or reason == UNREACHABLE
+	return finished
 
 
 func _finish_created(success: bool, result: Variant) -> Dictionary:
@@ -326,6 +339,48 @@ static func failure_reason(status: int, parsed: Variant, text: String) -> String
 	return TranslationServer.translate("Something went wrong (error %d). Try again in a moment.") % status
 
 
+## Any failure text in words for a player, whoever wrote it: an older game server's
+## "Failed to perform Client Login. Reason: " prefix comes off, and a raw HTML page or
+## JSON error object becomes the maintenance line or the object's reason.
+static func readable(text: String) -> String:
+	var plain := text.strip_edges()
+	const LEGACY_PREFIX := "Failed to perform Client Login. Reason:"
+	if plain.begins_with(LEGACY_PREFIX):
+		plain = plain.substr(LEGACY_PREFIX.length()).strip_edges()
+	if plain.begins_with("<") or plain.findn("<html") != -1:
+		return MAINTENANCE
+	if plain.begins_with("{"):
+		var parsed = JSON.parse_string(plain)
+		if parsed is Dictionary:
+			for key in ["reason", "message", "error"]:
+				var value = parsed.get(key)
+				if value is String and value.strip_edges() != "":
+					return value.strip_edges()
+		return TranslationServer.translate("Something went wrong. Try again in a moment.")
+	if plain.begins_with("java.") or plain == "" or plain == "null":
+		return TranslationServer.translate("Something went wrong. Try again in a moment.")
+	return plain
+
+
+## True when a request failed because the service is down or restarting and asking
+## again may work. A POST is retried only when it can't have reached the service
+## (no connection, or nginx's 502/503 page); a GET on any of those or a timeout.
+## A 503 the service itself sends (JSON, e.g. purchases switched off) is final.
+static func is_transient(method: int, raw: Array) -> bool:
+	var result := int(raw[0])
+	if result == HTTPRequest.RESULT_CANT_CONNECT or result == HTTPRequest.RESULT_CANT_RESOLVE:
+		return true
+	if result != HTTPRequest.RESULT_SUCCESS:
+		return method == HTTPClient.METHOD_GET
+	var status := int(raw[1])
+	var proxy_page := not (raw[2] as PackedByteArray).get_string_from_utf8().strip_edges().begins_with("{")
+	if status == 502 or status == 503:
+		return proxy_page
+	if status == 504:
+		return proxy_page and method == HTTPClient.METHOD_GET
+	return false
+
+
 func _ensure_backend() -> void:
 	if backend == null:
 		backend = GodotHttpBackend.new(self)
@@ -336,6 +391,15 @@ func _ensure_backend() -> void:
 func send(method: int, path: String, body: String, authenticated: bool) -> Dictionary:
 	_ensure_backend()
 	var url := base_url + path
-	@warning_ignore("redundant_await")
-	var raw: Array = await backend.perform(method, url, headers_for(authenticated), body)
+	var raw: Array = []
+	var attempt := 0
+	while true:
+		@warning_ignore("redundant_await")
+		raw = await backend.perform(method, url, headers_for(authenticated), body)
+		if attempt >= retry_delays_s.size() or not is_inside_tree() or not is_transient(method, raw):
+			break
+		var wait_s := float(retry_delays_s[attempt])
+		attempt += 1
+		service_waiting.emit(ceili(wait_s))
+		await get_tree().create_timer(wait_s).timeout
 	return interpret_response(raw[0], raw[1], raw[2])

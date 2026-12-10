@@ -85,6 +85,7 @@ func _ready() -> void:
 
 	_data_service = DataService.new()
 	_data_service.base_url = ServerAddress.data_url(config)
+	_data_service.retry_delays_s = DataService.RESTART_RETRY_S
 	add_child(_data_service)
 	_steam = SteamLaunch.start(self)
 	GameLanguage.apply(GameLanguage.resolve(state.settings.language,
@@ -329,6 +330,10 @@ func _on_pre_draw() -> void:
 ## nothing suspends and it is finished before _ready returns.
 func _load_content() -> void:
 	var source := config.open_content_source(BrowserFetchBackend.new() if OS.has_feature("web") else _http)
+	var http_source := source as HttpContentSource
+	if http_source != null:
+		http_source.retry_delays_s = DataService.RESTART_RETRY_S
+		http_source.service_waiting.connect(screens.login.show_service_waiting)
 	_startup.mark("screens built")
 	game_data.tables_loaded.connect(_startup.mark.bind("content in"), CONNECT_ONE_SHOT)
 	var loaded: bool = await game_data.load_from(source, GameLanguage.current())
@@ -339,7 +344,9 @@ func _load_content() -> void:
 	else:
 		push_error("Content failed to load from %s:\n  %s" % [
 			source.describe(), "\n  ".join(game_data.errors)])
-	if not game_data.errors.is_empty():
+	if http_source != null and http_source.service_down:
+		screens.login.set_status(tr("The server is down for maintenance. Reload or restart the game in a few minutes."), true)
+	elif not game_data.errors.is_empty():
 		screens.login.set_status("Content warnings:\n  %s" % "\n  ".join(game_data.errors.slice(0, 3)), true)
 
 	# The sound map and its oggs load through the same source as the rest; done
