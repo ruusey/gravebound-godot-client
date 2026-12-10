@@ -67,6 +67,21 @@ func test_a_package_without_a_label_is_named_by_its_fame():
 	assert_eq(FamePurchasePanel.package_label({"fame": 25000, "label": "Big Pile"}), "Big Pile")
 
 
+func test_the_quote_heads_the_panel_above_the_balance():
+	var column: VBoxContainer = panel._root.get_child(0)
+	var rows := column.get_children()
+	assert_eq((rows[1] as Label).text, FamePurchasePanel.QUOTE)
+	assert_eq((rows[2] as Label).text, FamePurchasePanel.QUOTE_AUTHOR)
+	assert_lt(rows.find(rows[2]), rows.find(panel._balance))
+	assert_string_contains(FamePurchasePanel.QUOTE, "obtained by money")
+
+
+func test_the_quote_is_plain_ascii_for_the_game_font():
+	for text in [FamePurchasePanel.QUOTE, FamePurchasePanel.QUOTE_AUTHOR]:
+		for i in text.length():
+			assert_lt(text.unicode_at(i), 128, "%s has a character the font lacks" % text)
+
+
 func test_the_packages_load_once_signed_in_and_fill_the_cards():
 	backend.push_json(200, CATALOGUE)
 	panel._process(0.0)

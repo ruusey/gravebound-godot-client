@@ -18,6 +18,9 @@ extends CanvasLayer
 enum Phase { BROWSING, STARTING, WAITING, FINISHED }
 
 const TITLE := "BUY FAME"
+## A wink at buying fame, over the packages. Straight quotes: the game font is ASCII only.
+const QUOTE := "\"The world is ruled by power and power is obtained by money.\""
+const QUOTE_AUTHOR := "-- Tadeusz Borowski"
 const POLL_INTERVAL := 2.0
 const POLL_LIMIT := 600.0
 ## After a failed package request; a "disabled" answer is not retried.
@@ -128,6 +131,15 @@ func _ready() -> void:
 	bar.add_child(title)
 	var close_button := TouchButtons.flat("Close", Vector2(72, BUTTON_HEIGHT), close)
 	bar.add_child(close_button)
+	var quote := HudWidgets.label(QUOTE, 12, InventoryLayout.HEADING_COLOUR)
+	quote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	quote.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	quote.custom_minimum_size.x = PANEL_WIDTH - 28.0
+	column.add_child(quote)
+	var author := HudWidgets.label(QUOTE_AUTHOR, 11, InventoryLayout.HEADING_COLOUR)
+	author.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	author.custom_minimum_size.x = PANEL_WIDTH - 28.0
+	column.add_child(author)
 	_balance = HudWidgets.label("", 14, PlayerHud.GOLD)
 	column.add_child(_balance)
 	_cards = GridContainer.new()
