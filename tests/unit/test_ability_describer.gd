@@ -56,6 +56,13 @@ func test_combo_status_enemies_take_a_crit_and_a_capped_current_health_share():
 	assert_eq(AbilityDescriber._combo_text({}, 5), "", "off without the field")
 
 
+func test_a_missing_health_bonus_grows_per_point_up_to_its_cap():
+	var definition := {"missingHpPct": 10, "missingHpPctPerPoint": 2, "missingHpCap": 5000}
+	assert_eq(AbilityDescriber._missing_hp_text(definition, 5), "+20% of enemy missing HP (up to 5000)")
+	assert_eq(AbilityDescriber._missing_hp_text(definition, 0), "+10% of enemy missing HP (up to 5000)")
+	assert_eq(AbilityDescriber._missing_hp_text({}, 5), "", "off without the field")
+
+
 func test_a_ground_field_names_its_length_damage_and_status():
 	# Caltrops: 30 + 1.5 x DEX + 20 per point per second, 3s + 0.6s per point, SLOWED inside.
 	var definition := {"effects": [{"type": "GROUND_FIELD", "baseMagnitude": 30, "baseDurationMs": 3000,

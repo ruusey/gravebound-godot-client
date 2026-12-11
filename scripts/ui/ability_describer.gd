@@ -96,6 +96,9 @@ static func _damage_lines(definition: Dictionary, invested: int, stats: Dictiona
 	var combo_text := _combo_text(definition, invested)
 	if combo_text != "":
 		out.append([combo_text, DAMAGE_COLOUR])
+	var missing_text := _missing_hp_text(definition, invested)
+	if missing_text != "":
+		out.append([missing_text, DAMAGE_COLOUR])
 	return out
 
 
@@ -119,6 +122,17 @@ static func _combo_text(definition: Dictionary, invested: int) -> String:
 	var cap := int(definition.get("comboCurrentHpCap", 0))
 	var status := _status_name(str(int(definition.get("comboStatus", 0))))
 	var text := TranslationServer.translate("Vs %s: crits x2 and +%s%% of current HP") % [status, _number(percent)]
+	return text + (" (up to %d)" % cap if cap > 0 else "")
+
+
+## "+20% of enemy missing HP (up to 5000)": the missing-health bonus each hit adds, point-adjusted.
+static func _missing_hp_text(definition: Dictionary, invested: int) -> String:
+	var percent := float(definition.get("missingHpPct", 0))
+	if percent <= 0.0:
+		return ""
+	percent += float(definition.get("missingHpPctPerPoint", 0)) * invested
+	var cap := int(definition.get("missingHpCap", 0))
+	var text := TranslationServer.translate("+%s%% of enemy missing HP") % _number(percent)
 	return text + (" (up to %d)" % cap if cap > 0 else "")
 
 
