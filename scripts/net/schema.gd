@@ -4,7 +4,7 @@
 #   python3 tools/gen_schema.py <java-src-root>
 #
 # Source tree : C:\Users\ruuse\Documents\GitHub\gravebound\src
-# Generated   : 2026-12-10 19:45:02Z
+# Generated   : 2026-12-16 00:49:48Z
 # Packets     : 64
 # Entities    : 24
 #
@@ -610,6 +610,7 @@ const ENTITIES := {
 		["maxHealth", "int", false],
 		["shortId", "short", false],
 		["ownerId", "long", false],
+		["boss", "bool", false],
 	],
 	"NetGameItem": [
 		["itemId", "int", false],

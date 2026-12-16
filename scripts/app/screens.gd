@@ -26,6 +26,7 @@ var minimap_expanded: MinimapExpanded
 var player: PlayerHud
 var vault_chest: VaultChestShop
 var banner: RealmBanner
+var boss_bar: BossBar
 var dialogue: DialoguePrompt
 var tutorial_exit: TutorialExitConfirm
 ## One Accept/Decline prompt per interaction kind, and the notices about them.
@@ -114,6 +115,10 @@ func build(state: RealmState, game_data: GameData, client: GraveBoundClient,
 	banner = RealmBanner.new()
 	banner.setup(state, game_data)
 	add_child(banner)
+	boss_bar = BossBar.new()
+	boss_bar.setup(state, game_data)
+	boss_bar.below = banner.bottom
+	add_child(boss_bar)
 	dialogue = DialoguePrompt.new()
 	dialogue.setup(state, game_data)
 	add_child(dialogue)

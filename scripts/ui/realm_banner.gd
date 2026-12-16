@@ -102,6 +102,13 @@ func _process(_delta: float) -> void:
 	_detail.visible = _detail.text != ""
 
 
+## Where the banner ends, for the boss bar to sit under: its top margin while it is hidden.
+func bottom() -> float:
+	if not visible:
+		return MARGIN_TOP
+	return _column.position.y + _column.size.y
+
+
 ## A line's font size: as given, or scaled down for a phone.
 static func text_size(size: int, phone: bool) -> int:
 	return maxi(5, roundi(size * PHONE_SCALE)) if phone else size

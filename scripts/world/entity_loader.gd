@@ -35,6 +35,8 @@ static func apply(registry: EntityRegistry, data: Dictionary, now: float) -> int
 		enemy["size"] = int(wire.get("size", 16))
 		enemy["health"] = int(wire.get("health", 0))
 		enemy["max_health"] = int(wire.get("maxHealth", 1))
+		# A dungeon or event boss: BossBar gives it the health bar along the top.
+		enemy["boss"] = bool(wire.get("boss", false))
 		registry.register_short_id(wire.get("shortId", 0), enemy["id"])
 		registry.snapshot_from_wire(enemy, wire, now)
 
