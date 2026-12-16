@@ -99,7 +99,24 @@ static func _damage_lines(definition: Dictionary, invested: int, stats: Dictiona
 	var missing_text := _missing_hp_text(definition, invested)
 	if missing_text != "":
 		out.append([missing_text, DAMAGE_COLOUR])
+	var impact_text := _impact_text(definition)
+	if impact_text != "":
+		out.append([impact_text, DAMAGE_COLOUR])
 	return out
+
+
+## "Bursts on impact: 2.5 tiles, x2 within 1.0 of the centre": an ability shot that
+## goes off where it stops (Ability.impactRadius), and its stronger centre.
+static func _impact_text(definition: Dictionary) -> String:
+	var radius := float(definition.get("impactRadius", 0))
+	if radius <= 0.0:
+		return ""
+	var text := TranslationServer.translate("Bursts on impact: %.1f tiles") % (radius / GameConstants.TILE_SIZE)
+	var inner := float(definition.get("impactInnerRadius", 0))
+	var multiplier := float(definition.get("impactInnerDamageMul", 1))
+	if inner > 0.0 and multiplier != 1.0:
+		text += TranslationServer.translate(", x%s within %.1f of the centre") % [_number(multiplier), inner / GameConstants.TILE_SIZE]
+	return text
 
 
 ## "+2% of enemy max HP (up to 1380)": the max-health bonus each hit adds, capped at a multiple of its damage.
@@ -282,8 +299,8 @@ static func _effect_total(effect: Dictionary, definition: Dictionary, invested: 
 ## "STATUS_DURATION_MS" scalings keyed to its own effect index (each truncated to
 ## whole ms, as the server's int casts do). On enemies it also gets the class
 ## passive's DEBUFF_DURATION_ENEMY bonus. Then the caster masteries: an ally buff
-## lengthens with Support Caster, an aoe_targeted debuff on enemies with Impairment
-## Caster (a projectile's on-hit debuff does not).
+## lengthens with Support Caster, an aoe_targeted or bursting debuff on enemies with
+## Impairment Caster (a projectile's on-hit debuff does not).
 static func _status_duration_ms(effect: Dictionary, definition: Dictionary, invested: int,
 		stats: Dictionary, caster: Dictionary = {}) -> float:
 	var target := str(effect.get("target", "")).to_upper()
@@ -296,9 +313,10 @@ static func _status_duration_ms(effect: Dictionary, definition: Dictionary, inve
 	var status_text := str(effect.get("statusId", "")).strip_edges()
 	var debuff := status_text.is_valid_int() and DEBUFF_IDS.has(int(status_text))
 	var levels: Array = caster.get("mastery_levels", [])
-	if target == "ENEMIES_HIT":
+	if target == "ENEMIES_HIT" or target == "ENEMIES_INNER":
 		ms += float(caster.get("debuff_bonus_ms", 0))
-		if debuff and _has_tag(definition, "aoe_targeted"):
+		# A burst lays its debuffs as an area blast does, so Impairment lengthens them too.
+		if debuff and (_has_tag(definition, "aoe_targeted") or float(definition.get("impactRadius", 0)) > 0.0):
 			ms = roundf(ms * _caster_multiplier(levels, IMPAIRMENT_CASTER))
 	elif target == "ALLIES_HIT" and not debuff:
 		ms = roundf(ms * _caster_multiplier(levels, SUPPORT_CASTER))
@@ -386,6 +404,8 @@ static func _tags_text(definition: Dictionary) -> String:
 
 
 static func _target_text(target: String) -> String:
+	if target.to_upper() == "ENEMIES_INNER":
+		return " at the centre"
 	return "" if target == "" else " to " + _prettify(target).to_lower()
 
 

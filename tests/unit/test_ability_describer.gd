@@ -113,3 +113,19 @@ func test_a_capped_scaling_stops_at_its_cap():
 	assert_eq(AbilityDescriber._scaling_contribution({"stat": "WIS", "coeff": 50, "cap": 2000}, 0, {"wis": 60}), 2000.0)
 	assert_eq(AbilityDescriber._scaling_contribution({"stat": "WIS", "coeff": 5, "cap": 50, "curve": "THRESHOLD"},
 		0, {"wis": 60}), 5.0)
+
+
+func test_a_burst_names_its_radius_and_its_stronger_centre():
+	var definition := {"impactRadius": 80, "impactInnerRadius": 32, "impactInnerDamageMul": 2}
+	assert_eq(AbilityDescriber._impact_text(definition), "Bursts on impact: 2.5 tiles, x2 within 1.0 of the centre")
+	assert_eq(AbilityDescriber._impact_text({}), "", "off without the field")
+
+
+func test_a_centre_only_debuff_reads_as_the_centre_and_gets_impairment():
+	var definition := {"impactRadius": 80, "effects": [
+		{"type": "STATUS_APPLY", "statusId": "22", "target": "ENEMIES_INNER", "baseDurationMs": 2000}], "scalings": []}
+	var effect: Dictionary = definition["effects"][0]
+	assert_string_ends_with(AbilityDescriber._effect_text(effect, definition, 0, {}), " at the centre")
+	var caster := {"mastery_levels": [0, 0, 0, 0, 0, 0, 0, 20, 0], "debuff_bonus_ms": 1000}
+	# (2000 + 1000) x 1.03
+	assert_eq(AbilityDescriber._status_duration_ms(effect, definition, 0, {}, caster), 3090.0)
