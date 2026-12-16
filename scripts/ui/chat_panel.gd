@@ -18,13 +18,13 @@ extends CanvasLayer
 ## Tail height (rows) when collapsed, and the viewport height when expanded. The
 ## expanded viewport is also capped to a fraction of the screen so it never runs
 ## off the top on a short (phone) display.
-const COMPACT_LINES := 6
-const EXPANDED_LINES := 14
+const COMPACT_LINES := 9
+const EXPANDED_LINES := 21
 const ROW_HEIGHT := 18
-const EXPANDED_SCREEN_FRACTION := 0.45
+const EXPANDED_SCREEN_FRACTION := 0.675
 const FONT_SIZE := 12
 const MARGIN := 12
-const WIDTH := 420
+const WIDTH := 462
 const INPUT_ROW := 28
 const SCROLLBAR_WIDTH := 10
 ## A log collapsed while scrolled up holds its place this long before it returns

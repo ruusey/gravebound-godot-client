@@ -232,7 +232,7 @@ func test_an_event_marker_is_not_chat():
 
 
 func test_the_compact_line_count_is_what_the_panel_shows():
-	assert_eq(ChatPanel.COMPACT_LINES, 6)
+	assert_eq(ChatPanel.COMPACT_LINES, 9)
 
 
 func test_a_blanked_panel_redraws_its_lines():
