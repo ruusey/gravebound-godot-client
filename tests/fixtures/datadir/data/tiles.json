@@ -143,6 +143,21 @@
   }
  },
  {
+  "tileId": 11,
+  "name": "InvisibleWall",
+  "spriteKey": "gravebound-wall-cracks.png",
+  "row": 0,
+  "col": 0,
+  "size": 32,
+  "spriteSize": 8,
+  "data": {
+   "hasCollision": 1,
+   "slows": 0,
+   "damaging": 0,
+   "isWall": 0
+  }
+ },
+ {
   "tileId": 300,
   "name": "Forge",
   "interactionType": "forge",

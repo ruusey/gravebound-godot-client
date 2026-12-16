@@ -47,7 +47,7 @@ func paint(canvas: CanvasItem, tiles: TileMapState, content: GameData,
 				look = content.tile_look(tile_id)
 			var flags: int = look[GameData.LOOK_FLAGS]
 			if not flags & GameData.LOOK_COLLISION or flags & GameData.LOOK_WALL \
-					or _is_liquid(content, ground.get(key, 0)):
+					or _is_liquid(content, ground.get(key, 0)) or FlatProps.blank(content, tile_id):
 				continue
 			# The shadow matches the sprite's drawn footprint: a cell-sized prop gets a
 			# cell-sized shadow; a large decoration (rendered bigger than the cell, centred

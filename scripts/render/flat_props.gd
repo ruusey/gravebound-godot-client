@@ -11,15 +11,14 @@ extends RefCounted
 ## the stores, the market, any tile with a label) always stands so its caption
 ## shows; this is only for terrain.
 
-## tile id -> lies flat, for the content it was worked out from.
+## tile id -> lies flat, and tile id -> has no art, for the content they were worked out from.
 static var _flat := {}
+static var _blank := {}
 static var _content: GameData
 
 
 static func lies_flat(content: GameData, tile_id: int) -> bool:
-	if content != _content:
-		_content = content
-		_flat.clear()
+	_track(content)
 	if _flat.has(tile_id):
 		return _flat[tile_id]
 	var flat := false
@@ -28,6 +27,25 @@ static func lies_flat(content: GameData, tile_id: int) -> bool:
 		flat = image != null and bottom_row_empty(image)
 	_flat[tile_id] = flat
 	return flat
+
+
+## No pixel of the tile's art shows: an invisible wall. It draws nothing, so
+## nothing it would cast (a ground shadow) gives it away either.
+static func blank(content: GameData, tile_id: int) -> bool:
+	_track(content)
+	if _blank.has(tile_id):
+		return _blank[tile_id]
+	var image: Variant = TileFeather.cell_image(content, tile_id)
+	var empty: bool = image != null and (image as Image).is_invisible()
+	_blank[tile_id] = empty
+	return empty
+
+
+static func _track(content: GameData) -> void:
+	if content != _content:
+		_content = content
+		_flat.clear()
+		_blank.clear()
 
 
 ## Walls, and any tile with a label: its caption has to be seen, so it stands

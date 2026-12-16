@@ -755,6 +755,14 @@ func test_decoration_casts_none():
 	assert_eq(renderer.draw_stats["object_shadows"], 0)
 
 
+func test_an_invisible_wall_casts_none():
+	# Solid but blank art: a shadow would show where it stands.
+	state.apply_packet("LoadMapPacket", {"realmId": 1, "tiles": [
+		WireHelper.tile(11, GameConstants.COLLISION_LAYER, 0, 0)]})
+	await _render()
+	assert_eq(renderer.draw_stats["object_shadows"], 0)
+
+
 func test_nothing_casts_a_shadow_onto_a_liquid():
 	# A shadow on the surface of water reads as a hole in it.
 	state.apply_packet("LoadMapPacket", {"realmId": 1, "tiles": [
