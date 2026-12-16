@@ -1,6 +1,7 @@
 extends GutTest
 
-## What colour a tile is from above: the web client's rules, damaging first.
+## What colour a tile is from above: the average of its art, and the flag and
+## name guesses for a tile without any.
 
 var content: GameData
 
@@ -32,7 +33,7 @@ func _same(a: Color, b: Color, note := "") -> void:
 	assert_almost_eq(a.b, b.b, 0.01, note)
 
 
-func test_the_collision_layer_wins_and_is_grey():
+func test_without_art_the_collision_layer_wins_and_is_grey():
 	assert_eq(MinimapPalette.for_cell(content, 1, 2), MinimapPalette.WALL, "a wall over grass")
 	assert_eq(MinimapPalette.for_cell(content, 3, 9), MinimapPalette.STONE, "a prop, solid but not a wall, over water")
 
@@ -42,7 +43,7 @@ func test_a_cell_with_nothing_on_it_is_a_hole():
 	assert_eq(MinimapPalette.for_cell(content, -1, -1), MinimapPalette.VOID, "a cell never sent")
 
 
-func test_a_liquid_is_blue_by_flag():
+func test_without_art_water_is_blue():
 	assert_eq(MinimapPalette.for_cell(content, 3, -1), MinimapPalette.WATER)
 
 
@@ -85,3 +86,42 @@ func test_hsl_matches_the_css_it_came_from():
 	_same(MinimapPalette.from_hsl(0.0, 1.0, 0.5), Color.RED)
 	_same(MinimapPalette.from_hsl(0.5, 0.0, 0.5), Color(0.5, 0.5, 0.5), "no saturation is grey")
 	_same(MinimapPalette.from_hsl(0.3, 0.5, 0.0), Color.BLACK, "no lightness is black")
+
+
+# --- from the art --------------------------------------------------------------
+
+func _fixture() -> GameData:
+	var data := GameData.new()
+	await data.load_from(FileContentSource.new(ProjectSettings.globalize_path("res://tests/fixtures/datadir")))
+	return data
+
+
+func test_an_average_weighs_pixels_by_how_much_they_show():
+	var image := Image.create(2, 1, false, Image.FORMAT_RGBA8)
+	image.set_pixel(0, 0, Color.RED)
+	image.set_pixel(1, 0, Color(0, 0, 1, 0))
+	var art := MinimapPalette.average(image)
+	_same(art[0], Color.RED, "the hidden pixel adds no colour")
+	assert_almost_eq(art[1], 0.5, 0.001, "and covers half")
+
+
+func test_a_floor_is_the_colour_of_its_art():
+	var data := await _fixture()
+	_same(MinimapPalette.for_base(data, 1), Color(0.431, 0.306, 0.502), "the grass cell's average, not the GRASS guess")
+
+
+func test_a_slowing_floor_that_is_no_liquid_is_not_painted_water():
+	# A speedy road slows by a negative factor; it is a road, not a river.
+	var data := await _fixture()
+	_same(MinimapPalette.for_base(data, 3), Color(0.18, 0.18, 0.502))
+	assert_ne(MinimapPalette.for_base(data, 3), MinimapPalette.WATER)
+
+
+func test_a_wall_hides_the_floor_under_it():
+	var data := await _fixture()
+	_same(MinimapPalette.for_cell(data, 1, 2), Color(0.118, 0.118, 0.502), "the wall's own art")
+
+
+func test_an_invisible_wall_leaves_the_floor_showing():
+	var data := await _fixture()
+	_same(MinimapPalette.for_cell(data, 1, 11), MinimapPalette.for_base(data, 1))
