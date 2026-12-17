@@ -43,6 +43,29 @@ func test_a_solid_dye_keeps_the_pixels_shading_and_alpha():
 	assert_eq([clear.r8, clear.g8, clear.b8, clear.a8], [100, 150, 200, 0], "transparent: untouched")
 
 
+func test_cloth_as_bright_as_its_class_takes_the_dye_itself():
+	# Measured against the class's own cloth, a dark garment wears the dye as
+	# plainly as a pale one: the average cloth pixel is the dye's colour.
+	var dark := Image.create(2, 1, false, Image.FORMAT_RGBA8)
+	dark.set_pixel(0, 0, Color8(30, 30, 30, 255))
+	dark.set_pixel(1, 0, Color8(15, 15, 15, 255))
+	DyedSprites.recolour(dark, [[2, 2]], 0x4AC24A, 30.0)
+	var average := dark.get_pixel(0, 0)
+	assert_eq([average.r8, average.g8, average.b8], [74, 194, 74], "the dye's own colour")
+	var fold := dark.get_pixel(1, 0)
+	assert_eq([fold.r8, fold.g8, fold.b8], [37, 97, 37], "a fold half as bright stays half as bright")
+
+
+func test_a_class_s_cloth_is_measured_from_its_masked_pixels():
+	var dyes := DyedSprites.new(content.library)
+	var sheet := content.sprites.texture("atlas.png").get_image()
+	sheet.convert(Image.FORMAT_RGBA8)
+	var cloth := dyes.cloth_of(0, sheet, 8)
+	assert_gt(cloth, 0.0)
+	assert_eq(dyes.cloth_of(0, sheet, 8), cloth, "worked out once")
+	assert_eq(dyes.cloth_of(42, sheet, 8), DyedSprites.NEUTRAL_CLOTH, "a class with no masks")
+
+
 func test_the_mask_decides_which_half_of_the_frame_is_cloth():
 	var plain := content.classes_art.frame(0, "idle", "front", 0)
 	var dyed := content.classes_art.frame(0, "idle", "front", 0, 1)
