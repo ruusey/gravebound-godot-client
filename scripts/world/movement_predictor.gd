@@ -67,6 +67,9 @@ var _slow_spans: Array = []
 ## plus the ticks its slowedMs (how long SLOWED outlasts that input) still covers.
 ## -1 when the server has no slow on us.
 var _server_slow_to := -1
+## Exposure to a speed tile with an exposure curve, as of the newest predicted
+## input. Rebuilt from the server's copy on every ack by replaying the unacked inputs.
+var _exposure := ExposureMeter.new()
 
 
 func _init(player: LocalPlayer, tiles: TileMapState) -> void:
@@ -88,7 +91,7 @@ func predict(delta: float, input: Vector2) -> Array:
 		input_seq += 1
 		var before := _player.position
 		var snapshot := _effect_snapshot()
-		_player.position = _replay_step(before, input, snapshot, input_seq)
+		_player.position = _replay_step(before, input, snapshot, input_seq, _exposure)
 		_player.previous_position = before
 		_history.append({"seq": input_seq, "input": input, "position": _player.position,
 			"snapshot": snapshot})
@@ -103,7 +106,7 @@ func predict(delta: float, input: Vector2) -> Array:
 	unacked_inputs = _history.size()
 	last_input = input
 	_player.moving = input.length() > 0.001
-	pace_px = _pace(_player.position, _effect_snapshot(), input_seq + 1) if _player.moving else 0.0
+	pace_px = _pace(_player.position, _effect_snapshot(), input_seq + 1, _exposure) if _player.moving else 0.0
 	if _player.moving:
 		_player.face_toward(input)
 	return to_send
@@ -137,31 +140,36 @@ func _move(position: Vector2, input: Vector2, pace: float) -> Vector2:
 
 
 ## One 64Hz movement tick, mirroring RealmManagerServer.applyMovementTick: the
-## pace from SPD and the speed effects, the slow-tile divisor, then _move. A
-## paralysed player does not move at all.
+## exposure meter steps (standing still too), then the pace from SPD and the speed
+## effects, the slow-tile divisor, then _move. A paralysed player does not move at
+## all, and their exposure holds, as on the server.
 ##
 ## Input `seq`, live or replayed: SPD, SPEEDY and PARALYZED as they were
 ## when the input was made (its snapshot), SLOWED from the spans. Replaying at the
 ## captured speeds rather than the current ones keeps a buff's arrival from rewriting
 ## every unacked input at once; SLOWED alone is re-read, because the spans are what
 ## learn, after the fact, which inputs the server really slowed.
-func _replay_step(position: Vector2, input: Vector2, snap: Dictionary, seq: int) -> Vector2:
-	if input.length_squared() <= 0.000001 or snap.get("paralyzed", false):
+func _replay_step(position: Vector2, input: Vector2, snap: Dictionary, seq: int,
+		exposure: ExposureMeter) -> Vector2:
+	if snap.get("paralyzed", false):
 		return position
-	return _move(position, input, _pace(position, snap, seq))
+	_tiles.step_exposure(exposure, position, GameConstants.PLAYER_SIZE)
+	if input.length_squared() <= 0.000001:
+		return position
+	return _move(position, input, _pace(position, snap, seq, exposure))
 
 
 ## Pixels per tick from here, after the per-tile speed multiplier -- the server's
 ## TileManager.slowSpeedMul, sampled where it samples (1/3 for a full slow, >1 on a
 ## speed-up tile).
-func _pace(position: Vector2, snap: Dictionary, seq: int) -> float:
+func _pace(position: Vector2, snap: Dictionary, seq: int, exposure: ExposureMeter) -> float:
 	var tiles_per_second := 4.0 + 5.6 * (float(snap.get("spd", 15)) / 75.0)
 	if snap.get("speedy", false):
 		tiles_per_second *= 1.5
 	if _slowed_at(seq):
 		tiles_per_second *= 0.5
 	var pace := tiles_per_second * float(GameConstants.TILE_SIZE) / GameConstants.TICK_RATE
-	return pace * _tiles.slow_mul(position, GameConstants.PLAYER_SIZE)
+	return pace * _tiles.slow_mul(position, GameConstants.PLAYER_SIZE, exposure)
 
 
 func _slowed_at(seq: int) -> bool:
@@ -248,9 +256,11 @@ func apply_position_ack(data: Dictionary) -> void:
 	# any tick no packet reached it, so keeping our own prediction because the
 	# gap looked small lets it compound.
 	var replayed := server_position
+	var exposure := ExposureMeter.new(int(data.get("exposureTileId", 0)), int(data.get("exposureTicks", 0)))
 	for entry in _history:
-		replayed = _replay_step(replayed, entry["input"], entry.get("snapshot", {}), int(entry["seq"]))
+		replayed = _replay_step(replayed, entry["input"], entry.get("snapshot", {}), int(entry["seq"]), exposure)
 		entry["position"] = replayed
+	_exposure = exposure
 
 	var predicted := _player.position
 	var slide_from := _player.previous_position
@@ -280,6 +290,7 @@ func clear_pending() -> void:
 	_history.clear()
 	_slow_spans.clear()
 	_server_slow_to = -1
+	_exposure = ExposureMeter.new()
 	unacked_inputs = 0
 
 

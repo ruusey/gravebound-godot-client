@@ -437,16 +437,29 @@ func tile_slows(tile_id: int) -> bool:
 
 ## The movement speed multiplier for standing on this tile: 1.0 for normal ground,
 ## 1/3 for a full slow (slowFactor 1.0, matching the server's old divide-by-3), and
-## >1 for a speed-up tile (negative slowFactor). Mirrors TileManager.slowSpeedMul so
-## local movement prediction agrees with the server.
-func tile_speed_mul(tile_id: int) -> float:
+## >1 for a speed-up tile (negative slowFactor). A tile with an exposure curve
+## applies its slowFactor in proportion to the meter's exposure. Mirrors
+## TileManager.speedMul so local movement prediction agrees with the server.
+func tile_speed_mul(tile_id: int, exposure: ExposureMeter = null) -> float:
 	if not tile_slows(tile_id):
 		return 1.0
 	var factor := float(tile_data(tile_id).get("slowFactor", 0.0))
 	if factor == 0.0:
 		factor = 1.0  # legacy slows tile with no explicit factor = the old divide-by-3
 	factor = clampf(factor, -1.0, 1.0)
+	var curve := tile_exposure_curve(tile_id)
+	if curve != "":
+		factor *= ExposureCurve.strength_at(curve, exposure.ticks_on(tile_id) if exposure else 0)
 	return 1.0 - (2.0 / 3.0) * factor
+
+
+## The exposure curve ("SLOW", "MEDIUM", "FAST") a speed tile builds its effect
+## with, or "" for one that applies it at once (or doesn't change speed).
+func tile_exposure_curve(tile_id: int) -> String:
+	if not tile_slows(tile_id):
+		return ""
+	var curve := str(tile_data(tile_id).get("exposureCurve", ""))
+	return curve if ExposureCurve.CURVES.has(curve) else ""
 
 
 ## Whether the animated liquid layer draws this tile -- any non-empty data.liquid name

@@ -163,11 +163,18 @@ func wades(position: Vector2, entity_size: int) -> bool:
 
 
 ## The movement speed multiplier for the base-layer tile under the feet: 1.0 off a
-## slow tile, 1/3 for a full slow, >1 on a speed-up tile. Mirrors the server's
-## TileManager.slowSpeedMul so prediction stays in sync.
-func slow_mul(position: Vector2, entity_size: int) -> float:
+## slow tile, 1/3 for a full slow, >1 on a speed-up tile, scaled by `exposure` on a
+## tile with an exposure curve. Mirrors the server's TileManager.speedMul so
+## prediction stays in sync.
+func slow_mul(position: Vector2, entity_size: int, exposure: ExposureMeter = null) -> float:
 	var tile_id := _feet_tile(position, entity_size)
-	return _content.tile_speed_mul(tile_id) if tile_id > 0 else 1.0
+	return _content.tile_speed_mul(tile_id, exposure) if tile_id > 0 else 1.0
+
+
+## One movement tick of `exposure` for an entity standing at `position`.
+func step_exposure(exposure: ExposureMeter, position: Vector2, entity_size: int) -> void:
+	if _content != null:
+		exposure.step(_feet_tile(position, entity_size), _content)
 
 
 ## The base-layer tile under an entity's feet, or -1.

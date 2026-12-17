@@ -3,8 +3,8 @@
 # Regenerate with:
 #   python3 tools/gen_schema.py <java-src-root>
 #
-# Source tree : C:\Users\ruuse\Documents\GitHub\gravebound\src
-# Generated   : 2026-12-16 00:49:48Z
+# Source tree : C:\Users\ruuse\Documents\GitHub\gravebound-wt-exposure\src
+# Generated   : 2026-12-17 23:33:07Z
 # Packets     : 64
 # Entities    : 24
 #
@@ -17,7 +17,7 @@
 # sections is [[bit, [field tuples]], ...].
 class_name NetSchema
 
-const SOURCE_TREE := "C:\\Users\\ruuse\\Documents\\GitHub\\gravebound\\src"
+const SOURCE_TREE := "C:\\Users\\ruuse\\Documents\\GitHub\\gravebound-wt-exposure\\src"
 
 # packet id -> class name
 const PACKET_NAMES := {
@@ -391,6 +391,8 @@ const PACKETS := {
 		["posX", "float", false],
 		["posY", "float", false],
 		["slowedMs", "short", false],
+		["exposureTileId", "short", false],
+		["exposureTicks", "short", false],
 	],
 	"PlayerShootPacket": [
 		["projectileId", "long", false],
