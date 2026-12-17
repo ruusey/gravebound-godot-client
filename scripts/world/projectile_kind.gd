@@ -30,6 +30,8 @@ const ANCHORED := 31
 const SPEED_DECAY := 32
 const SPEED_RAMP := 33
 const HOMING := 34
+## Out, a stop at half its lifetime, then back to where it was fired.
+const BOOMERANG := 35
 const MELEE_SWING := 40
 const CRITICAL := 50
 
@@ -83,7 +85,7 @@ static func traits(bullet: Projectile) -> int:
 		bits |= TRAIT_LINE_SEGMENT
 		if bullet.frequency != 0.0:
 			bits |= TRAIT_SPINS
-	if flags & ((1 << SPEED_DECAY) | (1 << SPEED_RAMP)):
+	if flags & ((1 << SPEED_DECAY) | (1 << SPEED_RAMP) | (1 << BOOMERANG)):
 		bits |= TRAIT_SPEED_CURVE
 	if flags & (1 << HOMING):
 		bits |= TRAIT_HOMING
@@ -134,7 +136,8 @@ static func is_homing(bullet: Projectile) -> bool:
 
 
 static func has_speed_curve(bullet: Projectile) -> bool:
-	return has_flag(bullet, SPEED_DECAY) or has_flag(bullet, SPEED_RAMP)
+	return has_flag(bullet, SPEED_DECAY) or has_flag(bullet, SPEED_RAMP) \
+		or has_flag(bullet, BOOMERANG)
 
 
 static func is_player_shot(bullet: Projectile) -> bool:

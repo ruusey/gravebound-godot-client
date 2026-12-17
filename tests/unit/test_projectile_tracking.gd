@@ -50,6 +50,29 @@ func test_ramp_starts_stopped_and_ends_at_full_speed():
 	assert_almost_eq(ProjectileSpeed.multiplier(bullet, now + 1000), 1.0, 0.0001, "p=1")
 
 
+func test_a_boomerang_goes_out_stops_halfway_and_comes_back():
+	var bullet := _bullet({"flags": [ProjectileKind.BOOMERANG]})
+	assert_almost_eq(ProjectileSpeed.multiplier(bullet, now), 1.0, 0.0001, "out at full speed")
+	assert_almost_eq(ProjectileSpeed.multiplier(bullet, now + 500), 0.0, 0.0001, "stopped at half its life")
+	assert_almost_eq(ProjectileSpeed.multiplier(bullet, now + 1000), -1.0, 0.0001, "back at full speed")
+
+
+func test_a_boomerang_lands_where_it_was_fired():
+	var bullet := _bullet({"flags": [ProjectileKind.BOOMERANG], "angle": PI / 2.0, "magnitude": 4.0})
+	var step_ms := 1000.0 / ProjectileMotion.TICK_RATE
+	var furthest := 0.0
+	var t := 0.0
+	while t < 1000.0:
+		ProjectileMotion.step(bullet, 1.0, now + int(round(t)))
+		furthest = maxf(furthest, bullet.pos.x)
+		t += step_ms
+	# Out and back over a 64-tick life reaches magnitude * 64 / pi px and returns to the origin.
+	assert_almost_eq(furthest, 4.0 * 64.0 / PI, 2.0, "turned at magnitude * lifetime / pi")
+	# Each step samples the speed at its start, so the stepped curve misses by one tick's travel.
+	assert_almost_eq(bullet.pos.x, 0.0, 4.0, "back at the spot it was fired from")
+	assert_almost_eq(bullet.traveled, 2.0 * furthest, 4.0, "range spent both ways")
+
+
 func test_the_curve_matches_the_server_formula_midway():
 	# k defaults to 4, so at p=0.5 decay is (e^-2 - e^-4)/(1 - e^-4).
 	var decay := _bullet({"flags": [ProjectileKind.SPEED_DECAY]})
