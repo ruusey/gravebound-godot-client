@@ -307,6 +307,7 @@ var _fx_slot_root: Node2D
 var _fx_slots: Array[EffectSlot] = []
 var _fx_particles: ParticleRenderer
 var _fx_chips: HitBurstRenderer
+var _fx_sand: HitBurstRenderer
 var _fx_traps: TrapRingLayer
 ## Players' Auras (cosmetic effects; not status effects), drawn on the ground effects plane.
 var _auras := CosmeticEffects.new()
@@ -1443,6 +1444,10 @@ func _build_effect_ground() -> void:
 	_fx_chips.field = state.hit_burst.chips
 	_fx_chips.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_fx_viewport.add_child(_fx_chips)
+	_fx_sand = HitBurstRenderer.new()
+	_fx_sand.field = state.sink_dust.grains
+	_fx_sand.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_fx_viewport.add_child(_fx_sand)
 	_fx_particles = ParticleRenderer.new()
 	_fx_particles.state = state
 	_fx_particles.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -1496,6 +1501,7 @@ func _update_effects(centre: Vector2) -> void:
 	var abilities := state.abilities
 	var has_fx := _collision.show_collision or not (abilities.effects.is_empty()
 		and abilities.rings.is_empty() and abilities.shields.is_empty() and abilities.local_shield.is_empty()) or state.particles.count > 0 or state.hit_burst.chips.count > 0 \
+		or state.sink_dust.grains.count > 0 \
 		or not _auras.players.is_empty() or _auras.count > 0 or TrapRings.any(state, content)
 	if has_fx:
 		_fx_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -1507,7 +1513,7 @@ func _update_effects(centre: Vector2) -> void:
 	else:
 		return
 	_place_effect_slots(centre)
-	for layer: CanvasItem in [_auras_under, _fx_traps, _fx_chips, _fx_particles, _fx_renderer, _collision]:
+	for layer: CanvasItem in [_auras_under, _fx_traps, _fx_chips, _fx_sand, _fx_particles, _fx_renderer, _collision]:
 		layer.queue_redraw()
 
 

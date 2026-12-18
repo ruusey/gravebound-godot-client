@@ -33,6 +33,8 @@ var auras := CosmeticEffects.new()
 var auras_under := CosmeticEffectLayer.new()
 ## Hit chips, drawn over the bodies and centred on whatever was hit. RealmState.hit_burst.
 var hit_chips := HitBurstRenderer.new()
+## Sand thrown up round a body sinking into the ground. RealmState.sink_dust.
+var sand := HitBurstRenderer.new()
 ## Newly walked-into terrain dissolving in from black, over both layers and the bodies.
 var reveal := TerrainReveal.new()
 var bullets := BulletRenderer.new()
@@ -64,7 +66,7 @@ func _ready() -> void:
 	# animated water/lava shows through and props/walls on it still draw over it.
 	# hit_chips sits just over the bodies, so a burst reads on top of the sprite.
 	auras_under.effects = auras
-	for layer in [liquid, tiles, auras_under, entities, hit_chips, reveal, particles, bullets, effects, debug]:
+	for layer in [liquid, tiles, auras_under, entities, sand, hit_chips, reveal, particles, bullets, effects, debug]:
 		layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		add_child(layer)
 	# Projectiles are bright overlays, not part of the lit scene. Unshaded, each bullet
@@ -80,14 +82,14 @@ func _ready() -> void:
 	# each a single pass instead of being re-shaded once per overlapping scene light
 	# (dozens in a torch-lined dungeon) -- the per-light multiply those layers paid
 	# was pure cost, since none of them is meant to be darkened by the ambient.
-	for overlay in [bullets, particles, effects, debug, hit_chips, auras_under]:
+	for overlay in [bullets, particles, effects, debug, hit_chips, sand, auras_under]:
 		overlay.material = unlit
 	# The lit layers also take SceneLighting's light buffer (see set_scene_light).
 	_scene_lit.shader = SCENE_LIT_SHADER
 	tiles.material = _scene_lit
 	entities.material = _scene_lit
 	# Liquid is chunk-cached and animates on the GPU, so it is not redrawn per frame.
-	_redraw_layers = [auras_under, entities, hit_chips, particles, bullets, effects, debug]
+	_redraw_layers = [auras_under, entities, sand, hit_chips, particles, bullets, effects, debug]
 	_wire()
 
 
@@ -152,6 +154,7 @@ func _wire() -> void:
 	auras.state = state
 	auras.content = game_data
 	hit_chips.field = state.hit_burst.chips if state != null else null
+	sand.field = state.sink_dust.grains if state != null else null
 	reveal.state = state
 	reveal.content = game_data
 	bullets.state = state

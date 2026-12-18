@@ -165,13 +165,14 @@ func _palette(entity_type: int, entity: Dictionary) -> PackedColorArray:
 		if not _palettes.has(key):
 			texture = _content.classes_art.frame(class_id, "idle", "side", 0, dye, skin)
 	if not _palettes.has(key):
-		_palettes[key] = _sample(texture)
+		_palettes[key] = sample(texture, BLOOD)
 	return _palettes[key]
 
 
-## Up to SAMPLE_MAX opaque colours stepped across a sprite's atlas region, or
-## blood when the region can't be read (compressed/absent texture, or all clear).
-static func _sample(texture: Texture2D) -> PackedColorArray:
+## Up to `limit` opaque colours stepped across a sprite's atlas region, or
+## `fallback` when the region can't be read (compressed/absent texture, or all clear).
+static func sample(texture: Texture2D, fallback: PackedColorArray,
+		limit := SAMPLE_MAX) -> PackedColorArray:
 	var out := PackedColorArray()
 	var atlas := texture as AtlasTexture
 	if atlas != null and atlas.atlas != null:
@@ -183,16 +184,16 @@ static func _sample(texture: Texture2D) -> PackedColorArray:
 			var step_x := maxi(1, int(region.size.x) / 8)
 			var step_y := maxi(1, int(region.size.y) / 8)
 			var py := y0
-			while py < y0 + int(region.size.y) and out.size() < SAMPLE_MAX:
+			while py < y0 + int(region.size.y) and out.size() < limit:
 				var px := x0
-				while px < x0 + int(region.size.x) and out.size() < SAMPLE_MAX:
+				while px < x0 + int(region.size.x) and out.size() < limit:
 					if px >= 0 and py >= 0 and px < image.get_width() and py < image.get_height():
 						var colour := image.get_pixel(px, py)
 						if colour.a >= 0.5:
 							out.append(Color(colour.r, colour.g, colour.b, 1.0))
 					px += step_x
 				py += step_y
-	return out if not out.is_empty() else BLOOD
+	return out if not out.is_empty() else fallback
 
 
 ## Drop cooldown stamps older than a few cooldowns so the map can't grow without

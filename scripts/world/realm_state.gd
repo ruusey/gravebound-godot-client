@@ -23,6 +23,7 @@ var projectiles: ProjectileSystem
 var particles: ParticleField
 ## Pixel chips sprayed off whatever a shot hits; driven by the hit packet below.
 var hit_burst: HitBurst
+var sink_dust: SinkDust
 var texts: DamageText
 ## Shows the server's chat lines and floating text in the chosen language.
 var server_text: ServerText
@@ -78,6 +79,7 @@ func _init(content: GameData = null, clock: Callable = Callable()) -> void:
 	movement.slow_probe = projectiles.slowing_hit_ms
 	particles = ParticleField.new(null if content == null else content.projectiles_art)
 	hit_burst = HitBurst.new(content)
+	sink_dust = SinkDust.new(content)
 	texts = DamageText.new()
 	server_text = ServerText.new() if content == null else content.server_text
 	chat = ChatLog.new(clock)
@@ -218,6 +220,7 @@ func advance(delta: float, input: Vector2, latency_ms: float) -> Array:
 	# bullets" off, or one hidden by Blind) spawns no particles either.
 	particles.advance(delta, projectiles.bullets, BulletVisibility.of(self))
 	hit_burst.advance(delta)
+	sink_dust.advance(delta, self)
 	texts.advance(delta)
 	abilities.expire()
 	minimap.expire()
@@ -227,7 +230,7 @@ func advance(delta: float, input: Vector2, latency_ms: float) -> Array:
 
 
 func reset_world() -> void:
-	for component in [tiles, entities, projectiles, particles, hit_burst, texts, chat, bubbles,
+	for component in [tiles, entities, projectiles, particles, hit_burst, sink_dust, texts, chat, bubbles,
 			abilities, minimap, party, interactions]:
 		component.clear()
 	close_interactions()
