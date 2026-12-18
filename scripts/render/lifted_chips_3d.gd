@@ -11,9 +11,13 @@ extends MultiMeshInstance3D
 const FLOOR_LIFT := 0.5
 
 var field: ParticleField
-## Flat-view ground to 2.5D ground. The field's points sit on the flat view's feet
-## line, the bottom of a body's drawn cell; a 2.5D body stands on its hit centre.
+## Flat-view ground to the 2.5D hit centre. The field's points sit on the flat view's
+## feet line, the bottom of a body's drawn cell; a 2.5D body is drawn centred on its
+## hit centre.
 var ground_shift := Vector2.ZERO
+## Half a body's drawn height. A 2.5D body's feet show this far below its hit centre
+## on screen, so the grains are moved toward the camera until they meet them.
+var feet_drop := 0.0
 
 
 func _init() -> void:
@@ -40,6 +44,7 @@ func _init() -> void:
 ## Packs every live particle, turned to face `view` (the camera's basis).
 func update(view: Basis) -> void:
 	var count := 0 if field == null else field.count
+	var shift := ground_shift + _to_feet(view)
 	if multimesh.instance_count < count:
 		multimesh.instance_count = maxi(count, multimesh.instance_count * 2)
 	for i in count:
@@ -47,8 +52,21 @@ func update(view: Basis) -> void:
 		var size := field.size_start[i] + (field.size_end[i] - field.size_start[i]) * (1.0 - remaining)
 		var colour: Color = field.tint[i]
 		colour.a = minf(1.0, remaining * 2.2)
-		var at := Vector3(field.x[i] + ground_shift.x, field.lift[i] + FLOOR_LIFT + size * 0.5,
-			field.y[i] + ground_shift.y)
+		var at := Vector3(field.x[i] + shift.x, field.lift[i] + FLOOR_LIFT + size * 0.5,
+			field.y[i] + shift.y)
 		multimesh.set_instance_transform(i, Transform3D(Basis(view.x * size, view.y * size, view.z), at))
 		multimesh.set_instance_color(i, colour)
 	multimesh.visible_instance_count = count
+
+
+## The ground step toward the camera that drops `feet_drop` on screen, whichever way
+## the view is turned.
+func _to_feet(view: Basis) -> Vector2:
+	var toward := Vector3(view.z.x, 0.0, view.z.z)
+	if toward.length() < 0.001:
+		return Vector2.ZERO
+	toward = toward.normalized()
+	var drop := absf(view.y.dot(toward))
+	if drop < 0.001:
+		return Vector2.ZERO
+	return Vector2(toward.x, toward.z) * feet_drop / drop

@@ -425,10 +425,11 @@ func _ready() -> void:
 	add_child(_sprite_root)
 	_sand = LiftedChips3D.new()
 	_sand.field = state.sink_dust.grains
-	# The flat view's feet line is the bottom of the drawn cell; here bodies stand
-	# on their hit centre.
+	# The flat view's feet line is the bottom of the drawn cell; here bodies are drawn
+	# centred on their hit centre.
 	_sand.ground_shift = Vector2(GameConstants.PLAYER_SIZE - GameConstants.PLAYER_RENDER_SIZE,
 		GameConstants.PLAYER_SIZE - 2.0 * GameConstants.PLAYER_RENDER_SIZE) * 0.5
+	_sand.feet_drop = GameConstants.PLAYER_RENDER_SIZE * 0.5
 	add_child(_sand)
 	_shots = ShotBatches3D.new()
 	add_child(_shots)
