@@ -47,7 +47,7 @@ func _paint(pool: ParticleField, view: Rect2) -> int:
 	var count := 0
 	var padded := view.grow(MAX_CHIP)
 	for i in pool.count:
-		var at := Vector2(pool.x[i], pool.y[i])
+		var at := Vector2(pool.x[i], (pool.y[i] - pool.lift[i]) if pool.lifted else pool.y[i])
 		if not padded.has_point(at):
 			continue
 		var remaining := pool.life[i] / pool.max_life[i]

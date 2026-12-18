@@ -34,6 +34,13 @@ var max_life := PackedFloat32Array()
 var size_start := PackedFloat32Array()
 var size_end := PackedFloat32Array()
 var tint := PackedColorArray()
+## A field that throws particles up off the ground: each has a height (`lift`) and an
+## upward speed, `gravity` pulls it back down and the ground stops it. The flat view
+## draws a particle `lift` px up the screen; the 2.5D view stands it that high.
+var lifted := false
+var gravity := 0.0
+var lift := PackedFloat32Array()
+var vlift := PackedFloat32Array()
 ## Seedable, so a scripted render lands on the same picture every time.
 var rng := RandomNumberGenerator.new()
 
@@ -49,7 +56,7 @@ var _trail_specs := {}
 
 func _init(art: ProjectileArt = null) -> void:
 	_art = art
-	for array in [x, y, vx, vy, life, max_life, size_start, size_end]:
+	for array in [x, y, vx, vy, life, max_life, size_start, size_end, lift, vlift]:
 		array.resize(CAP)
 	tint.resize(CAP)
 
@@ -136,9 +143,10 @@ func _emit(delta: float, bullets: Dictionary, hidden: Variant) -> void:
 			ParticleEmitter.burst(self, bullet.pos + Vector2(half, half), impact)
 
 
-## False when the pool is full: the budget drops what it cannot hold.
+## False when the pool is full: the budget drops what it cannot hold. `rise` is the
+## upward speed off the ground, for a lifted field.
 func spawn(at: Vector2, velocity: Vector2, seconds: float, from_size: float,
-		to_size: float, colour: Color) -> bool:
+		to_size: float, colour: Color, rise := 0.0) -> bool:
 	if count >= CAP:
 		return false
 	x[count] = at.x
@@ -150,6 +158,8 @@ func spawn(at: Vector2, velocity: Vector2, seconds: float, from_size: float,
 	size_start[count] = from_size
 	size_end[count] = to_size
 	tint[count] = colour
+	lift[count] = 0.0
+	vlift[count] = rise
 	count += 1
 	return true
 
@@ -168,6 +178,11 @@ func _step(delta: float) -> void:
 		vx[alive] = vx[i] * keep
 		vy[alive] = vy[i] * keep
 		life[alive] = remaining_life
+		if lifted:
+			var height := lift[i] + vlift[i] * delta
+			lift[alive] = maxf(0.0, height)
+			# Landed: it rests on the ground and fades there.
+			vlift[alive] = 0.0 if height <= 0.0 else vlift[i] - gravity * delta
 		# Until the first death nothing moves down, and the constants stay put.
 		if alive != i:
 			max_life[alive] = max_life[i]

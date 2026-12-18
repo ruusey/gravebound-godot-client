@@ -2,30 +2,37 @@ class_name SinkDust
 extends RefCounted
 
 ## Sand kicked up round a body going down into a sinking tile (data.sinks): grains
-## of the tile's own colours thrown up and out from the surface line at its feet
+## of the tile's own colours popping up from a ring round its feet and falling back
 ## for as long as it is still sinking. Once it is all the way down, or climbing back
 ## out, the sand settles. Every drawn player throws it, ours and others'.
+##
+## The grains live on the ground in flat-view coordinates, ringed on the feet line
+## (the bottom of the body's drawn cell), with a height of their own: the flat view
+## draws them that high up the screen, the 2.5D view stands them that high off the
+## floor (LiftedChips3D).
 
 const GRAINS_PER_SECOND := 60.0
 ## Past this many live grains new ones are dropped, so a crowd in a pit stays cheap.
 const SOFT_CAP := 384
 ## How far the depth must have gone down since last frame to count as sinking.
 const SINKING_EPSILON := 0.0005
-## Grain travel, world px/s; the field's drag stops them within ~20px.
-const SPEED_MIN := 25.0
-const SPEED_MAX := 65.0
-const LIFE_MIN := 0.35
-const LIFE_MAX := 0.7
+## Grain travel out along the ground, world px/s; the field's drag stops them.
+const SPEED_MIN := 12.0
+const SPEED_MAX := 34.0
+## Grain speed up off the ground, px/s, and the pull back down, px/s^2: up to ~8px
+## high and back within 0.5s, a spatter at the feet rather than a fountain.
+const RISE_MIN := 35.0
+const RISE_MAX := 70.0
+const GRAVITY := 300.0
+const LIFE_MIN := 0.45
+const LIFE_MAX := 0.85
 const PIXEL_MIN := 2.0
 const PIXEL_MAX := 3.5
 ## Up to this many colours read off the tile; an 8x8 tile has 64.
 const SAMPLE_MAX := 64
-## Grains leave the surface within this share of the body's width, centred on it.
-const SPREAD := 1.1
-## Thrown away from the body's middle, this far above the ground in radians: low and
-## out to the sides, so the spray rings the body instead of covering it.
-const RISE_MIN := 0.25
-const RISE_MAX := 1.0
+## The ring the grains leave from, as shares of the body's drawn width.
+const RING_MIN := 0.25
+const RING_MAX := 0.45
 ## Sand, for when a tile's art can't be read.
 static var SAND := PackedColorArray([
 	Color("dcb66c"), Color("c49a52"), Color("ae8444"), Color("f0d79a")])
@@ -45,6 +52,8 @@ var _no_bullets := {}
 
 func _init(content: GameData = null) -> void:
 	_content = content
+	grains.lifted = true
+	grains.gravity = GRAVITY
 
 
 func clear() -> void:
@@ -68,7 +77,8 @@ func advance(delta: float, state: RealmState) -> void:
 				continue
 			var at: Vector2 = state.local.render_position() if is_local \
 				else state.entities.render_position(player)
-			var size := float(state.local.size) if is_local else float(player.get("size", GameConstants.PLAYER_SIZE))
+			var body := float(state.local.size) if is_local else float(player.get("size", GameConstants.PLAYER_SIZE))
+			var size := GameConstants.PLAYER_RENDER_SIZE * body / GameConstants.PLAYER_SIZE
 			var depth := state.tiles.submersion(at, GameConstants.PLAYER_SIZE, meter)
 			seen[id] = true
 			_throw(id, depth, at, size, meter.tile_id, delta)
@@ -89,20 +99,19 @@ func _throw(id: int, depth: float, at: Vector2, size: float, tile_id: int, delta
 	var count := int(owed)
 	_owed[id] = owed - count
 	var palette := _palette(tile_id)
-	var surface := at.y + size
+	var feet := Vector2(at.x + size * 0.5, at.y + size)
 	for i in count:
 		if grains.count >= SOFT_CAP:
 			return
-		var side := rng.randf_range(-0.5, 0.5)
-		var x := at.x + size * (0.5 + side * SPREAD)
-		var rise := rng.randf_range(RISE_MIN, RISE_MAX)
-		var outward := 1.0 if side >= 0.0 else -1.0
-		var velocity := Vector2(cos(rise) * outward, -sin(rise)) * rng.randf_range(SPEED_MIN, SPEED_MAX)
+		var angle := rng.randf_range(0.0, TAU)
+		var out := Vector2(cos(angle), sin(angle))
+		var from := feet + out * size * rng.randf_range(RING_MIN, RING_MAX)
 		# Lit grains in the air read against the shaded sand they leave.
-		var colour: Color = palette[rng.randi() % palette.size()].lightened(rng.randf_range(0.1, 0.4))
+		var colour: Color = palette[rng.randi() % palette.size()].lightened(rng.randf_range(0.15, 0.4))
 		var pixel := rng.randf_range(PIXEL_MIN, PIXEL_MAX)
-		grains.spawn(Vector2(x, surface - rng.randf_range(0.0, 2.0)), velocity,
-			rng.randf_range(LIFE_MIN, LIFE_MAX), pixel, pixel * 0.5, colour)
+		grains.spawn(from, out * rng.randf_range(SPEED_MIN, SPEED_MAX),
+			rng.randf_range(LIFE_MIN, LIFE_MAX), pixel, pixel * 0.6, colour,
+			rng.randf_range(RISE_MIN, RISE_MAX))
 
 
 func _palette(tile_id: int) -> PackedColorArray:

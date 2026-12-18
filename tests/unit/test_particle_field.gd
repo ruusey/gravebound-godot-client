@@ -240,3 +240,24 @@ func test_a_bullet_out_of_sight_bursts_nowhere_when_it_goes():
 	field.advance(FRAME, bullets, hidden)
 	field.advance(FRAME, {}, hidden)
 	assert_eq(field.count, 0, "it left sight, then landed: no burst either time")
+
+
+func test_a_lifted_particle_rises_then_lands_and_rests():
+	var field := ParticleField.new()
+	field.lifted = true
+	field.gravity = 300.0
+	field.spawn(Vector2.ZERO, Vector2.ZERO, 2.0, 2.0, 2.0, Color.WHITE, 60.0)
+	field.advance(0.04, {})
+	assert_gt(field.lift[0], 0.0, "up off the ground")
+	for i in 20:
+		field.advance(0.04, {})
+	assert_eq(field.count, 1, "still alive")
+	assert_eq(field.lift[0], 0.0, "back on the ground")
+	assert_eq(field.vlift[0], 0.0, "and resting there")
+
+
+func test_an_unlifted_field_keeps_particles_on_the_ground():
+	var field := ParticleField.new()
+	field.spawn(Vector2.ZERO, Vector2.ZERO, 1.0, 2.0, 2.0, Color.WHITE, 60.0)
+	field.advance(0.04, {})
+	assert_eq(field.lift[0], 0.0)
