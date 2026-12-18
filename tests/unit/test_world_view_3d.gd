@@ -55,9 +55,11 @@ func test_an_upright_shot_faces_the_camera_pointing_where_its_heading_points_on_
 	view._camera.transform = Transform3D(camera, Vector3(0, 300, 600))
 	var edges := _edges(view._projectile_basis(Transform2D(turn, Vector2(10, 10), 0.0, Vector2.ZERO), Vector2(cos(turn), sin(turn))))
 	var seen: Vector3 = camera.transposed() * edges[0]
-	var heading := camera.transposed() * Vector3(cos(turn), 0.0, sin(turn))
+	# Where the heading goes on screen, through the perspective camera itself.
+	var ahead := Vector3(cos(turn), 0.0, sin(turn)) * WorldView3D.HEADING_PROBE
+	var step := view._camera.unproject_position(ahead) - view._camera.unproject_position(Vector3.ZERO)
 	assert_almost_eq(seen.z, 0.0, 0.001, "in the screen plane")
-	assert_almost_eq(Vector2(seen.x, seen.y).angle_to(Vector2(heading.x, heading.y)), 0.0, 0.001)
+	assert_almost_eq(angle_difference(atan2(-seen.y, seen.x), step.angle()), 0.0, 0.001)
 	assert_almost_eq(seen.length(), 10.0, 0.001, "full size, not foreshortened")
 
 

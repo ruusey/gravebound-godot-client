@@ -69,12 +69,14 @@ const NUMBER_CLEAR := 28.0
 var project_3d := false
 var world_projector := Transform2D()
 var world_view := Rect2()
-## A low 2.5D camera is in perspective, where world_projector drifts off away from
-## the player: then every tag and number is placed exactly instead. world_point
+## The 2.5D camera is in perspective, where world_projector drifts off away from
+## the player: there every tag and number is placed exactly instead. world_point
 ## takes a world point and a height over it to its screen point (null when behind
-## the camera); world_scale gives screen pixels per world unit there. The melee
-## reticle hides meanwhile.
+## the camera); world_scale gives screen pixels per world unit there.
 var exact := false
+## The melee reticle rides world_projector, true near the player's feet; false hides
+## it (a camera too low to see them).
+var melee_reticle := true
 var world_point: Callable = func(_world: Vector2, _height: float) -> Variant: return null
 var world_scale: Callable = func(_world: Vector2, _height: float) -> float: return 1.0
 
@@ -127,7 +129,7 @@ func refresh() -> void:
 	_player_chips.clear()
 	var to_screen := world_projector if project_3d else get_viewport().get_canvas_transform()
 	var view := world_view if project_3d else ViewRect.of(_root)
-	var grounded := null if exact else state
+	var grounded := state if melee_reticle else null
 	_bars.begin()
 	if state != null:
 		_show_players(view)

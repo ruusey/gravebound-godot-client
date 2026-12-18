@@ -62,26 +62,28 @@ const SHOT_ART_LIGHT := SHOT_ART_BATCH + 1
 ## ground direction, so it reads as a cast shadow (and shows when the camera is
 ## behind the sprite) instead of a disc hidden under the body.
 const SHADOW_CAST_FACTOR := 0.4
-## Camera distance from the player. Pitch (degrees above the ground) rides the
-## mouse wheel, height shift+wheel (see DESCENT_STEP); yaw rides Q/E. Sprites are full billboards, so they always face
+## Pitch (degrees above the ground) rides the mouse wheel, height shift+wheel (see
+## DESCENT_STEP); yaw rides Q/E. Sprites are full billboards, so they always face
 ## the camera and tilt to match whatever pitch is chosen -- no foreshortening,
 ## the art stays fully preserved instead of squished.
-const CAM_DIST := 755.0
 const PITCH_DEFAULT := 55.0
 const PITCH_MIN := 25.0
 const PITCH_MAX := 80.0
 const PITCH_STEP := 6.0
-## Orthographic vertical extent in world units (the zoom); ~720 base rows.
-const CAM_ORTHO_SIZE := 720.0
+## World units the camera frames top to bottom at the player's depth (the zoom);
+## ~720 base rows.
+const VIEW_HEIGHT := 720.0
 const ORBIT_SPEED := 1.8
 ## Shift+wheel lowers the camera from the sky to the player's eye: descent 0 is the
-## orthographic view above; past 0 the camera turns perspective, closing in while
-## its field of view widens (so the player keeps its framing) and levelling out,
-## until at 1 it sits at EYE_HEIGHT inside the head, looking along the orbit.
+## view above at FOV_HIGH; lower, it closes in while its field of view widens (so
+## the player keeps its framing) and levels out, until at 1 it sits at EYE_HEIGHT
+## inside the head, looking along the orbit. The camera is always perspective:
+## an orthographic one has no foreshortening, so a big room's far side drew as
+## large as its near side and the floor read as a flat diamond, not depth.
 const DESCENT_STEP := 0.1
 const DESCENT_RATE := 10.0
 const EYE_HEIGHT := float(TILE)
-const FOV_HIGH := 12.0
+const FOV_HIGH := 35.0
 const FOV_LOW := 70.0
 const PITCH_EYE := 8.0
 ## Bullets lie flat on the ground, edge-on to a low camera; below this pitch they
@@ -89,9 +91,9 @@ const PITCH_EYE := 8.0
 const UPRIGHT_BELOW_PITCH := 30.0
 ## World pixels stepped along a bullet's heading to find its direction on screen.
 const HEADING_PROBE := 16.0
-## The overlay's tags are pinned by an affine fit, which drifts in perspective; below
-## this the overlay places every tag and number exactly through the camera.
-const OVERLAY_EXACT_DESCENT := 0.35
+## The melee reticle is pinned by an affine fit at the player's feet, true near them
+## from above; this low the feet leave the view, so it hides.
+const RETICLE_HIDE_DESCENT := 0.35
 ## Standing sprites face the camera, so looking into the sun shows their unlit
 ## backs. A shadowless fill light on their own light layer shines from the camera,
 ## as strong as the sun when the camera faces straight into it and off when the
@@ -117,10 +119,21 @@ const FX_REGION := 1600.0
 ## coarse, aliased blur a bare 1024 gave; web stays at 1024 for the fill budget.
 ## The ground is the 2D TileRenderer (base tiles + feather blending) rendered into
 ## a SubViewport and projected onto the floor plane, so 3D gets the exact soft
-## tile seams the 2D client has. Region covers the visible floor + orbit; the
-## texture is re-rasterised only when the player crosses GROUND_MOVE_STEP, and the
-## TileRenderer chunk-caches, so most re-centres redraw nothing.
-const GROUND_REGION := 1800.0
+## tile seams the 2D client has. The texture is re-rasterised only when the player
+## crosses GROUND_MOVE_STEP, and the TileRenderer chunk-caches, so most re-centres
+## redraw nothing.
+## Its half-width is fitted to the floor the camera sees (_fit_ground): a perspective
+## view's far side is wide, and wider still on a wide screen or a low tilt. At least
+## GROUND_HALF_MIN, in GROUND_HALF_STEP steps (each one re-rasterises it), with
+## GROUND_MARGIN to spare, and at most GROUND_HALF_MAX -- the texture's pixels spread
+## over it -- past which the far floor fades out over GROUND_FADE instead of ending.
+const GROUND_HALF_MIN := 900.0
+const GROUND_HALF_MAX := 1600.0
+const GROUND_HALF_STEP := 128.0
+const GROUND_MARGIN := 64.0
+const GROUND_FADE := 400.0
+## Points round the ground's edge tested for the nearest one in view (_ground_fade_end).
+const GROUND_EDGE_SAMPLES := 32
 ## Walls and props are built in square chunks of this many cells, only those
 ## within the projected floor's reach, at most this many new chunks a frame.
 const MAP_CHUNK := 8
@@ -263,7 +276,7 @@ var _yaw := 0.0
 var _pitch := PITCH_DEFAULT
 var _descent := 0.0
 var _descent_goal := 0.0
-var _camera_distance := CAM_DIST
+var _camera_distance := 0.0
 var _bullets_upright := false
 var _fill: DirectionalLight3D
 
@@ -315,6 +328,7 @@ var _ground_queued := 0
 var _ground_plane: MeshInstance3D
 ## Where the projected ground was last re-rasterised; INF forces the first render.
 var _ground_centre := Vector2(INF, INF)
+var _ground_half := GROUND_HALF_MIN
 ## Web GL-compat is far tighter than native: fewer lights, a smaller gather range
 ## and ground target there. Native has the headroom to light the whole viewport
 ## (many more emitters, gathered far past the player) and runs glows 50% brighter.
@@ -376,15 +390,10 @@ func _ready() -> void:
 	world_env.environment = env
 	add_child(world_env)
 
-	# Orthographic, not perspective: it keeps the angled 2.5D look, but world ->
-	# screen is then an exact affine, so the overlay's affine projector pins
-	# names, bars, portal captions and loot precisely at any position and any
-	# orbit -- perspective made a single affine drift for far entities. Shift+wheel's
-	# descent turns it perspective; below OVERLAY_EXACT_DESCENT the overlay places
-	# its tags and numbers through the camera exactly instead.
+	# Perspective, so distance shows (see DESCENT_STEP); the overlay places its tags
+	# and numbers through the camera exactly (overlay.exact), not by an affine fit.
 	_camera = Camera3D.new()
-	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	_camera.size = CAM_ORTHO_SIZE
+	_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 	_camera.near = 1.0
 	_camera.far = 5000.0
 	_camera.current = true
@@ -423,6 +432,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if overlay != null:
 		overlay.exact = false
+		overlay.melee_reticle = true
 
 
 func _process(delta: float) -> void:
@@ -510,34 +520,90 @@ func _follow_camera(centre: Vector2, delta: float) -> void:
 	if absf(_descent - _descent_goal) < 0.001:
 		_descent = _descent_goal
 	var pitch := deg_to_rad(lerpf(_pitch, PITCH_EYE, _descent))
-	if _descent <= 0.0:
-		_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-		_camera_distance = CAM_DIST
-	else:
-		var fov := lerpf(FOV_HIGH, FOV_LOW, _descent)
-		_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
-		_camera.fov = fov
-		# The distance at which this field of view frames what the orthographic view
-		# shows, closing to zero at the eye.
-		_camera_distance = CAM_ORTHO_SIZE / (2.0 * tan(deg_to_rad(fov) * 0.5)) * (1.0 - _descent)
-		# A perspective camera cuts the sun's shadows off at its max distance (an
-		# orthographic one ignores it), and Godot's default ends them long before the
-		# ground. They reach the fog's end, fading out where the fog begins.
-		var shadow_reach := _camera_distance + FOG_END
-		_sun.directional_shadow_max_distance = shadow_reach
-		_sun.directional_shadow_fade_start = (_camera_distance + FOG_BEGIN) / shadow_reach
+	var fov := lerpf(FOV_HIGH, FOV_LOW, _descent)
+	_camera.fov = fov
+	# The distance at which this field of view frames VIEW_HEIGHT at the player,
+	# closing to zero at the eye.
+	_camera_distance = VIEW_HEIGHT / (2.0 * tan(deg_to_rad(fov) * 0.5)) * (1.0 - _descent)
 	_camera.far = _camera_distance + 5000.0
 	var target := Vector3(_cam_follow.x, EYE_HEIGHT * _descent, _cam_follow.y)
 	var basis := Basis.from_euler(Vector3(-pitch, _yaw, 0.0))
 	_camera.transform = Transform3D(basis, target + basis.z * _camera_distance)
 	_bullets_upright = rad_to_deg(pitch) < UPRIGHT_BELOW_PITCH
-	_env.fog_enabled = _descent > 0.0
+	var ground_short := _fit_ground(_cam_follow)
+	# A low camera fades the floor out past the player so it never sees it end; so
+	# does any view that sees past the ground's largest size.
+	var fog_begin := INF
+	var fog_end := INF
+	var density := 0.0
+	if _descent > 0.0:
+		fog_begin = _camera_distance + FOG_BEGIN
+		fog_end = _camera_distance + FOG_END
+		density = clampf(_descent * 3.0, 0.0, 1.0)
+	if ground_short:
+		var edge := _ground_fade_end(_cam_follow)
+		if edge < fog_end:
+			fog_end = edge
+			fog_begin = edge - GROUND_FADE
+		if fog_end < INF:
+			density = 1.0
+	_env.fog_enabled = density > 0.0
 	if _env.fog_enabled:
-		_env.fog_density = clampf(_descent * 3.0, 0.0, 1.0)
-		_env.fog_depth_begin = _camera_distance + FOG_BEGIN
-		_env.fog_depth_end = _camera_distance + FOG_END
+		_env.fog_density = density
+		_env.fog_depth_begin = maxf(fog_begin, 0.0)
+		_env.fog_depth_end = fog_end
+	# A perspective camera cuts the sun's shadows off at its max distance, and Godot's
+	# default ends them long before the ground. They reach the farthest ground in
+	# view (the fog's end, or the ground's far corner), fading out just before it.
+	var shadow_reach := minf(fog_end, _camera_distance + _ground_half * sqrt(2.0))
+	_sun.directional_shadow_max_distance = shadow_reach
+	_sun.directional_shadow_fade_start = maxf(shadow_reach - GROUND_FADE, 0.0) / shadow_reach
 	if overlay != null:
-		overlay.exact = _descent >= OVERLAY_EXACT_DESCENT
+		overlay.exact = true
+		overlay.melee_reticle = _descent < RETICLE_HIDE_DESCENT
+
+
+## Sizes the projected ground to cover the floor in view around `centre` (see
+## GROUND_HALF_MIN); true when the view reaches past even GROUND_HALF_MAX. The floor
+## in view is the quad the screen's corners cast on it, so its farthest point on
+## either axis is one of them.
+func _fit_ground(centre: Vector2) -> bool:
+	var size := get_viewport().get_visible_rect().size
+	var reach := 0.0
+	for corner: Vector2 in [Vector2.ZERO, Vector2(size.x, 0.0), Vector2(0.0, size.y), size]:
+		var origin := _camera.project_ray_origin(corner)
+		var direction := _camera.project_ray_normal(corner)
+		if direction.y > -0.0001:
+			reach = INF
+			break
+		var hit := origin + direction * (-origin.y / direction.y)
+		reach = maxf(reach, maxf(absf(hit.x - centre.x), absf(hit.z - centre.y)))
+	var need := reach + GROUND_MARGIN
+	# Grows at once; shrinks only well clear of the step, so an orbit near one
+	# doesn't re-rasterise the ground back and forth.
+	if need > _ground_half or need < _ground_half - GROUND_HALF_STEP * 1.5:
+		var half := clampf(ceilf(need / GROUND_HALF_STEP) * GROUND_HALF_STEP, GROUND_HALF_MIN, GROUND_HALF_MAX)
+		if half != _ground_half:
+			_ground_half = half
+			_ground_camera.zoom = Vector2.ONE * (float(_ground_px) / (half * 2.0))
+			(_ground_plane.mesh as PlaneMesh).size = Vector2.ONE * half * 2.0
+			# Re-centred and re-rasterised at the new size on the next update.
+			_ground_centre = Vector2(INF, INF)
+	return need > GROUND_HALF_MAX
+
+
+## The camera's distance to the nearest point in view on a circle GROUND_HALF_MAX
+## round `centre`: inside it the ground is whole on every axis, so the floor fades
+## out by there. INF when none of the circle is in view.
+func _ground_fade_end(centre: Vector2) -> float:
+	var eye := _camera.global_position
+	var nearest := INF
+	for i in GROUND_EDGE_SAMPLES:
+		var angle := TAU * float(i) / float(GROUND_EDGE_SAMPLES)
+		var point := Vector3(centre.x + cos(angle) * GROUND_HALF_MAX, 0.0, centre.y + sin(angle) * GROUND_HALF_MAX)
+		if _camera.is_position_in_frustum(point):
+			nearest = minf(nearest, eye.distance_to(point))
+	return nearest
 
 
 ## Fits the overlay an affine world->screen transform to the 3D camera at the
@@ -587,7 +653,7 @@ func _update_map(centre: Vector2) -> void:
 			for step in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 				_dirty_chunks[_chunk_of(cell + step)] = true
 
-	var reach := _chunk_span(centre, GROUND_REGION * 0.5)
+	var reach := _chunk_span(centre, _ground_half)
 	var keep := reach.grow(1)
 	for chunk: Vector2i in _chunks.keys():
 		if not keep.has_point(chunk):
@@ -1567,8 +1633,7 @@ func _build_projected_ground() -> void:
 	_ground_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(_ground_viewport)
 	_ground_camera = Camera2D.new()
-	_ground_camera.zoom = Vector2(float(_ground_px) / GROUND_REGION,
-		float(_ground_px) / GROUND_REGION)
+	_ground_camera.zoom = Vector2.ONE * (float(_ground_px) / (_ground_half * 2.0))
 	_ground_viewport.add_child(_ground_camera)
 	# Under the ground, as in WorldRenderer: the ground leaves liquid cells transparent.
 	_ground_liquid = LiquidRenderer.new()
@@ -1588,7 +1653,7 @@ func _build_projected_ground() -> void:
 
 	_ground_plane = MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(GROUND_REGION, GROUND_REGION)
+	plane.size = Vector2.ONE * _ground_half * 2.0
 	var material := StandardMaterial3D.new()
 	material.albedo_texture = _ground_viewport.get_texture()
 	# Lit like the old floor so the omnis/sun pool on it; nearest keeps pixel-art
@@ -1635,8 +1700,7 @@ func _update_projected_ground(centre: Vector2) -> void:
 
 ## Whether the projected region's drawn chunks hold any liquid cell.
 func _liquid_in_region() -> bool:
-	var region := Rect2(_ground_centre - Vector2(GROUND_REGION, GROUND_REGION) * 0.5,
-		Vector2(GROUND_REGION, GROUND_REGION))
+	var region := Rect2(_ground_centre - Vector2.ONE * _ground_half, Vector2.ONE * _ground_half * 2.0)
 	return int(_ground_liquid.chunks.stats_over(region).get("tiles", 0)) > 0
 
 
