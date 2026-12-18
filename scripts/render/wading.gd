@@ -18,9 +18,10 @@ extends RefCounted
 const SINK := 0.30
 
 
-## Where a sunk sprite lands, before clipping.
-static func sunk(rect: Rect2, cell: float) -> Rect2:
-	return Rect2(rect.position + Vector2(0.0, cell * SINK), rect.size)
+## Where a sunk sprite lands, before clipping. `depth` is how far under it is, 0 to 1
+## of the full SINK: 1 in a liquid, less while a sinking tile is still taking it down.
+static func sunk(rect: Rect2, cell: float, depth := 1.0) -> Rect2:
+	return Rect2(rect.position + Vector2(0.0, cell * SINK * clampf(depth, 0.0, 1.0)), rect.size)
 
 
 ## The part of a sunk sprite still above the surface: whatever of it falls

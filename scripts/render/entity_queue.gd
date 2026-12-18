@@ -124,6 +124,10 @@ func _queue_players(queue: Array, state: RealmState, content: GameData,
 		# A skin with a renderSize draws bigger than its cell, growing up and out from the feet.
 		var drawn_size := content.classes_art.render_size(class_id, skin_id) * (body_size / float(GameConstants.PLAYER_SIZE))
 		var effects: Array = state.local.effects if is_local else player.get("effects", NO_EFFECTS)
+		# Only the player we are wades, as in the web client; our exposure meter is
+		# what takes us down into a sinking tile.
+		var sink := state.tiles.submersion(position, PLAYER_RENDER_SIZE, state.movement.exposure()) \
+			if is_local else 0.0
 		queue.append({
 			"kind": "players",
 			"local": is_local,
@@ -142,8 +146,8 @@ func _queue_players(queue: Array, state: RealmState, content: GameData,
 			# The sheet only has a right-facing side clip, so leftward
 			# movement is that clip mirrored.
 			"flip": facing == "side" and mirrored,
-			# Only the player we are wades, as in the web client.
-			"wading": is_local and state.tiles.wades(position, PLAYER_RENDER_SIZE),
+			"wading": sink > 0.0,
+			"sink": sink,
 			# Remote players draw at their interpolated sub-pixel position rather than
 			# snapped to a whole screen pixel. Snapping a body that creeps <1px/frame
 			# (low SPD or a slow effect) holds it on one pixel for several frames then

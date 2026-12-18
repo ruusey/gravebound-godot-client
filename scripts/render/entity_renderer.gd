@@ -150,7 +150,7 @@ static func body_draw(item: Dictionary) -> Dictionary:
 		return {"rect": rect, "slice": Rect2()}
 
 	var cell := Rect2(item["pos"], Vector2.ONE * float(item["size"]))
-	var sunk := Wading.sunk(rect, float(item["size"]))
+	var sunk := Wading.sunk(rect, float(item["size"]), float(item.get("sink", 1.0)))
 	var shown := Wading.shown(sunk, cell)
 	return {"rect": shown, "slice": Wading.slice(texture, sunk, shown)}
 

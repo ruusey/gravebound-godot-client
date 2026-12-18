@@ -182,3 +182,35 @@ func test_a_state_with_no_content_wades_nowhere():
 	# The renderer asks this every frame, including before content has landed.
 	var bare := RealmState.new(null)
 	assert_false(bare.tiles.wades(Vector2.ZERO, 32))
+
+# --- sinking ground ----------------------------------------------------------
+
+func test_a_sinking_tile_takes_us_down_as_its_exposure_builds():
+	_ground(SWAMP)
+	var data: Dictionary = content.library.tiles[SWAMP]["data"]
+	data["sinks"] = 1
+	data["exposureCurve"] = "MEDIUM"
+	var ramp := ExposureCurve.ramp_ticks("MEDIUM")
+	assert_eq(state.tiles.submersion(Vector2.ZERO, 32, ExposureMeter.new()), 0.0,
+		"the first step on it is still on top")
+	assert_almost_eq(state.tiles.submersion(Vector2.ZERO, 32, ExposureMeter.new(SWAMP, ramp / 2)),
+		0.5, 0.01, "halfway down with the slow halfway built")
+	assert_eq(state.tiles.submersion(Vector2.ZERO, 32, ExposureMeter.new(SWAMP, ramp)), 1.0,
+		"as deep as water once the slow is full")
+	assert_eq(state.tiles.submersion(Vector2.ZERO, 32, ExposureMeter.new(GRASS, ramp)), 0.0,
+		"exposure built on another tile does not count")
+	data.erase("exposureCurve")
+	assert_eq(state.tiles.submersion(Vector2.ZERO, 32), 1.0, "with no curve it swallows at once")
+
+
+func test_a_slowing_tile_without_sinks_keeps_us_on_top():
+	_ground(SWAMP)
+	content.library.tiles[SWAMP]["data"]["exposureCurve"] = "MEDIUM"
+	var full := ExposureMeter.new(SWAMP, ExposureCurve.ramp_ticks("MEDIUM"))
+	assert_eq(state.tiles.submersion(Vector2.ZERO, 32, full), 0.0)
+
+
+func test_a_partly_sunk_body_drops_by_its_share_of_the_sink():
+	var rect := Rect2(0, 0, 32, 32)
+	assert_almost_eq(Wading.sunk(rect, 32.0, 0.5).position.y, 32.0 * Wading.SINK * 0.5, 0.001)
+	assert_almost_eq(Wading.sunk(rect, 32.0).position.y, 32.0 * Wading.SINK, 0.001, "liquid is all the way")

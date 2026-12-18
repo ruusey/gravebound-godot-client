@@ -964,24 +964,28 @@ func _place_entities(centre: Vector2) -> int:
 			if outlined != texture:
 				texture = outlined
 				pad = OutlinedTextures.PAD
-		# Every player and enemy standing in water, lava or slime has its legs under the surface.
-		var wades: bool = (item["kind"] == "players" or item["kind"] == "enemies") and state.tiles.wades(pos, int(size))
+		# Every player and enemy standing in water, lava or slime has its legs under the
+		# surface; on a sinking tile, as deep as our own exposure has taken us.
+		var sink := 0.0
+		if item["kind"] == "players" or item["kind"] == "enemies":
+			var exposure: ExposureMeter = state.movement.exposure() if item.get("local", false) else null
+			sink = state.tiles.submersion(pos, int(size), exposure)
 		used = _place(used, texture, ground,
 			draw.y, draw.x, size, bool(item["flip"]), item.get("modulate", Color.WHITE),
-			item.get("rotation", NAN), pad, on_hitbox, wades)
+			item.get("rotation", NAN), pad, on_hitbox, sink)
 		_set_glow(_entities[used - 1], item.get("glow", LootArt.NO_GLOW), size, ground)
 	return used
 
 
 func _place(index: int, texture: Texture2D, xz: Vector2, height: float, width: float,
 		cell: float, flip: bool, modulate: Color, heading: float, pad := 0, on_hitbox := false,
-		wades := false) -> int:
+		sink := 0.0) -> int:
 	while _entities.size() <= index:
 		var made := _new_billboard()
 		BodyStencil.attach(made)
 		_sprite_root.add_child(made)
 		_entities.append(made)
-	_configure(_entities[index], texture, xz, height, width, cell, flip, modulate, heading, pad, on_hitbox, wades)
+	_configure(_entities[index], texture, xz, height, width, cell, flip, modulate, heading, pad, on_hitbox, sink)
 	return index + 1
 
 
@@ -1026,10 +1030,10 @@ func _new_billboard() -> Sprite3D:
 ## `pad` is the clear border an outlined copy adds round the art (OutlinedTextures):
 ## the art inside it is what is sized and stood on the ground.
 ## `on_hitbox` draws the art centred on `xz` on screen instead (see _hitbox_stand).
-## `wades` sinks a camera-facing body into the liquid it stands in (see _wading_cut).
+## `sink` sinks a camera-facing body into what it stands in, 0 to 1 (see _wading_cut).
 func _configure(sprite: Sprite3D, texture: Texture2D, xz: Vector2, height: float,
 		width: float, cell: float, flip: bool, modulate: Color, heading := NAN, pad := 0,
-		on_hitbox := false, wades := false) -> void:
+		on_hitbox := false, sink := 0.0) -> void:
 	var tex_h := float(texture.get_height() - pad * 2)
 	var tex_w := float(texture.get_width() - pad * 2)
 	var ground := Vector3(xz.x, 0.0, xz.y)
@@ -1066,7 +1070,7 @@ func _configure(sprite: Sprite3D, texture: Texture2D, xz: Vector2, height: float
 		# height puts the art's bottom row, not the border under it, on the ground;
 		# a hitbox body's node is already where its centre belongs.
 		var lift := 0.0 if on_hitbox else tex_h * 0.5
-		var cut := _wading_cut(texture, tex_h, height, cell, pad) if wades else 0.0
+		var cut := _wading_cut(texture, tex_h, height, cell, pad, sink) if sink > 0.0 else 0.0
 		sprite.region_enabled = cut > 0.0
 		if cut > 0.0:
 			# The bottom rows (the border under the art, then `cut` rows of it) go,
@@ -1097,12 +1101,13 @@ func _configure(sprite: Sprite3D, texture: Texture2D, xz: Vector2, height: float
 
 
 ## How many of the art's texture rows a wading body loses under the surface: the
-## flat view's Wading.SINK of its cell (of its art, when that is the shorter), so a
-## body drawn at its cell loses the same 30% in both views.
-func _wading_cut(texture: Texture2D, art_rows: float, height: float, cell: float, pad: int) -> float:
+## flat view's Wading.SINK of its cell (of its art, when that is the shorter), scaled
+## by `sink`, so a body drawn at its cell loses the same share in both views.
+func _wading_cut(texture: Texture2D, art_rows: float, height: float, cell: float, pad: int,
+		sink := 1.0) -> float:
 	if height <= 0.0 or art_rows <= 0.0:
 		return 0.0
-	var cut := roundf(Wading.SINK * minf(cell, height) * art_rows / height)
+	var cut := roundf(Wading.SINK * clampf(sink, 0.0, 1.0) * minf(cell, height) * art_rows / height)
 	return clampf(cut, 0.0, float(texture.get_height() - pad * 2 - 1))
 
 

@@ -154,12 +154,28 @@ func slows(position: Vector2, entity_size: int) -> bool:
 	return tile_id > 0 and _content.tile_slows(tile_id)
 
 
-## Whether an entity stands in water, lava or slime, and is drawn sunk into it. Keyed
-## on the tile's liquid, not on slowing: bushes and swamp slow without being
-## liquid, and speed paths "slow" by a negative factor.
-func wades(position: Vector2, entity_size: int) -> bool:
+## Whether an entity is drawn sunk into the ground under its feet at all.
+func wades(position: Vector2, entity_size: int, exposure: ExposureMeter = null) -> bool:
+	return submersion(position, entity_size, exposure) > 0.0
+
+
+## How far an entity is sunk into the ground under its feet, 0 to 1 of Wading.SINK.
+## Water, lava and slime take it all the way; a sinking tile (data.sinks) takes it as
+## far as the tile's exposure has built, so it goes under as its slow stacks and comes
+## back up as that fades. Keyed on the tile, not on slowing: bushes and swamp slow
+## without swallowing anyone, and speed paths "slow" by a negative factor.
+func submersion(position: Vector2, entity_size: int, exposure: ExposureMeter = null) -> float:
 	var tile_id := _feet_tile(position, entity_size)
-	return tile_id > 0 and _content.tile_submerges(tile_id)
+	if tile_id <= 0:
+		return 0.0
+	if _content.tile_submerges(tile_id):
+		return 1.0
+	if not _content.tile_sinks(tile_id):
+		return 0.0
+	var curve := _content.tile_exposure_curve(tile_id)
+	if curve == "":
+		return 1.0
+	return ExposureCurve.strength_at(curve, exposure.ticks_on(tile_id) if exposure else 0)
 
 
 ## The movement speed multiplier for the base-layer tile under the feet: 1.0 off a

@@ -72,6 +72,11 @@ var _server_slow_to := -1
 var _exposure := ExposureMeter.new()
 
 
+## The exposure meter as of the newest predicted input, for drawing the body sunk by it.
+func exposure() -> ExposureMeter:
+	return _exposure
+
+
 func _init(player: LocalPlayer, tiles: TileMapState) -> void:
 	_player = player
 	_tiles = tiles

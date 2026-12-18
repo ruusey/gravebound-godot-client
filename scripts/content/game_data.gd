@@ -488,6 +488,12 @@ func tile_submerges(tile_id: int) -> bool:
 	return SUBMERGING_LIQUIDS.has(_liquid_tiles.get(tile_id, ""))
 
 
+## Whether a dry tile swallows a body standing on it (data.sinks), as quicksand does:
+## drawn sunk like a liquid, down as far as its exposure has built.
+func tile_sinks(tile_id: int) -> bool:
+	return int(tile_data(tile_id).get("sinks", 0)) != 0
+
+
 func _build_liquids() -> void:
 	if _liquid_built:
 		return
