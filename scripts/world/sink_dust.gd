@@ -11,9 +11,9 @@ extends RefCounted
 ## draws them that high up the screen, the 2.5D view stands them that high off the
 ## floor (LiftedChips3D).
 
-const GRAINS_PER_SECOND := 60.0
+const GRAINS_PER_SECOND := 120.0
 ## Past this many live grains new ones are dropped, so a crowd in a pit stays cheap.
-const SOFT_CAP := 384
+const SOFT_CAP := 768
 ## How far the depth must have gone down since last frame to count as sinking.
 const SINKING_EPSILON := 0.0005
 ## Grain travel out along the ground, world px/s; the field's drag stops them.
