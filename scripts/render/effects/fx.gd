@@ -152,6 +152,11 @@ static func _resolve_type(kind: int) -> Callable:
 		EffectType.HOLY_SHIELD_BLOCK: return FxHolyShieldBlock.draw
 		EffectType.BLOOD_BURST: return FxBloodBurst.draw
 		EffectType.BADGE_UNLOCK: return FxBadgeUnlock.draw
+		EffectType.SUN_TETHER: return FxSunTether.draw
+		EffectType.SUN_SIGIL: return FxSunSigil.draw
+		EffectType.SUN_HEX: return FxSunHex.draw
+		EffectType.SOLAR_FLARE: return FxSolarFlare.draw
+		EffectType.ALTAR_SHATTER: return FxAltarShatter.draw
 	return Callable()
 
 
