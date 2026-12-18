@@ -965,11 +965,12 @@ func _place_entities(centre: Vector2) -> int:
 				texture = outlined
 				pad = OutlinedTextures.PAD
 		# Every player and enemy standing in water, lava or slime has its legs under the
-		# surface; on a sinking tile, as deep as our own exposure has taken us.
+		# surface; a player on a sinking tile as deep as the queue found its exposure.
 		var sink := 0.0
-		if item["kind"] == "players" or item["kind"] == "enemies":
-			var exposure: ExposureMeter = state.movement.exposure() if item.get("local", false) else null
-			sink = state.tiles.submersion(pos, int(size), exposure)
+		if item["kind"] == "players":
+			sink = float(item.get("sink", 0.0))
+		elif item["kind"] == "enemies":
+			sink = state.tiles.submersion(pos, int(size))
 		used = _place(used, texture, ground,
 			draw.y, draw.x, size, bool(item["flip"]), item.get("modulate", Color.WHITE),
 			item.get("rotation", NAN), pad, on_hitbox, sink)

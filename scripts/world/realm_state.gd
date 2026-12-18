@@ -211,6 +211,7 @@ func advance(delta: float, input: Vector2, latency_ms: float) -> Array:
 	local.attack.tick(delta)
 	RemoteAnimation.advance(entities.players, delta)
 	RemoteAnimation.advance(entities.enemies, delta)
+	RemoteExposure.advance(entities, tiles, local.id, delta)
 	projectiles.advance(delta)
 	# Trails/impacts follow the same visibility rule as the bullet sprite + glow:
 	# a shot we don't draw (another player's/companion's with "show other players'

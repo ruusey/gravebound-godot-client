@@ -1,6 +1,6 @@
 extends GutTest
 
-## Standing in water, lava or slime: the legs go under, and only ours do.
+## Standing in water, lava, slime or sinking ground: the legs go under, ours and others'.
 
 var state: RealmState
 var content: GameData
@@ -85,7 +85,7 @@ func test_water_is_read_off_the_ground_not_the_collision_layer():
 	assert_false(state.tiles.wades(Vector2(0, 0), 32))
 
 
-func test_only_the_player_we_are_wades():
+func test_every_player_wades():
 	_ground(WET)
 	state.local.id = 1
 	state.local.position = Vector2(0, 0)
@@ -99,7 +99,7 @@ func test_only_the_player_we_are_wades():
 	for item in items:
 		if item.get("wading", false):
 			wading += 1
-	assert_eq(wading, 1, "ours goes under; the one standing beside us does not")
+	assert_eq(wading, 2, "ours goes under, and so does the one standing beside us")
 
 
 # --- the geometry ----------------------------------------------------------
@@ -214,3 +214,29 @@ func test_a_partly_sunk_body_drops_by_its_share_of_the_sink():
 	var rect := Rect2(0, 0, 32, 32)
 	assert_almost_eq(Wading.sunk(rect, 32.0, 0.5).position.y, 32.0 * Wading.SINK * 0.5, 0.001)
 	assert_almost_eq(Wading.sunk(rect, 32.0).position.y, 32.0 * Wading.SINK, 0.001, "liquid is all the way")
+
+
+func test_another_player_sinks_as_their_own_exposure_builds():
+	_ground(SWAMP)
+	var data: Dictionary = content.library.tiles[SWAMP]["data"]
+	data["sinks"] = 1
+	data["exposureCurve"] = "MEDIUM"
+	state.local.id = 1
+	state.apply_packet("LoadPacket", {"players": [WireHelper.player(2, "you", Vector2(0, 0))]})
+	var you: Dictionary = state.entities.players[2]
+	RemoteExposure.advance(state.entities, state.tiles, 1, 0.5)
+	var meter: ExposureMeter = you["exposure"]
+	assert_eq(meter.ticks_on(SWAMP), int(0.5 * GameConstants.TICK_RATE), "half a second of ticks on it")
+	var sink: float = queue.build(state, content, VIEW)[0]["sink"]
+	assert_almost_eq(sink, 0.5 * GameConstants.TICK_RATE / ExposureCurve.ramp_ticks("MEDIUM"), 0.01,
+		"sunk as far as that much of the ramp")
+	RemoteExposure.advance(state.entities, state.tiles, 1, 10.0)
+	assert_eq(meter.ticks_on(SWAMP), int(0.5 * GameConstants.TICK_RATE) + RemoteExposure.MAX_STEPS,
+		"a long hitch catches up on at most MAX_STEPS")
+
+
+func test_our_own_player_gets_no_second_meter():
+	_ground(SWAMP)
+	_stand(Vector2.ZERO)
+	RemoteExposure.advance(state.entities, state.tiles, 1, 0.5)
+	assert_false(state.entities.players[1].has("exposure"), "ours comes from prediction")

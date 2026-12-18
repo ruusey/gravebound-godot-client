@@ -10,8 +10,8 @@ extends RefCounted
 ## slice of the sheet is the same picture without a material, which an
 ## immediate-mode layer cannot carry per command.
 ##
-## Only the player wades. The web client tests exactly one entity for it, and
-## enemies keep their feet -- many of them are fish, and the rest are drawn at
+## Every player wades: ours, and others by the exposure meters RemoteExposure keeps
+## for them. In the flat view enemies keep their feet -- many of them are fish, and the rest are drawn at
 ## sizes the clip would eat.
 
 ## How much of the body the surface hides. The web client's `wadingClip`.
