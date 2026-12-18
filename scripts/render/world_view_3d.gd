@@ -83,7 +83,7 @@ const ORBIT_SPEED := 1.8
 const DESCENT_STEP := 0.1
 const DESCENT_RATE := 10.0
 const EYE_HEIGHT := float(TILE)
-const FOV_HIGH := 35.0
+const FOV_HIGH := 24.0
 const FOV_LOW := 70.0
 const PITCH_EYE := 8.0
 ## Bullets lie flat on the ground, edge-on to a low camera; below this pitch they
