@@ -272,7 +272,9 @@ func _fill_tiles(layout: Dictionary, dungeon_id: int) -> void:
 	tiles.map_id = 0
 	tiles.realm_id = 1
 	tiles.dungeon_id = dungeon_id
-	tiles.cleared = false
+	# A whole new map: the renderer drops every chunk it drew, or the last scene shows
+	# through wherever this one has no tile (the gaps between a dungeon's rooms).
+	tiles.cleared = true
 	for layer in tiles.layers.values():
 		for cell in layer:
 			tiles.changed_cells[cell] = true
@@ -409,7 +411,21 @@ func _add_enemy(enemy_id: int, centre: Vector2) -> void:
 	enemy["pos"] = pos
 	enemy["vel"] = Vector2.ZERO
 	enemy["retarget"] = _rng.randf_range(0.0, 2.0)
+	enemy["static"] = _is_static(enemy_id)
 	EntitySnapshots.push(enemy, pos, Vector2.ZERO, _elapsed_ms, _state.entities.viewer.call())
+
+
+## An enemy that never moves in the game: no speed, or standing still in its first phase
+## (turrets, totems, treasure). It stays where it was placed.
+func _is_static(enemy_id: int) -> bool:
+	var entry: Dictionary = game_data.enemies.get(enemy_id, {})
+	if float(entry.get("maxSpeed", 1.0)) <= 0.0:
+		return true
+	var phases: Array = entry.get("phases", [])
+	if phases.is_empty() or not phases[0] is Dictionary:
+		return false
+	var movement: Variant = phases[0].get("movement")
+	return movement is Dictionary and str(movement.get("type", "")) == "STATIC"
 
 
 func _drift_enemies(delta: float) -> void:
@@ -417,6 +433,9 @@ func _drift_enemies(delta: float) -> void:
 	for id in enemies:
 		var enemy: Dictionary = enemies[id]
 		if not enemy.has("pos"):
+			continue
+		if enemy.get("static", false):
+			EntitySnapshots.push(enemy, enemy["pos"], Vector2.ZERO, _elapsed_ms, _state.entities.viewer.call())
 			continue
 		enemy["retarget"] -= delta
 		if enemy["retarget"] <= 0.0:

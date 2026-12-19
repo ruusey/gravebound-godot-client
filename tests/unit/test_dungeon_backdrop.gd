@@ -246,3 +246,39 @@ func _login_screen() -> LoginScreen:
 	screen.data_service = service
 	screen.game_data = data
 	return screen
+
+
+func test_a_rebuild_tells_the_renderer_to_drop_the_last_scene():
+	# Otherwise the previous scene shows wherever the new one has no tile, such
+	# as the gaps between a dungeon's rooms after an overworld.
+	var backdrop := _backdrop()
+	backdrop.build()
+	assert_true(backdrop._state.tiles.cleared, "the first build is a new map")
+	backdrop._state.tiles.cleared = false
+	backdrop.build()
+	assert_true(backdrop._state.tiles.cleared, "a re-roll is a new map too")
+
+
+func test_an_enemy_with_no_speed_stays_put():
+	data.library.enemies[2]["maxSpeed"] = 0
+	_assert_enemy_2_never_moves()
+
+
+func test_an_enemy_standing_still_in_its_first_phase_stays_put():
+	data.library.enemies[2]["phases"] = [{"movement": {"type": "STATIC"}}]
+	_assert_enemy_2_never_moves()
+
+
+func _assert_enemy_2_never_moves() -> void:
+	var backdrop := _backdrop()
+	backdrop.build()
+	var enemies: Dictionary = backdrop._state.entities.enemies
+	var homes: Dictionary = {}
+	for id in enemies:
+		if enemies[id]["enemy_id"] == 2:
+			homes[id] = enemies[id]["pos"]
+	assert_gt(homes.size(), 0, "the fixed spawn (enemy 2) is placed")
+	for frame in 300:
+		backdrop._drift_enemies(1.0 / 60.0)
+	for id in homes:
+		assert_eq(enemies[id]["pos"], homes[id], "a static enemy never drifts")
