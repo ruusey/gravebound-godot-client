@@ -291,7 +291,8 @@ func _show_players(view: Rect2) -> void:
 			(local.effect_stacks if is_local else player.get("effect_stacks", [])) if chips_on else [],
 			state.bubbles.over(label) if bubbles_on else NO_BUBBLE, int(player.get("stars", 0)),
 			String(player.get("guild", "")),
-			content.worn_badge_texture(player) if content != null else null)
+			content.worn_badge_texture(player) if content != null else null,
+			local.barrier if is_local else int(player.get("barrier", 0)))
 		chips += tag.chip_count()
 		var column := tag.chip_column()
 		if column.has_area():

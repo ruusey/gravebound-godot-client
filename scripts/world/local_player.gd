@@ -42,6 +42,8 @@ var position := Vector2.ZERO:
 var previous_position := Vector2.ZERO
 var tick_alpha := 0.0
 var health := 0
+## Shield hit points (the BARRIER status) taken before health.
+var barrier := 0
 var mana := 0
 var stats := {}
 ## The server's isStatMaxed per stat as bits, in MAXED_BITS order.
@@ -141,6 +143,7 @@ func apply_player_state(data: Dictionary) -> void:
 	if int(data.get("playerId", 0)) != id:
 		return
 	health = int(data.get("health", 0))
+	barrier = int(data.get("barrier", 0))
 	mana = int(data.get("mana", 0))
 	effects = data.get("effectIds", [])
 	effect_stacks = data.get("effectStacks", [])

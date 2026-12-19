@@ -410,6 +410,7 @@ const PACKETS := {
 		["effectTimes", "long", true],
 		["effectStacks", "short", true],
 		["immuneEffectIds", "short", true],
+		["barrier", "int", false],
 	],
 	"QuestStatePacket": [
 		["playerId", "long", false],

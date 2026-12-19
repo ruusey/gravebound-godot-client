@@ -35,6 +35,8 @@ const ENEMY_CHIP_LIFT := 22.0
 const BACK := Color(0.133, 0.133, 0.133, 0.7)
 const HP := Color("40c040", 0.9)
 const MP := Color("4080e0", 0.9)
+## A shield (barrier) on the HP bar: steel, after the health it protects.
+const SHIELD := Color("c4ccd8", 0.95)
 const ENEMY_HP := Color(0.85, 0.2, 0.2)
 
 static var name_style: LabelSettings = TagStyles.name_label()
@@ -47,6 +49,7 @@ static var _letter_middle := -1.0
 
 var _hp_back: ColorRect
 var _hp: ColorRect
+var _shield: ColorRect
 var _mp_back: ColorRect
 var _mp: ColorRect
 var _name: Label
@@ -69,6 +72,7 @@ var _drawn_label := ""
 var _drawn_colour := Color.BLACK
 var _drawn_health := -1
 var _drawn_max_health := -1
+var _drawn_barrier := -1
 var _drawn_mana := -1
 var _drawn_max_mana := -1
 var _drawn_stars := -1
@@ -80,6 +84,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hp_back = _rect(BACK)
 	_hp = _rect(HP)
+	_shield = _rect(SHIELD)
+	_shield.visible = false
 	_mp_back = _rect(BACK)
 	_mp = _rect(MP)
 	_name = Label.new()
@@ -110,10 +116,10 @@ func _ready() -> void:
 ## A player at `at` (the sprite's screen top-left), `size` pixels square.
 func show_player(at: Vector2, size: float, label: String, colour: Color, health: int,
 		max_health: int, mana: int, max_mana: int, effects: Array, stacks: Array,
-		bubble: Dictionary, stars := 0, guild := "", badge: Texture2D = null) -> void:
+		bubble: Dictionary, stars := 0, guild := "", badge: Texture2D = null, barrier := 0) -> void:
 	position = at
 	if not _drawn or size != _drawn_size or label != _drawn_label or colour != _drawn_colour \
-			or health != _drawn_health or max_health != _drawn_max_health \
+			or health != _drawn_health or max_health != _drawn_max_health or barrier != _drawn_barrier \
 			or mana != _drawn_mana or max_mana != _drawn_max_mana or stars != _drawn_stars \
 			or guild != _drawn_guild or badge != _drawn_badge:
 		_drawn = true
@@ -122,6 +128,7 @@ func show_player(at: Vector2, size: float, label: String, colour: Color, health:
 		_drawn_colour = colour
 		_drawn_health = health
 		_drawn_max_health = max_health
+		_drawn_barrier = barrier
 		_drawn_mana = mana
 		_drawn_max_mana = max_mana
 		_drawn_stars = stars
@@ -151,7 +158,12 @@ func show_player(at: Vector2, size: float, label: String, colour: Color, health:
 			_guild.reset_size()
 			_guild.position = Vector2(size * 0.5 - _guild.size.x * 0.5, top - NAME_GAP - GUILD_TUCK).round()
 			top = _guild.position.y + _guild.size.y - 1.0
-		_bar(_hp_back, _hp, BACK, HP, top, size, fraction(health, max_health))
+		var split := shield_split(health, max_health, barrier)
+		_bar(_hp_back, _hp, BACK, HP, top, size, split.x)
+		_shield.visible = split.y > 0.0
+		if _shield.visible:
+			_shield.position = Vector2(size * split.x, top)
+			_shield.size = Vector2(size * split.y, BAR_HEIGHT)
 		_bar(_mp_back, _mp, BACK, MP, top + BAR_HEIGHT + BAR_GAP, size, fraction(mana, max_mana))
 		# Under the bars, not over them as the web's line lands: its top meets the
 		# name's baseline and covers the HP and MP bars.
@@ -212,6 +224,7 @@ func show_enemy(at: Vector2, width: float, health: int, max_health: int, effects
 		_guild.visible = false
 		_show_stars(false)
 		_badge.visible = false
+		_shield.visible = false
 		_mp_back.visible = false
 		_mp.visible = false
 		var hurt := health < max_health
@@ -245,6 +258,18 @@ static func fraction(current: int, maximum: int) -> float:
 	if maximum <= 0:
 		return 1.0
 	return clampf(float(current) / float(maximum), 0.0, 1.0)
+
+
+## How much of an HP bar is health and how much shield, as (health, shield) shares of its
+## width. The bar stretches to fit health plus shield when together they pass the
+## maximum, so the shield always shows in full after the health it protects.
+static func shield_split(health: int, maximum: int, barrier: int) -> Vector2:
+	var shield := maxi(0, barrier)
+	if maximum <= 0:
+		return Vector2(1.0, 0.0)
+	var span := float(maxi(maximum, maxi(0, health) + shield))
+	var hp := clampf(float(health) / span, 0.0, 1.0)
+	return Vector2(hp, clampf(float(shield) / span, 0.0, 1.0 - hp))
 
 
 func _bar(back: ColorRect, fill: ColorRect, back_colour: Color, fill_colour: Color, top: float,

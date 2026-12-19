@@ -215,7 +215,8 @@ def main():
         ("UnloadPacket", {"players": [1, 2, 3], "bullets": [], "enemies": [9223372036854775807],
                           "containers": [0], "portals": [-1]}),
         ("PlayerStatePacket", {"playerId": 42, "health": 1200, "mana": 300,
-                               "effectIds": [4, 7, 12], "effectTimes": [1000, 2000, 3000]}),
+                               "effectIds": [4, 7, 12], "effectTimes": [1000, 2000, 3000],
+                               "barrier": 250}),
         ("ObjectMovePacket", {"movements": [
             {"entityId": 1, "entityType": 0, "posX": 10.0, "posY": 20.0, "velX": 0.5, "velY": 0.0, "flags": 1},
             {"entityId": 2, "entityType": 1, "posX": -10.5, "posY": 0.25, "velX": 0.0, "velY": -1.5, "flags": 0},
