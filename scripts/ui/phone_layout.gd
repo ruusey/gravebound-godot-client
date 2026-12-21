@@ -84,7 +84,21 @@ static func small_font(size: int) -> Font:
 	if _small_fonts.has(size):
 		return _small_fonts[size]
 	var font: FontVariation = (load(GAME_FONT) as FontVariation).duplicate()
-	var raw := font.base_font.get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	font.spacing_space = maxi(2, roundi(size / 3.0)) - roundi(raw)
+	_tune(font, size)
 	_small_fonts[size] = font
 	return font
+
+
+## The small fonts handed out so far, on the game font's current base (InterfaceFont):
+## changed in place, so the labels holding them redraw in the new typeface.
+static func retune_small_fonts() -> void:
+	var game: FontVariation = load(GAME_FONT)
+	for size in _small_fonts:
+		var font: FontVariation = _small_fonts[size]
+		font.base_font = game.base_font
+		_tune(font, size)
+
+
+static func _tune(font: FontVariation, size: int) -> void:
+	var raw := font.base_font.get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	font.spacing_space = maxi(2, roundi(size / 3.0)) - roundi(raw)

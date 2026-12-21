@@ -44,6 +44,7 @@ const GRAPHICS := {
 	"animated_liquids": ["Animated water & lava", true],
 	"terrain_fade_in": ["Dissolve in new terrain", true],
 	"show_transition_screen": ["Show the realm transition screen", true],
+	"plain_font": ["Plain text font", false],
 	"view_25d": ["2.5D view", false],
 }
 ## The lighting sliders on the Graphics tab: key -> [label, default, min, max, hint],
@@ -261,10 +262,11 @@ func reset_keys() -> void:
 	changed.emit()
 
 
-## What is not read at the point of drawing: the window's vsync, and the
-## outline every sprite pass stamps.
+## What is not read at the point of drawing: the window's vsync, the
+## outline every sprite pass stamps, and the interface's typeface.
 func apply() -> void:
 	SpriteOutline.enabled = is_on("sprite_outlines")
+	InterfaceFont.use_plain(is_on("plain_font"))
 	WallBandPass.enabled = is_on("wall_bands")
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_vsync_mode(
