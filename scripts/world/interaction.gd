@@ -90,11 +90,15 @@ static func notice(kind: int, event: int, other_name: String, detail: String) ->
 	if event == Event.FAILED:
 		return detail
 	var by_event: Dictionary = NOTICES.get(kind, {})
+	# The detail is a player-typed name, except for a rank, which is one of ours.
+	if event == Event.RANK_CHANGED:
+		detail = TranslationServer.translate(detail)
 	return fill(String(by_event.get(event, "")), other_name, detail)
 
 
-## `line` with its %s filled: the first by `first`, a second by `second`.
+## `line`, translated, with its %s filled: the first by `first`, a second by `second`.
 static func fill(line: String, first: String, second := "") -> String:
+	line = TranslationServer.translate(line) if line != "" else ""
 	match line.count("%s"):
 		0:
 			return line

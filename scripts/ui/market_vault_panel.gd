@@ -224,7 +224,7 @@ func offer_drop(from: int) -> void:
 	var uid := String(item.get("uid", ""))
 	var vault := state.market_vault
 	if vault.vault_free > 0:
-		_confirm.request(tr("Move %s to your vault so you can sell it?") % String(item.get("name", "")), "Move",
+		_confirm.request(tr("Move %s to your vault so you can sell it?") % ServerText.of(String(item.get("name", ""))), "Move",
 			func() -> void: _move_to_vault(from, uid))
 	elif vault.chest_price > 0:
 		_confirm.request(tr("Your vault chests are full. Buy another vault chest for %s fame?")

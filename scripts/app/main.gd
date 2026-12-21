@@ -350,7 +350,7 @@ func _load_content() -> void:
 	if http_source != null and http_source.service_down:
 		screens.login.set_status(tr("The server is down for maintenance. Reload or restart the game in a few minutes."), true)
 	elif not game_data.errors.is_empty():
-		screens.login.set_status("Content warnings:\n  %s" % "\n  ".join(game_data.errors.slice(0, 3)), true)
+		screens.login.set_status(tr("Content warnings:\n  %s") % "\n  ".join(game_data.errors.slice(0, 3)), true)
 
 	# The sound map and its oggs load through the same source as the rest; done
 	# here so a data-only change to sounds.json needs no client release. Not
@@ -476,7 +476,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("toggle_auto_fire") and client.is_in_game():
 		var on := input.toggle_auto_fire()
 		state.chat.apply_text({"from": ChatLog.SYSTEM, "to": state.local.name,
-			"message": tr("Auto-fire %s (%s to toggle).") % ["on" if on else "off", KeyBindings.binding_name("toggle_auto_fire")]})
+			"message": tr("Auto-fire %s (%s to toggle).") % [tr("on") if on else tr("off"), KeyBindings.binding_name("toggle_auto_fire")]})
 	elif event.is_action_pressed("record_hitches"):
 		_toggle_hitch_recording()
 	elif event.is_action_pressed("screenshot"):

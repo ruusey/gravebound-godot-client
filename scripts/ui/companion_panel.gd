@@ -212,7 +212,7 @@ func _show_class_preview() -> void:
 		return
 	var passive := content.abilities.passive(class_id)
 	if not passive.is_empty():
-		_preview_line("Passive: " + str(passive.get("name", "")),
+		_preview_line(tr("Passive: %s") % str(passive.get("name", "")),
 			AbilityDescriber.passive_lines(content.abilities, class_id))
 	for slot in AbilityCatalog.SLOTS:
 		var ability_id := content.abilities.hotbar_id(class_id, slot)
@@ -362,7 +362,7 @@ func _card(companion: Dictionary) -> Control:
 	# Delete is destructive (a companion is gear + invested skill points) — confirm first.
 	var display_name := str(companion.get("companionName", "this companion"))
 	InventoryLayout.button(controls, "Delete", func() -> void:
-		_confirm.request("Delete %s? This permanently removes the companion, its gear and skill points." % display_name,
+		_confirm.request(tr("Delete %s? This permanently removes the companion, its gear and skill points.") % display_name,
 			"Delete", func() -> void: actions.delete(uuid)))
 
 	_stats_row(box, companion, uuid, class_id)
@@ -446,7 +446,7 @@ func _backpack_grid(into: Container, companion: Dictionary, uuid: String) -> voi
 	InventoryLayout.heading(head, tr("Backpack %d  (double-click to take)") % backpack.size()) \
 		.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	InventoryLayout.button(head, "Clear bag", func() -> void:
-		_confirm.request("Clear this companion's backpack? %d item(s) will be discarded (equipped gear is kept)." % backpack.size(),
+		_confirm.request(tr("Clear this companion's backpack? %d item(s) will be discarded (equipped gear is kept).") % backpack.size(),
 			"Clear bag", func() -> void: actions.clear_backpack(uuid)))
 	var grid := GridContainer.new()
 	grid.columns = 5

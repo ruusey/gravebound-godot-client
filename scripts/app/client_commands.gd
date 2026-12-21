@@ -39,10 +39,10 @@ func run(line: String) -> bool:
 	match words[0].to_lower():
 		"dev":
 			dev.shown = not dev.shown
-			_note("Dev overlay %s (FPS / ping / jitter / res / draw)" % _on(dev.shown))
+			_note(tr("Dev overlay %s (FPS / ping / jitter / res / draw)") % _on(dev.shown))
 		"debug":
 			hud.shown = not hud.shown
-			_note("Diagnostics %s" % _on(hud.shown))
+			_note(tr("Diagnostics %s") % _on(hud.shown))
 		"clear":
 			state.chat.clear()
 		"hitch":
@@ -54,7 +54,7 @@ func run(line: String) -> bool:
 				var seconds := words[1].to_float() if words.size() > 1 and words[1].is_valid_float() \
 					else HitchRecorder.DEFAULT_SECONDS
 				hitches.start(seconds)
-				_note("Recording frame hitches for %ds; /hitch again to stop early." % roundi(seconds))
+				_note(tr("Recording frame hitches for %ds; /hitch again to stop early.") % roundi(seconds))
 		"lag":
 			var delay: Variant = client.connection.transport if client != null else null
 			if not delay is LagTransport:
@@ -64,7 +64,7 @@ func run(line: String) -> bool:
 				delay.jitter_ms = LagTransport.STEP_JITTER_MS if delay.one_way_ms > 0.0 else 0.0
 			else:
 				delay.cycle()
-			_note("Lag +%d ms one way" % roundi(delay.one_way_ms))
+			_note(tr("Lag +%d ms one way") % roundi(delay.one_way_ms))
 		_:
 			return false
 	return true
@@ -75,4 +75,4 @@ func _note(text: String) -> void:
 
 
 static func _on(shown: bool) -> String:
-	return "ON" if shown else "OFF"
+	return TranslationServer.translate("ON") if shown else TranslationServer.translate("OFF")

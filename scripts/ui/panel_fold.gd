@@ -69,6 +69,7 @@ func set_folded(on: bool) -> void:
 
 ## The chip's top-left corner, on whole pixels.
 func place(top_left: Vector2) -> void:
+	_name_chip()
 	chip.position = top_left.round()
 
 
@@ -83,5 +84,12 @@ func under_mouse() -> bool:
 
 
 func _show() -> void:
-	chip.text = ("+ " if folded else "- ") + label
+	_name_chip()
 	_apply.call(folded)
+
+
+## Named again as it is placed, since the language can change under it.
+func _name_chip() -> void:
+	var text := ("+ " if folded else "- ") + chip.tr(label)
+	if chip.text != text:
+		chip.text = text

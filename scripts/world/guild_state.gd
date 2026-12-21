@@ -90,7 +90,7 @@ func take_editor_token() -> String:
 
 
 static func rank_name(rank: int) -> String:
-	return RANKS[rank] if rank >= 0 and rank < RANKS.size() else "Member"
+	return TranslationServer.translate(RANKS[rank] if rank >= 0 and rank < RANKS.size() else "Member")
 
 
 func is_owner() -> bool:

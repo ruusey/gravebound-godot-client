@@ -237,3 +237,57 @@ func test_an_interaction_failure_is_rebuilt_from_its_template():
 		"otherName": "", "detail": "Ana's party is full.",
 		"localized": JSON.stringify({"t": "{player}'s party is full.", "a": {"player": "Ana"}})})
 	assert_eq(state.interactions.notices.back()["text"].contains("El grupo de Ana está lleno."), true)
+
+
+## The interface in Spanish from `pairs` (English -> Spanish), until the returned catalog is removed.
+func _interface(pairs: Dictionary) -> UiTranslation:
+	var texts := {}
+	var entries := {}
+	for english in pairs:
+		var id := ContentTranslation.source_hash(english)
+		texts[id] = english
+		entries["ui-text.json:%s:text" % id] = {"source": id, "text": pairs[english]}
+	TranslationServer.set_locale("es")
+	var interface := UiTranslation.new()
+	interface.apply("es", texts, entries)
+	return interface
+
+
+func test_a_fragment_keeps_the_english_spaces_round_it():
+	var interface := _interface({" at the centre": "en el centro", "Affix: ": "Afijo:"})
+	assert_eq(tr(" at the centre"), " en el centro")
+	assert_eq(tr("Affix: "), "Afijo: ")
+	interface.remove()
+
+
+func test_text_built_from_parts_is_translated():
+	var interface := _interface({"Forge": "Forja", "Use Forge": "Usar forja", "COMPLETED": "COMPLETADA",
+		"Tier %d": "Nivel %d", "Gem Effect: %s": "Efecto de gema: %s", GemCatalog.DESCRIPTIONS.values()[0]: "Descripcion",
+		"%s wants to trade": "%s quiere comerciar", "%s XP": "%s de XP", "Slow": "Lento"})
+	assert_eq(TileInteract.verb({"type": "forge"}), "Usar forja")
+	assert_eq(QuestCard.status_text(AccountProgress.COMPLETE), "COMPLETADA")
+	assert_eq(QuestCard.reward_text({"type": "EXPERIENCE", "amount": 1500}, GameData.new()), "1,500 de XP")
+	assert_eq(GemCatalog.description(GemCatalog.DESCRIPTIONS.keys()[0]), "Descripcion")
+	assert_eq(Interaction.fill("%s wants to trade", "Zed"), "Zed quiere comerciar")
+	assert_eq(StatusChips.label_for(21), "Lento")
+	interface.remove()
+
+
+func test_captions_and_quests_already_shown_follow_the_language():
+	var content := GameData.new()
+	content.ready = true
+	content.library.tiles = {300: {"tileId": 300, "interactionType": "forge"}}
+	var state := RealmState.new(content)
+	state.apply_packet("LoadMapPacket", {"realmId": 1, "tiles": [{"tileId": 300, "layer": 1, "xIndex": 5, "yIndex": 5}]})
+	assert_eq(state.tiles.captions.values(), ["Forge"])
+	state.progress.apply("QuestStatePacket", {"json": JSON.stringify({"quests": [{"id": 1, "cat": "BOSSES"}]})}, 0)
+	var bosses := ContentTranslation.source_hash("BOSSES")
+	content.server_text.apply({"x": {"source": bosses, "text": "JEFES"}})
+	ServerText.current = content.server_text
+	var interface := _interface({"Forge": "Forja"})
+	content._caption_by_id.clear()
+	content.language_applied.emit()
+	assert_eq(state.tiles.captions.values(), ["Forja"])
+	assert_eq(state.progress.quests[0]["cat"], "JEFES")
+	interface.remove()
+	ServerText.current = null

@@ -62,12 +62,17 @@ static func rank_text(rank: int) -> String:
 
 
 static func info_text(from: Dictionary) -> String:
-	return TranslationServer.translate("%s - %s Lv. %d") % [str(from.get("accountName", "Unknown")),
-		str(from.get("className", "Unknown")), shown_level(from)]
+	return TranslationServer.translate("%s - %s Lv. %d") % [from.get("accountName", TranslationServer.translate("Unknown")),
+		class_text(from), shown_level(from)]
+
+
+## The class the service names in English.
+static func class_text(from: Dictionary) -> String:
+	return ServerText.of(str(from.get("className", "Unknown")))
 
 
 static func fame_text(from: Dictionary) -> String:
-	return "Fame: %s" % Mastery.thousands(fame(from))
+	return TranslationServer.translate("Fame: %s") % Mastery.thousands(fame(from))
 
 
 ## Base fame, 0 while it is absent or null.

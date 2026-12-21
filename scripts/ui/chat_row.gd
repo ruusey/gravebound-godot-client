@@ -62,7 +62,7 @@ static func markup(line: Dictionary) -> String:
 	# A /tell private message: the whole line in whisper blue, prefixed with the
 	# direction. `from` is the other player (sender on IN, recipient on the OUT echo).
 	if role == WHISPER_IN or role == WHISPER_OUT:
-		var direction := "From" if role == WHISPER_IN else "To"
+		var direction := String(TranslationServer.translate("From") if role == WHISPER_IN else TranslationServer.translate("To"))
 		return "[color=#%s]%s [lb]%s]: %s[/color]" % [
 			WHISPER_COLOUR.to_html(false), direction, escaped(from), message]
 	if role == ChatLog.GUILD:

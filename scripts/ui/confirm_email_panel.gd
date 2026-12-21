@@ -73,11 +73,9 @@ func _ready() -> void:
 
 func open(email: String, welcome := true) -> void:
 	if welcome:
-		message.text = ("Welcome to GraveBound! We sent a code to %s. Enter it to confirm your email, "
-			+ "so a forgotten password can be reset. Not there? Check your spam folder.") % email
+		message.text = tr("Welcome to GraveBound! We sent a code to %s. Enter it to confirm your email, so a forgotten password can be reset. Not there? Check your spam folder.") % email
 	else:
-		message.text = ("Press Send code and we'll email a code to %s. Enter it to confirm your email, "
-			+ "so a forgotten password can be reset. Not there? Check your spam folder.") % email
+		message.text = tr("Press Send code and we'll email a code to %s. Enter it to confirm your email, so a forgotten password can be reset. Not there? Check your spam folder.") % email
 	resend_button.text = "Send a new code" if welcome else "Send code"
 	code.text = ""
 	_set_status("", false)

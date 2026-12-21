@@ -176,11 +176,11 @@ func _press() -> void:
 		var first := _item("first")
 		var lose := " " + tr("Their crystals and gems are destroyed.") \
 			if AlchemistRules.loses_enchantments(first, _item("second")) else ""
-		confirm.request(TranslationServer.translate("Transmute two %s into one %s?") % [first.get("name", "?"),
+		confirm.request(TranslationServer.translate("Transmute two %s into one %s?") % [ServerText.of(str(first.get("name", "?"))),
 			AlchemistRules.transmuted_name(first)] + lose, "Transmute",
 			func() -> void: shop.transmute(bench.index_of("first"), bench.index_of("second")))
 	else:
 		var item := _item("rework")
 		confirm.request(TranslationServer.translate("Rework %s for %s fame? Its current affix is replaced.")
-			% [item.get("name", "?"), Mastery.thousands(_cost())], "Rework",
+			% [ServerText.of(str(item.get("name", "?"))), Mastery.thousands(_cost())], "Rework",
 			func() -> void: shop.rework(bench.index_of("rework")))

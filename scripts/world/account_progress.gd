@@ -22,6 +22,8 @@ var mastery_xp: Array = [0, 0, 0, 0, 0, 0, 0, 0, 0]
 ## The public quest score, shown on the HUD and under our name.
 var stars := 0
 var quests: Array = []
+## The quest log as it came, so another language can be read from its English.
+var _quest_json := ""
 ## The wardrobe (WardrobeStatePacket): `{fame, worn, skin, classId, badges: [{id,
 ## owned, cost, earnable, from, until, allRequired, objectives: [{label, progress,
 ## target}]}], skins: [{id, classId, owned, cost}]}`. Names and art come from
@@ -55,14 +57,8 @@ func apply(name: String, data: Dictionary, local_id: int) -> void:
 				mastery_xp[index] = int(data.get("xp%d" % index, 0))
 		"QuestStatePacket":
 			stars = int(data.get("stars", 0))
-			# A JSON of its own, not JSON.parse_string: a payload that does not
-			# parse is an answer here, not an engine error on the console.
-			var reader := JSON.new()
-			var parsed: Variant = reader.data if reader.parse(String(data.get("json", ""))) == OK else null
-			var list: Variant = parsed.get("quests") if parsed is Dictionary else null
-			quests = list if list is Array else []
-			for quest in quests:
-				_translate_quest(quest)
+			_quest_json = String(data.get("json", ""))
+			_read_quests()
 		"WardrobeStatePacket":
 			var reader := JSON.new()
 			var parsed: Variant = reader.data if reader.parse(String(data.get("json", ""))) == OK else null
@@ -85,6 +81,23 @@ func apply(name: String, data: Dictionary, local_id: int) -> void:
 			if bool(data.get("open", false)):
 				wardrobe_requests += 1
 	version += 1
+
+
+## The quest log again, in the language shown now.
+func retranslate() -> void:
+	_read_quests()
+	version += 1
+
+
+func _read_quests() -> void:
+	# A JSON of its own, not JSON.parse_string: a payload that does not
+	# parse is an answer here, not an engine error on the console.
+	var reader := JSON.new()
+	var parsed: Variant = reader.data if reader.parse(_quest_json) == OK else null
+	var list: Variant = parsed.get("quests") if parsed is Dictionary else null
+	quests = list if list is Array else []
+	for quest in quests:
+		_translate_quest(quest)
 
 
 ## Active first, then available, then complete, keeping the server's order

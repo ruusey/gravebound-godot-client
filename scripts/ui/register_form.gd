@@ -68,7 +68,7 @@ func submit() -> void:
 		account_name.text.strip_edges(), false)
 	set_busy(false)
 	if not result["success"]:
-		status_changed.emit("Could not register: %s" % result["result"], true)
+		status_changed.emit(tr("Could not register: %s") % result["result"], true)
 		return
 	registered.emit(AccountForm.normalized(email.text), password.text)
 

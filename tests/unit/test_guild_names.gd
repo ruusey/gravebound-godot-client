@@ -6,9 +6,9 @@ func test_found_guild_tile_names_your_guild() -> void:
 	assert_eq(TileInteract.verb(tile, "AdminsOnly"), "Your Guild: AdminsOnly")
 
 
-func test_found_guild_tile_without_a_guild_keeps_its_prompt() -> void:
+func test_found_guild_tile_without_a_guild_offers_one() -> void:
 	var tile := {"type": "create_guild", "name": "Guild Charter"}
-	assert_eq(TileInteract.verb(tile), "Use Guild Charter")
+	assert_eq(TileInteract.verb(tile), "Create Guild")
 
 
 func test_create_dialog_refusal_names_the_guild() -> void:

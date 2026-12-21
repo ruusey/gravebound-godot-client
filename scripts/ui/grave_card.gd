@@ -38,7 +38,7 @@ static func facts(grave: Dictionary, content: GameData) -> Array:
 		lines.append(TranslationServer.translate("Killed by %s") % ServerText.of(killer))
 	var blow := int(grave.get("killingBlow", 0))
 	if blow > 0:
-		lines.append("Final blow: %d damage" % blow)
+		lines.append(TranslationServer.translate("Final blow: %d damage") % blow)
 	return lines
 
 
@@ -50,7 +50,7 @@ static func card(grave: Dictionary, content: GameData, now_ms: int) -> String:
 	lines.append_array(facts(grave, content))
 	var died_at := int(grave.get("diedAt", 0))
 	if died_at > 0:
-		lines.append("Died %s" % ago(now_ms - died_at))
+		lines.append(TranslationServer.translate("Died %s") % ago(now_ms - died_at))
 	return "\n".join(lines)
 
 

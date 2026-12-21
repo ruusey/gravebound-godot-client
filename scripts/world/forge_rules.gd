@@ -90,7 +90,7 @@ static func problem(target: Dictionary, crystal: Dictionary, essence: Dictionary
 	if gem:
 		var slots := gem_slots(crystal, content)
 		if not slots.is_empty() and not _lists(slots, int(target.get("targetSlot", -1))):
-			return TranslationServer.translate("%s can only socket into: %s.") % [crystal.get("name", "That gem"), _slot_names(slots)]
+			return TranslationServer.translate("%s can only socket into: %s.") % [TranslationServer.translate(ServerText.of(str(crystal.get("name", "That gem")))), _slot_names(slots)]
 	if not Inventory.holds(crystal):
 		return "Pick a Crystal or Gem."
 	if not Inventory.holds(essence):
@@ -110,18 +110,19 @@ static func can_disenchant(target: Dictionary) -> bool:
 
 ## "Wood Cloak - Common  Crystal slots: 1/1  Gem: empty"
 static func summary(target: Dictionary) -> String:
-	var line := TranslationServer.translate("%s - %s   Crystal slots: %d/%d") % [target.get("name", "?"),
-		ItemTooltip.RARITY_NAMES[rarity(target)], enchantments(target).size(), crystal_cap(target)]
+	var line := TranslationServer.translate("%s - %s   Crystal slots: %d/%d") % [ServerText.of(str(target.get("name", "?"))),
+		TranslationServer.translate(ItemTooltip.RARITY_NAMES[rarity(target)]), enchantments(target).size(), crystal_cap(target)]
 	if has_gem_socket(target):
 		var gem := int(target.get("gemstoneType", 0))
-		line += TranslationServer.translate("   Gem: %s") % (GEM_NAMES.get(gem, "socketed") if gem != 0 else "empty")
+		line += TranslationServer.translate("   Gem: %s") % (GemCatalog.name_of(gem) if gem != 0 else TranslationServer.translate("empty"))
 	return line
 
 
 ## What the cast would forge in: "+1 DEF", "+5 HP", or the gem's name.
 static func effect_preview(crystal: Dictionary) -> String:
 	if is_gem(crystal):
-		return GEM_NAMES.get(int(crystal.get("gemstoneType", 0)), str(crystal.get("name", "Gem")))
+		var gem := int(crystal.get("gemstoneType", 0))
+		return GemCatalog.name_of(gem) if GEM_NAMES.has(gem) else ServerText.of(str(crystal.get("name", "Gem")))
 	var stat := int(crystal.get("forgeStatId", -1))
 	if stat < 0 or stat >= STAT_LABELS.size():
 		return "?"
@@ -136,7 +137,7 @@ static func enchantment_label(enchantment: Dictionary) -> String:
 
 
 static func _slot_name(slot: int) -> String:
-	return SLOT_LABELS[slot] if slot >= 0 and slot < SLOT_LABELS.size() else "?"
+	return TranslationServer.translate(SLOT_LABELS[slot]) if slot >= 0 and slot < SLOT_LABELS.size() else "?"
 
 
 static func _slot_names(slots: Array) -> String:

@@ -220,16 +220,16 @@ func _badge_row(badge_id: int) -> Dictionary:
 ## [chip text, chip colour] for a badge's row.
 func _badge_status(row: Dictionary) -> Array:
 	if int(row.get("id", 0)) == state.progress.worn_badge:
-		return ["WORN", GOLD]
+		return [tr("WORN"), GOLD]
 	if bool(row.get("owned", false)):
-		return ["OWNED", OWNED]
+		return [tr("OWNED"), OWNED]
 	if bool(row.get("guild", false)):
 		return ["NOT PAINTED", MUTED]
 	if int(row.get("cost", 0)) > 0:
 		return [tr("%s fame") % Mastery.thousands(int(row.get("cost", 0))), PlayerHud.GOLD]
 	if row.has("earnable") and not bool(row.get("earnable", true)):
-		return ["CLOSED", MUTED]
-	return ["LOCKED", LOCKED]
+		return [tr("CLOSED"), MUTED]
+	return [tr("LOCKED"), LOCKED]
 
 
 func _badge_detail(row: Dictionary) -> void:
@@ -252,7 +252,7 @@ func _badge_detail(row: Dictionary) -> void:
 	names.add_child(_wrapped(String(definition.get("name", "Badge")), 16, Color.WHITE))
 	var season := String(definition.get("season", ""))
 	if season != "":
-		names.add_child(HudWidgets.label("%s season" % season, 11, MUTED))
+		names.add_child(HudWidgets.label(tr("%s season") % season, 11, MUTED))
 	_detail.add_child(_wrapped(String(definition.get("description", "")), 12, Color("b9c2d4")))
 
 	# How it looks beside your name.
@@ -271,20 +271,20 @@ func _badge_detail(row: Dictionary) -> void:
 	var tier := int(definition.get("supporterTier", 0))
 	if not owned:
 		if tier > 0:
-			_detail.add_child(_wrapped("Unlocked by supporting GraveBound as %s: Buy Fame, then Support." %
-				SUPPORTER_TIERS.get(tier, "a supporter"), 12, GOLD))
+			_detail.add_child(_wrapped(tr("Unlocked by supporting GraveBound as %s: Buy Fame, then Support.") %
+				tr(SUPPORTER_TIERS.get(tier, "a supporter")), 12, GOLD))
 		elif cost > 0:
-			_detail.add_child(_wrapped("Sold here for %s fame." % Mastery.thousands(cost), 12, GOLD))
+			_detail.add_child(_wrapped(tr("Sold here for %s fame.") % Mastery.thousands(cost), 12, GOLD))
 		var objectives: Array = row.get("objectives", [])
 		if not objectives.is_empty():
 			var all_required := bool(row.get("allRequired", true))
-			_detail.add_child(HudWidgets.label("Requires %s:" % ("all of" if all_required else "any of"), 12, MUTED))
+			_detail.add_child(HudWidgets.label(tr("Requires %s:") % (tr("all of") if all_required else tr("any of")), 12, MUTED))
 			for objective in objectives:
 				QuestObjectiveRow.add(_detail, objective, DETAIL_WIDTH - 24)
 		if row.has("earnable") and not bool(row.get("earnable", true)):
 			_detail.add_child(_wrapped("This badge can no longer be earned.", 12, LOCKED))
 		elif row.has("until"):
-			_detail.add_child(_wrapped("Earnable until %s." % String(row.get("until", "")), 12, MUTED))
+			_detail.add_child(_wrapped(tr("Earnable until %s.") % String(row.get("until", "")), 12, MUTED))
 
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 8)
@@ -295,7 +295,7 @@ func _badge_detail(row: Dictionary) -> void:
 		InventoryLayout.gold_button(buttons, "Wear", func() -> void: _command("badge %d" % badge_id))
 	elif cost > 0:
 		var buy := InventoryLayout.gold_button(buttons, tr("Buy for %s fame") % Mastery.thousands(cost), func() -> void:
-			_confirm.request("Buy %s for %s fame?" % [definition.get("name", "this badge"), Mastery.thousands(cost)],
+			_confirm.request(tr("Buy %s for %s fame?") % [definition.get("name", tr("this badge")), Mastery.thousands(cost)],
 				"Buy", func() -> void: _command("buybadge %d" % badge_id)))
 		buy.disabled = state.progress.wardrobe_fame < cost
 		_short_of_fame(cost)
@@ -305,7 +305,7 @@ func _badge_detail(row: Dictionary) -> void:
 func _short_of_fame(cost: int) -> void:
 	var missing := cost - state.progress.wardrobe_fame
 	if missing > 0:
-		_detail.add_child(_wrapped("You need %s more fame (you have %s)." % [Mastery.thousands(missing),
+		_detail.add_child(_wrapped(tr("You need %s more fame (you have %s).") % [Mastery.thousands(missing),
 			Mastery.thousands(state.progress.wardrobe_fame)], 12, MUTED))
 
 
@@ -316,7 +316,7 @@ func _guild_badge_detail(row: Dictionary) -> void:
 	head.add_theme_constant_override("separation", 10)
 	_detail.add_child(head)
 	head.add_child(_icon(_guild_badge_texture(), 48))
-	head.add_child(_wrapped("%s badge" % guild_name, 16, Color.WHITE))
+	head.add_child(_wrapped(tr("%s badge") % guild_name, 16, Color.WHITE))
 	var owned := bool(row.get("owned", false))
 	if owned:
 		_detail.add_child(_wrapped("Your guild's own badge, painted by its owner and leaders. Everyone who joins wears it straight away.", 12, Color("b9c2d4")))
@@ -373,12 +373,12 @@ func _skin_name(skin_id: int, class_id: int) -> String:
 
 func _skin_status(row: Dictionary) -> Array:
 	if int(row.get("id", 0)) == state.progress.worn_skin:
-		return ["WEARING", GOLD]
+		return [tr("WEARING"), GOLD]
 	if bool(row.get("owned", false)):
-		return ["OWNED", OWNED]
+		return [tr("OWNED"), OWNED]
 	if int(row.get("cost", 0)) > 0:
 		return [tr("%s fame") % Mastery.thousands(int(row.get("cost", 0))), PlayerHud.GOLD]
-	return ["LOCKED", LOCKED]
+	return [tr("LOCKED"), LOCKED]
 
 
 func _skin_detail(row: Dictionary) -> void:
@@ -395,12 +395,12 @@ func _skin_detail(row: Dictionary) -> void:
 	_animate_skin_preview()
 	_detail.add_child(_wrapped(_skin_name(skin_id, class_id), 16, Color.WHITE))
 	var ours := class_id == state.progress.wardrobe_class
-	_detail.add_child(HudWidgets.label("For the %s" % content.classes_art.display_name(class_id), 12,
+	_detail.add_child(HudWidgets.label(tr("For the %s") % content.classes_art.display_name(class_id), 12,
 		MUTED if ours else LOCKED))
 	var owned := bool(row.get("owned", false))
 	var cost := int(row.get("cost", 0))
 	if not ours:
-		_detail.add_child(_wrapped("Play a %s to wear it." % content.classes_art.display_name(class_id), 12, MUTED))
+		_detail.add_child(_wrapped(tr("Play a %s to wear it.") % content.classes_art.display_name(class_id), 12, MUTED))
 	elif not owned and cost <= 0:
 		_detail.add_child(_wrapped("Only from a skin item.", 12, MUTED))
 	var buttons := HBoxContainer.new()
@@ -412,8 +412,8 @@ func _skin_detail(row: Dictionary) -> void:
 		InventoryLayout.gold_button(buttons, "Wear", func() -> void: _command("skin %d" % skin_id))
 	if not owned and cost > 0:
 		var buy := InventoryLayout.gold_button(buttons, tr("Buy for %s fame") % Mastery.thousands(cost), func() -> void:
-			var then_wear := " It goes on at once." if ours else ""
-			_confirm.request("Buy %s for %s fame?%s" % [_skin_name(skin_id, class_id), Mastery.thousands(cost), then_wear],
+			var then_wear := tr(" It goes on at once.") if ours else ""
+			_confirm.request(tr("Buy %s for %s fame?%s") % [_skin_name(skin_id, class_id), Mastery.thousands(cost), then_wear],
 				"Buy", func() -> void: _command("buyskin %d" % skin_id)))
 		buy.disabled = state.progress.wardrobe_fame < cost
 		_short_of_fame(cost)
@@ -468,12 +468,12 @@ func _fill_auras() -> void:
 
 func _aura_status(row: Dictionary) -> Array:
 	if state.progress.worn_auras.has(int(row.get("id", 0))):
-		return ["EQUIPPED", GOLD]
+		return [tr("EQUIPPED"), GOLD]
 	if bool(row.get("owned", false)):
-		return ["OWNED", OWNED]
+		return [tr("OWNED"), OWNED]
 	if int(row.get("cost", 0)) > 0:
 		return [tr("%s fame") % Mastery.thousands(int(row.get("cost", 0))), PlayerHud.GOLD]
-	return ["LOCKED", LOCKED]
+	return [tr("LOCKED"), LOCKED]
 
 
 func _aura_detail(row: Dictionary) -> void:
@@ -495,7 +495,7 @@ func _aura_detail(row: Dictionary) -> void:
 		_detail.add_child(_wrapped(description, 12, MUTED))
 	var worn: Array = state.progress.worn_auras
 	var limit: int = state.progress.max_worn_auras
-	_detail.add_child(HudWidgets.label("Auras equipped: %d of %d" % [worn.size(), limit], 12, MUTED))
+	_detail.add_child(HudWidgets.label(tr("Auras equipped: %d of %d") % [worn.size(), limit], 12, MUTED))
 	var owned := bool(row.get("owned", false))
 	var cost := int(row.get("cost", 0))
 	var buttons := HBoxContainer.new()
@@ -507,10 +507,10 @@ func _aura_detail(row: Dictionary) -> void:
 		var equip := InventoryLayout.gold_button(buttons, "Equip Aura", func() -> void: _command("aura %d" % aura_id))
 		equip.disabled = worn.size() >= limit
 		if equip.disabled:
-			_detail.add_child(_wrapped("You have %d Auras equipped. Take one off first." % limit, 12, LOCKED))
+			_detail.add_child(_wrapped(tr("You have %d Auras equipped. Take one off first.") % limit, 12, LOCKED))
 	elif cost > 0:
 		var buy := InventoryLayout.gold_button(buttons, tr("Buy for %s fame") % Mastery.thousands(cost), func() -> void:
-			_confirm.request("Buy the %s Aura for %s fame?" % [name, Mastery.thousands(cost)], "Buy",
+			_confirm.request(tr("Buy the %s Aura for %s fame?") % [name, Mastery.thousands(cost)], "Buy",
 				func() -> void: _command("buyaura %d" % aura_id)))
 		buy.disabled = state.progress.wardrobe_fame < cost
 		_short_of_fame(cost)

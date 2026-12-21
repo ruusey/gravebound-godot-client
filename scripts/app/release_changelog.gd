@@ -76,7 +76,8 @@ static func to_bbcode(groups: Array, heading: Color, body: Color, more := 0) -> 
 				out.append("[indent][indent][color=#%s][font_size=12]%s[/font_size][/color][/indent][/indent]" % [dim, _escape(change["body"])])
 		out.append("")
 	if more > 0:
-		out.append("[color=#%s]...and %d more change%s not shown.[/color]" % [dim, more, "" if more == 1 else "s"])
+		out.append(TranslationServer.translate("[color=#%s]...and %d more changes not shown.[/color]" if more > 1
+			else "[color=#%s]...and %d more change not shown.[/color]") % [dim, more])
 	return "\n".join(out).strip_edges()
 
 

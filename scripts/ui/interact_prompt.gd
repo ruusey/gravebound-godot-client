@@ -94,7 +94,7 @@ func candidate() -> Dictionary:
 	var portal: Dictionary = portals.nearest() if portals != null else {}
 	if portal.is_empty():
 		return {}
-	var label := "the vault" if int(portal.get("portal_id", -1)) == PortalInput.VAULT_PORTAL \
+	var label := tr("the vault") if int(portal.get("portal_id", -1)) == PortalInput.VAULT_PORTAL \
 		else String(portal.get("label", "portal"))
 	return {"text": tr("Enter %s") % label, "key": "Space", "portal": portal}
 

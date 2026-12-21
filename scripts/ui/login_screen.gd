@@ -355,7 +355,7 @@ func _on_login_pressed() -> void:
 	var registered := _form.just_registered
 	_form.just_registered = false
 	_form.set_busy(true)
-	set_status("Signing in to %s ..." % data_service.base_url)
+	set_status(tr("Signing in to %s ...") % data_service.base_url)
 	var got: Dictionary = await AccountSignIn.sign_in(data_service, _form.email_text(),
 		_form.password_text(), _terms.ask)
 	_listed(got)
@@ -396,7 +396,7 @@ func _on_steam_signed_in(session: Dictionary) -> void:
 func resume(email: String) -> void:
 	_form.prefill(email, "")
 	_form.set_busy(true)
-	set_status("Signing in as %s ..." % email)
+	set_status(tr("Signing in as %s ...") % email)
 	var got: Dictionary = await AccountSignIn.characters(data_service)
 	if got["success"]:
 		last_email.save(email)
@@ -461,7 +461,7 @@ func _on_email_changed(email: String) -> void:
 	last_email.save(email)
 	saved_session.save(email, data_service.account_guid, data_service.token)
 	_account.show_confirm_email(false)
-	set_status("Your email is now %s and confirmed." % email)
+	set_status(tr("Your email is now %s and confirmed.") % email)
 
 
 func _on_email_confirmed(_email: String) -> void:

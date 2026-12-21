@@ -59,15 +59,19 @@ static func verb(candidate: Dictionary, guild_name := "") -> String:
 		"create_guild":
 			if guild_name != "":
 				return TranslationServer.translate("Your Guild: %s") % guild_name
-		"forge": return "Use Forge"
-		"fame_store": return "Open Fame Store"
-		"alchemist": return "Visit the Alchemist"
-		"wardrobe": return "Open Wardrobe"
-		"potion_storage": return "Open Potion Storage"
-		"guild_potion_storage": return "Open Guild Potion Storage"
-		"exchange_market": return "Open Exchange Market"
-		"market_vault": return "Open Market Vault"
-		"arena": return "Enter the Colosseum"
-		"display_text": return "Read"
-		"vault_chest": return "Buy Chests"
-	return TranslationServer.translate("Use %s") % candidate.get("name", "")
+			return TranslationServer.translate("Create Guild")
+		"guild_roster": return TranslationServer.translate("Open Guild Roster")
+		"guild_edit_hall": return TranslationServer.translate("Edit Guild Hall")
+		"forge": return TranslationServer.translate("Use Forge")
+		"fame_store": return TranslationServer.translate("Open Fame Store")
+		"alchemist": return TranslationServer.translate("Visit the Alchemist")
+		"wardrobe": return TranslationServer.translate("Open Wardrobe")
+		"potion_storage": return TranslationServer.translate("Open Potion Storage")
+		"guild_potion_storage": return TranslationServer.translate("Open Guild Potion Storage")
+		"exchange_market": return TranslationServer.translate("Open Exchange Market")
+		"market_vault": return TranslationServer.translate("Open Market Vault")
+		"arena": return TranslationServer.translate("Enter the Colosseum")
+		"display_text": return TranslationServer.translate("Read")
+		"vault_chest": return TranslationServer.translate("Buy Chests")
+	var label := str(candidate.get("label", ""))
+	return TranslationServer.translate("Use %s") % (label if label != "" else candidate.get("name", ""))

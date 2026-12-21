@@ -86,9 +86,9 @@ func _draw() -> void:
 
 func _draw_hop_badge() -> void:
 	var font := get_theme_default_font()
-	var width := font.get_string_size("HOP", HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+	var width := font.get_string_size(tr("HOP"), HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
 	draw_rect(Rect2(2.0, 2.0, roundf(width + 8.0), 14.0), HOP_BACK)
-	draw_string(font, Vector2(6.0, 13.0), "HOP", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, HOP)
+	draw_string(font, Vector2(6.0, 13.0), tr("HOP"), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, HOP)
 	draw_stats["hop"] = true
 
 
@@ -133,5 +133,5 @@ func _draw_name(at: Vector2, player: Dictionary) -> void:
 	draw_string(font, Vector2(at.x + 8.0, at.y - 1.0).round(), player["name"],
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 10, OTHER if player["teleportable"] else HINT)
 	if player["teleportable"]:
-		draw_string(font, Vector2(at.x + 8.0, at.y + 9.0).round(), tp_hint,
+		draw_string(font, Vector2(at.x + 8.0, at.y + 9.0).round(), tr(tp_hint),
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 8, HINT)

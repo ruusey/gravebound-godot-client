@@ -99,6 +99,8 @@ func _init(content: GameData = null, clock: Callable = Callable()) -> void:
 	party = PartyState.new()
 	interactions = InteractionState.new(clock)
 	transition = RealmTransition.new(self, clock)
+	if content != null:
+		content.language_applied.connect(_on_language_applied)
 	tile_popups.add(func() -> bool: return store.is_open, store.close)
 	tile_popups.add(func() -> bool: return fame.is_open, fame.close)
 	tile_popups.add(func() -> bool: return forge.is_open, forge.close)
@@ -106,6 +108,16 @@ func _init(content: GameData = null, clock: Callable = Callable()) -> void:
 	tile_popups.add(func() -> bool: return market_vault.is_open, market_vault.close)
 	tile_popups.add(func() -> bool: return guild.create_open, guild.close_create)
 	tile_popups.add(func() -> bool: return guild.roster_open, guild.close_roster)
+
+
+## Redoes what was translated as it arrived, and has every panel redraw.
+func _on_language_applied() -> void:
+	progress.retranslate()
+	for portal in entities.portals.values():
+		EntityLoader.translate_portal(portal)
+	for shown in [abilities, companions, fame, forge, guild, local.inventory, market, market_vault, party, social,
+			store, trade]:
+		shown.version += 1
 
 
 ## Starts a frame on the paced clock and returns the delta everything advances by.

@@ -72,18 +72,18 @@ static func describe(index: int, xp: int) -> String:
 	var level := level_for_xp(xp)
 	var pct: float = skill[2]
 	var lines := PackedStringArray([
-		skill[1],
-		TranslationServer.translate("Effect: +%s%% %s / level") % [_pct(pct), skill[3]],
-		TranslationServer.translate("Now: +%.1f%% %s") % [level * pct, skill[3]],
-		"XP: " + skill[4],
-		"Current XP: " + thousands(xp),
+		TranslationServer.translate(skill[1]),
+		TranslationServer.translate("Effect: +%s%% %s / level") % [_pct(pct), TranslationServer.translate(skill[3])],
+		TranslationServer.translate("Now: +%.1f%% %s") % [level * pct, TranslationServer.translate(skill[3])],
+		TranslationServer.translate("XP: %s") % TranslationServer.translate(skill[4]),
+		TranslationServer.translate("Current XP: %s") % thousands(xp),
 	])
 	if level >= MAX_LEVEL:
-		lines.append("Max level reached")
+		lines.append(TranslationServer.translate("Max level reached"))
 	else:
 		var next := total_xp_for_level(level + 1)
-		lines.append("Next level: %s XP" % thousands(next))
-		lines.append("Remaining: %s XP" % thousands(next - xp))
+		lines.append(TranslationServer.translate("Next level: %s XP") % thousands(next))
+		lines.append(TranslationServer.translate("Remaining: %s XP") % thousands(next - xp))
 	return "\n".join(lines)
 
 

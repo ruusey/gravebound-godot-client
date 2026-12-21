@@ -85,7 +85,7 @@ func _ready() -> void:
 	deleter.visible = false
 	deleter.deleted.connect(_on_deleted)
 	deleter.failed.connect(func(reason: String) -> void:
-		status_changed.emit("Could not delete the character: %s" % reason, true))
+		status_changed.emit(tr("Could not delete the character: %s") % reason, true))
 	actions.add_child(deleter)
 	deleter.delete_button.pressed.connect(ask_delete)
 	if PhoneLayout.on:
@@ -102,7 +102,7 @@ func _ready() -> void:
 	creator.visible = false
 	creator.created.connect(_on_created)
 	creator.failed.connect(func(reason: String) -> void:
-		status_changed.emit("Could not create the character: %s" % reason, true))
+		status_changed.emit(tr("Could not create the character: %s") % reason, true))
 	_columns.add_child(creator)
 
 	# Account-wide vault chest control (shown whenever signed in, even with no
@@ -136,13 +136,14 @@ func _ready() -> void:
 ## purchase made from the home screen lands while it is open.
 func refresh_fame() -> void:
 	if visible and _fame_label != null and data_service != null:
-		_fame_label.text = "Fame: %s" % Mastery.thousands(int(data_service.account.get("accountFame", 0)))
+		_fame_label.text = tr("Fame: %s") % Mastery.thousands(int(data_service.account.get("accountFame", 0)))
 
 
 func _refresh_vault() -> void:
 	if _vault_label == null:
 		return
 	_vault_label.text = tr("Vault Chests: %d") % data_service.chest_count()
+	_add_chest_button.text = VaultChestPurchase.button_text("Add Chest")
 	_add_chest_button.disabled = _adding_chest
 
 
@@ -157,7 +158,7 @@ func _on_add_chest() -> void:
 	_adding_chest = false
 	_refresh_vault()
 	if result["success"]:
-		status_changed.emit("Vault chest added (now %d). Enter your vault to use it."
+		status_changed.emit(tr("Vault chest added (now %d). Enter your vault to use it.")
 			% data_service.chest_count(), false)
 	else:
 		status_changed.emit(str(result["result"]), true)

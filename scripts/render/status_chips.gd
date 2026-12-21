@@ -46,7 +46,7 @@ static func immune_chips(immune_effects: Array) -> Array:
 		var label := label_for(id)
 		if label.is_empty():
 			continue
-		out.append([label + " IMM", IMMUNE_COLOUR])
+		out.append([TranslationServer.translate("%s IMM") % label, IMMUNE_COLOUR])
 	return out
 
 
@@ -58,7 +58,7 @@ static func active(effects: Array, stacks: Array) -> Array:
 		if index < 0:
 			continue
 		var count := int(stacks[index]) if index < stacks.size() else 1
-		out.append([entry[1] + (" x%d" % count if count > 1 else ""), entry[2]])
+		out.append([TranslationServer.translate(entry[1]) + (" x%d" % count if count > 1 else ""), entry[2]])
 	return out
 
 
@@ -66,7 +66,7 @@ static func active(effects: Array, stacks: Array) -> Array:
 static func label_for(effect_id: int) -> String:
 	for entry in DEFS:
 		if entry[0] == effect_id:
-			return entry[1]
+			return TranslationServer.translate(entry[1])
 	return ""
 
 

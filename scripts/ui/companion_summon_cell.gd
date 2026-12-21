@@ -53,11 +53,11 @@ func update_from(c: CompanionState) -> void:
 		if c.deploy_never_expires():
 			_text.text = "Recall\n(C)"
 		else:
-			_text.text = "Recall\n" + CompanionState.clock_text(c.deployed_remaining_ms())
+			_text.text = tr("Recall") + "\n" + CompanionState.clock_text(c.deployed_remaining_ms())
 	elif not c.summon_ready():
 		_bg.color = BG_COOLDOWN
 		var remaining := c.summon_cooldown_remaining_ms()
-		_text.text = "Summon\n" + CompanionState.clock_text(remaining)
+		_text.text = tr("Summon") + "\n" + CompanionState.clock_text(remaining)
 		fraction = clampf(float(remaining) / float(CompanionState.SUMMON_COOLDOWN_MS), 0.0, 1.0)
 	else:
 		_bg.color = BG_READY

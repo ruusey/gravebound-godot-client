@@ -80,7 +80,7 @@ func refresh() -> void:
 	var now: float = current.call()
 	slider.set_value_no_signal(clampf(now, slider.min_value, slider.max_value))
 	var auto := settings == null or settings.scale_of(setting) <= 0.0
-	value_label.text = "%sx%s" % [DisplayScale.label(now), " (auto)" if auto else ""]
+	value_label.text = "%sx%s" % [DisplayScale.label(now), tr(" (auto)") if auto else ""]
 	auto_button.disabled = auto
 
 

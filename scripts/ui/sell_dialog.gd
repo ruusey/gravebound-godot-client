@@ -175,7 +175,7 @@ func open(uid: String) -> void:
 	_offer = SellOffer.new(uid)
 	_offer.quantity = SellOffer.most(item)
 	_icon.texture = ItemArt.textured(content, item) if content != null else null
-	_name.text = String(item.get("name", "")) if String(item.get("name", "")) != "" \
+	_name.text = ServerText.of(String(item.get("name", ""))) if String(item.get("name", "")) != "" \
 		else (content.item_name(int(item.get("itemId", -1))) if content != null else "")
 	_quantity_row.visible = SellOffer.most(item) > 1
 	_quantity.max_value = SellOffer.most(item)

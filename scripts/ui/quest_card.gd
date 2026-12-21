@@ -13,9 +13,9 @@ extends PanelContainer
 const WIDTH := 560
 const MUTED := Color("7a8398")
 const LOOKS := {
-	AccountProgress.ACTIVE: [Color("4d8bff"), Color("1d356b"), Color("9dc0ff"), "IN PROGRESS"],
-	AccountProgress.AVAILABLE: [Color("ffb84d"), Color("4a3410"), Color("ffcf87"), "AVAILABLE"],
-	AccountProgress.COMPLETE: [Color("4dd07a"), Color("12401f"), Color("93e6b0"), "COMPLETED"],
+	AccountProgress.ACTIVE: [Color("4d8bff"), Color("1d356b"), Color("9dc0ff")],
+	AccountProgress.AVAILABLE: [Color("ffb84d"), Color("4a3410"), Color("ffcf87")],
+	AccountProgress.COMPLETE: [Color("4dd07a"), Color("12401f"), Color("93e6b0")],
 }
 
 var accept_button: Button
@@ -37,13 +37,13 @@ func _init(quest: Dictionary, content: GameData, act: Callable) -> void:
 	column.add_child(head)
 	var title := String(quest.get("name", "Quest"))
 	if quest.get("scoped", false):
-		title += "  [CHARACTER]"
+		title += "  [%s]" % tr("CHARACTER")
 	if quest.get("repeatable", false):
-		title += "  [REPEATABLE]"
+		title += "  [%s]" % tr("REPEATABLE")
 	var name := HudWidgets.label(title, 15, Color("dfe4ee"))
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(name)
-	var badge := HudWidgets.label(look[3], 11, look[2])
+	var badge := HudWidgets.label(status_text(status), 11, look[2])
 	badge.add_theme_stylebox_override("normal", _box(look[1]))
 	head.add_child(badge)
 
@@ -82,10 +82,17 @@ func _init(quest: Dictionary, content: GameData, act: Callable) -> void:
 		abandon_button.add_theme_color_override("font_color", Color("ff8a8a"))
 
 
+## The badge for a quest's status.
+static func status_text(status: String) -> String:
+	match status:
+		AccountProgress.ACTIVE: return TranslationServer.translate("IN PROGRESS")
+		AccountProgress.COMPLETE: return TranslationServer.translate("COMPLETED")
+	return TranslationServer.translate("AVAILABLE")
+
+
 ## A reward as the web words it (`_questRewardText`).
 static func reward_text(reward: Dictionary, content: GameData) -> String:
 	var amount := int(reward.get("amount", 0))
-	var many := "s" if amount > 1 else ""
 	match String(reward.get("type", "")).to_upper():
 		"FAME": return TranslationServer.translate("%s Fame") % Mastery.thousands(amount)
 		"ITEM", "POTION":
@@ -94,12 +101,13 @@ static func reward_text(reward: Dictionary, content: GameData) -> String:
 			return String(item.get("name", TranslationServer.translate("Item #%d") % id)) + (" x%d" % amount if amount > 1 else "")
 		"SKILL_XP":
 			var skill := int(reward.get("skillId", -1))
-			var skill_name: String = Mastery.SKILLS[skill][0] if skill >= 0 and skill < Mastery.SKILLS.size() \
+			var skill_name: String = TranslationServer.translate(Mastery.SKILLS[skill][0]) if skill >= 0 and skill < Mastery.SKILLS.size() \
 				else TranslationServer.translate("Skill %d") % skill
 			return TranslationServer.translate("%s %s XP") % [Mastery.thousands(amount), skill_name]
-		"STAT_POINT": return "+%d %s" % [amount, String(reward.get("stat", "Stat Point" + many))]
-		"UNLOCK_VAULT_CHEST": return TranslationServer.translate("%d Vault Chest%s") % [amount, many]
-		"UNLOCK_CHARACTER_SLOT": return TranslationServer.translate("%d Character Slot%s") % [amount, many]
+		"STAT_POINT": return "+%d %s" % [amount, String(reward.get("stat", TranslationServer.translate("Stat Points" if amount > 1 else "Stat Point")))]
+		"EXPERIENCE": return TranslationServer.translate("%s XP") % Mastery.thousands(amount)
+		"UNLOCK_VAULT_CHEST": return TranslationServer.translate("%d Vault Chests" if amount > 1 else "%d Vault Chest") % amount
+		"UNLOCK_CHARACTER_SLOT": return TranslationServer.translate("%d Character Slots" if amount > 1 else "%d Character Slot") % amount
 		"BADGE":
 			var badge_id := int(reward.get("targetId", 0))
 			var badge: Dictionary = content.library.badges.get(badge_id, {}) if content != null else {}

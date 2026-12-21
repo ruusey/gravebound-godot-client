@@ -223,7 +223,7 @@ func _show_companion(companions: CompanionState) -> void:
 		if companions.deploy_never_expires():
 			_companion.text = "Recall"
 		else:
-			_companion.text = "Recall\n" + CompanionState.clock_text(companions.deployed_remaining_ms())
+			_companion.text = tr("Recall") + "\n" + CompanionState.clock_text(companions.deployed_remaining_ms())
 	elif not companions.summon_ready():
 		var remaining := companions.summon_cooldown_remaining_ms()
 		_companion.text = CompanionState.clock_text(remaining)

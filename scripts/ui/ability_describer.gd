@@ -6,6 +6,11 @@ extends RefCounted
 ## the companion panel a companion's -- so everything it reads is passed in: the
 ## invested points and the stats that scale it.
 
+## The targets, scaled values and tags abilities.json names, as the card words them.
+const TARGET_WORDS := {"ENEMIES_HIT": " to enemies hit", "ALLIES_HIT": " to allies hit", "SELF": " to self",
+	"ENEMIES_INNER": " at the centre"}
+const SCALED_WORDS := {"DURATION": "Duration", "HEAL": "Heal", "SHIELD_AMOUNT": "Shield amount",
+	"STATUS_DURATION_MS": "Status duration", "STATUS_STACKS": "Status stacks", "STATUS_MAGNITUDE": "Status magnitude"}
 const NAME_COLOUR := Color(1.0, 0.85, 0.42)
 const MUTED := Color(0.6, 0.6, 0.65)
 const BODY := Color(0.85, 0.85, 0.88)
@@ -64,7 +69,7 @@ static func ability_lines(abilities: AbilityCatalog, id: int, invested: int, sta
 	var lines: Array = [[str(definition.get("name", "")), NAME_COLOUR]]
 	var tags := _tags_text(definition)
 	if tags != "":
-		subtitle += " - " + tags
+		subtitle = TranslationServer.translate(subtitle) + " - " + tags
 	lines.append([subtitle, MUTED])
 	var description := str(definition.get("description", ""))
 	if description != "":
@@ -93,7 +98,7 @@ static func _damage_lines(definition: Dictionary, invested: int, stats: Dictiona
 	var total := float(base)
 	var parts := PackedStringArray()
 	if base > 0:
-		parts.append("%d base" % base)
+		parts.append(TranslationServer.translate("%d base") % base)
 	for scaling in definition.get("scalings", []):
 		if str(scaling.get("target", "")).to_upper() != "DAMAGE":
 			continue
@@ -104,7 +109,7 @@ static func _damage_lines(definition: Dictionary, invested: int, stats: Dictiona
 	if total <= 0:
 		return []
 	var pierces := _has_tag(definition, "armor_pierce")
-	var header := ("Armor-pierce damage %d" if pierces else "Damage %d") % int(total)
+	var header := TranslationServer.translate("Armor-pierce damage %d" if pierces else "Damage %d") % int(total)
 	var out: Array = [[header, PIERCE_COLOUR if pierces else DAMAGE_COLOUR]]
 	if not parts.is_empty():
 		out.append(["= " + " ".join(parts), MUTED])
@@ -144,7 +149,7 @@ static func _max_hp_damage_text(definition: Dictionary, damage: float) -> String
 		return ""
 	var cap := float(definition.get("maxHpDamageCap", 0))
 	var text := TranslationServer.translate("+%s%% of enemy max HP") % _number(percent)
-	return text + (" (up to %d)" % int(damage * cap) if cap > 0.0 else "")
+	return text + (TranslationServer.translate(" (up to %d)") % int(damage * cap) if cap > 0.0 else "")
 
 
 ## "Vs Slow: crits x2 and +7% of current HP (up to 5000)": the combo against any
@@ -157,7 +162,7 @@ static func _combo_text(definition: Dictionary, invested: int) -> String:
 	var cap := int(definition.get("comboCurrentHpCap", 0))
 	var status := _status_name(str(int(definition.get("comboStatus", 0))))
 	var text := TranslationServer.translate("Vs %s: crits x2 and +%s%% of current HP") % [status, _number(percent)]
-	return text + (" (up to %d)" % cap if cap > 0 else "")
+	return text + (TranslationServer.translate(" (up to %d)") % cap if cap > 0 else "")
 
 
 ## "+20% of enemy missing HP (up to 5000)": the missing-health bonus each hit adds, point-adjusted.
@@ -168,7 +173,7 @@ static func _missing_hp_text(definition: Dictionary, invested: int) -> String:
 	percent += float(definition.get("missingHpPctPerPoint", 0)) * invested
 	var cap := int(definition.get("missingHpCap", 0))
 	var text := TranslationServer.translate("+%s%% of enemy missing HP") % _number(percent)
-	return text + (" (up to %d)" % cap if cap > 0 else "")
+	return text + (TranslationServer.translate(" (up to %d)") % cap if cap > 0 else "")
 
 
 ## MP, cooldown, cast time and reach on one line, all point-adjusted.
@@ -176,12 +181,12 @@ static func _facts_text(abilities: AbilityCatalog, definition: Dictionary, id: i
 	var facts := PackedStringArray()
 	var mp := int(definition.get("mpCost", 0))
 	if mp > 0:
-		facts.append("MP %d" % mp)
-	facts.append("Cooldown %.1fs" % (abilities.cooldown_ms(id, invested) / 1000.0))
+		facts.append(TranslationServer.translate("MP %d") % mp)
+	facts.append(TranslationServer.translate("Cooldown %.1fs") % (abilities.cooldown_ms(id, invested) / 1000.0))
 	var cast := abilities.cast_ms(id, invested)
-	facts.append("Instant" if cast <= 0 else TranslationServer.translate("Cast %.1fs") % (cast / 1000.0))
+	facts.append(TranslationServer.translate("Instant") if cast <= 0 else TranslationServer.translate("Cast %.1fs") % (cast / 1000.0))
 	var reach := int(definition.get("maxCastRange", -1))
-	facts.append("Self" if reach == 0 else ("Range %d" % reach if reach > 0 else "Ranged"))
+	facts.append(TranslationServer.translate("Self") if reach == 0 else (TranslationServer.translate("Range %d") % reach if reach > 0 else TranslationServer.translate("Ranged")))
 	return " - ".join(facts)
 
 
@@ -213,7 +218,7 @@ static func _effect_text(effect: Dictionary, definition: Dictionary, invested: i
 			# Show the total at the current rank (base + per-point scaling), like damage,
 			# so the number matches what the ability actually heals in game.
 			var percent := float(effect.get("maxHpPct", 0))
-			var percent_text := (" + %s%% max HP" % _number(percent)) if percent > 0.0 else ""
+			var percent_text := (TranslationServer.translate(" + %s%% max HP") % _number(percent)) if percent > 0.0 else ""
 			return TranslationServer.translate("Heal %d HP%s%s") % [_effect_total(effect, definition, invested, stats, "HEAL"), percent_text, target]
 		"SHIELD":
 			var shield := _effect_total(effect, definition, invested, stats, "SHIELD_AMOUNT")
@@ -265,7 +270,7 @@ static func _effect_text(effect: Dictionary, definition: Dictionary, invested: i
 				"STATUS_DURATION_MS", invested, stats)) / 1000.0
 			var holds := str(effect.get("statusId", ""))
 			return TranslationServer.translate("Field %.1fs: enemies inside take %d damage per second%s") % [lasts, int(damage),
-				(" and get " + _status_name(holds)) if holds != "" else ""]
+				(TranslationServer.translate(" and get %s") % _status_name(holds)) if holds != "" else ""]
 		"ARC_SHIELD":
 			return TranslationServer.translate("Aimed arc (%s deg) blocks enemy shots from both sides") % _number(effect.get("arcDegrees", 0))
 		"COUNTER":
@@ -275,7 +280,7 @@ static func _effect_text(effect: Dictionary, definition: Dictionary, invested: i
 			var refund := float(effect.get("killRefund", 0))
 			return TranslationServer.translate("Duel %.1fs: +%d%% damage from you%s") % [float(effect.get("baseDurationMs", 0)) / 1000.0,
 				int(effect.get("baseMagnitude", 0)),
-				(", %d%% cooldown back on a kill" % roundi(refund * 100.0)) if refund > 0.0 else ""]
+				(TranslationServer.translate(", %d%% cooldown back on a kill") % roundi(refund * 100.0)) if refund > 0.0 else ""]
 		_:
 			# Never silently drop an effect the card has no bespoke line for: name the
 			# effect in words (never its raw type/id) and show any magnitude / duration
@@ -294,7 +299,8 @@ static func _effect_text(effect: Dictionary, definition: Dictionary, invested: i
 
 ## A non-damage scaling: "DEX x1.5 -> Radius (+3)".
 static func _scaling_text(scaling: Dictionary, invested: int, stats: Dictionary) -> String:
-	var target := _prettify(str(scaling.get("target", "")))
+	var kind := str(scaling.get("target", ""))
+	var target := String(TranslationServer.translate(SCALED_WORDS.get(kind.to_upper(), _prettify(kind))))
 	var contribution := _scaling_contribution(scaling, invested, stats)
 	var current := " (+%d)" % int(contribution) if contribution > 0 else ""
 	return "%s x%s -> %s%s" % [_stat_label(scaling, invested), _number(_coeff(scaling, invested)), target, current]
@@ -305,7 +311,7 @@ static func _kill_refund_text(effect: Dictionary) -> String:
 	var refund := float(effect.get("killRefund", 0))
 	if refund <= 0.0:
 		return ""
-	return ", a kill resets the cooldown" if refund >= 1.0 else TranslationServer.translate(", %d%% cooldown back on a kill") % roundi(refund * 100.0)
+	return TranslationServer.translate(", a kill resets the cooldown") if refund >= 1.0 else TranslationServer.translate(", %d%% cooldown back on a kill") % roundi(refund * 100.0)
 
 
 ## An effect's magnitude at the current rank: its base plus every scaling that
@@ -441,8 +447,8 @@ static func _tags_text(definition: Dictionary) -> String:
 
 
 static func _target_text(target: String) -> String:
-	if target.to_upper() == "ENEMIES_INNER":
-		return " at the centre"
+	if TARGET_WORDS.has(target.to_upper()):
+		return TranslationServer.translate(TARGET_WORDS[target.to_upper()])
 	return "" if target == "" else " to " + _prettify(target).to_lower()
 
 
@@ -455,7 +461,7 @@ static func _status_name(raw: Variant) -> String:
 		var label := StatusChips.label_for(int(text))
 		# Never fall through to showing the raw number: an id the chip table doesn't
 		# know renders as a generic word, so the card never prints a bare status id.
-		return label if label != "" else "status effect"
+		return label if label != "" else TranslationServer.translate("status effect")
 	return _prettify(text)
 
 

@@ -115,8 +115,7 @@ func show_account(email: String, verified: bool, guest := false, steam_only := f
 	elif guest:
 		current_label.text = tr("Your email: %s (guest account). Enter a real one to confirm it.") % email
 	else:
-		current_label.text = ("Your email: %s (not confirmed). Confirm it, or enter a real one, "
-			+ "so a forgotten password can be reset by email.") % email
+		current_label.text = tr("Your email: %s (not confirmed). Confirm it, or enter a real one, so a forgotten password can be reset by email.") % email
 		if new_email.text == "":
 			new_email.text = email
 
@@ -145,7 +144,7 @@ func send_code() -> void:
 	password.text = ""
 	code_step.visible = true
 	code.grab_focus.call_deferred()
-	_set_status("A code is on its way to %s. It expires in 15 minutes." % address, false)
+	_set_status(tr("A code is on its way to %s. It expires in 15 minutes.") % address, false)
 
 
 func confirm() -> void:

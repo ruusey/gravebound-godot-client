@@ -87,7 +87,7 @@ func open(character: Dictionary, class_label: String) -> void:
 	if got["success"]:
 		show_report(got["metrics"])
 	else:
-		show_message("Could not load stats: %s" % got["result"])
+		show_message(tr("Could not load stats: %s") % got["result"])
 
 
 func close() -> void:
@@ -136,7 +136,7 @@ func _column() -> VBoxContainer:
 
 
 func _section(into: VBoxContainer, heading: String, rows: Array) -> void:
-	_label(into, heading.to_upper(), TITLE).add_theme_font_size_override("font_size", 14)
+	_label(into, tr(heading).to_upper(), TITLE).add_theme_font_size_override("font_size", 14)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	into.add_child(grid)

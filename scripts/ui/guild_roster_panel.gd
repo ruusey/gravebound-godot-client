@@ -146,7 +146,8 @@ func _refresh() -> void:
 
 ## The line under the guild name: your rank and how many members there are.
 static func standing(rank_name: String, member_count: int) -> String:
-	return TranslationServer.translate("You are %s   -   %d %s") % [rank_name, member_count, "member" if member_count == 1 else "members"]
+	return TranslationServer.translate("You are %s   -   %d member" if member_count == 1
+		else "You are %s   -   %d members") % [rank_name, member_count]
 
 
 func _do_invite() -> void:

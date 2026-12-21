@@ -62,4 +62,4 @@ static func loses_enchantments(first: Dictionary, second: Dictionary) -> bool:
 ## "Legendary Iron Sword": what a transmute of `item` makes.
 static func transmuted_name(item: Dictionary) -> String:
 	var next := mini(ForgeRules.rarity(item) + 1, LEGENDARY)
-	return "%s %s" % [TranslationServer.translate(ItemTooltip.RARITY_NAMES[next]), item.get("name", "?")]
+	return "%s %s" % [TranslationServer.translate(ItemTooltip.RARITY_NAMES[next]), ServerText.of(str(item.get("name", "?")))]

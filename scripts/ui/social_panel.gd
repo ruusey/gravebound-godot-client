@@ -191,7 +191,7 @@ static func detail(entry: Dictionary, class_label: String) -> String:
 	if where != "":
 		line += "  -  " + where
 	if entry["same_realm"]:
-		line += "  (here)"
+		line += TranslationServer.translate("  (here)")
 	return line
 
 
@@ -219,7 +219,7 @@ func _row(entry: Dictionary) -> Control:
 	if entry["guild"]:
 		heading += "  [%s]" % GuildState.rank_name(int(entry["rank"]))
 	if guild_tab and entry["friend"]:
-		heading += "  Friend"
+		heading += tr("  Friend")
 	var colour := NameColours.GUILDMATE if guild_tab else NameColours.FRIEND
 	var title := HudWidgets.label(heading, 13, colour if online else OFFLINE_TINT)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -241,7 +241,7 @@ func _row(entry: Dictionary) -> Control:
 		row.mouse_exited.connect(_inspect.hide_card)
 	if not guild_tab:
 		InventoryLayout.button(row, "Remove", func() -> void:
-			_confirm.request("Remove %s from your friends?" % name, "Remove",
+			_confirm.request(tr("Remove %s from your friends?") % name, "Remove",
 				func() -> void: actions.remove_friend(name)))
 	return row
 

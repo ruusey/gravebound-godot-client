@@ -35,7 +35,8 @@ static func describe(entry: Dictionary, content: GameData) -> Dictionary:
 		var tier := int(definition.get("tier", -1)) if definition.get("tier") != null else -1
 		gear.append([SLOTS[slot], "" if item_id < 0 else str(definition.get("name", TranslationServer.translate("Item %d") % item_id)),
 			"T%d" % tier if tier >= 0 else ""])
-	return {"title": "%s's %s" % [str(entry.get("accountName", "Unknown")), str(entry.get("className", "Unknown"))],
+	return {"title": TranslationServer.translate("%s's %s") % [entry.get("accountName", TranslationServer.translate("Unknown")),
+			LeaderboardRow.class_text(entry)],
 		"sub": TranslationServer.translate("Lv %d - Fame %s") % [LeaderboardRow.shown_level(entry), Mastery.thousands(fame)],
 		"gear": gear}
 
@@ -85,7 +86,7 @@ static func _gear_line(said: Array, item: Dictionary, content: GameData) -> HBox
 	if content != null and said[1] != "":
 		sprite.texture = content.item_texture(int(item.get("itemId", -1)))
 	line.add_child(sprite)
-	var caption := HudWidgets.label("%s:" % said[0], 11, CAPTION)
+	var caption := HudWidgets.label("%s:" % TranslationServer.translate(said[0]), 11, CAPTION)
 	caption.custom_minimum_size.x = 64
 	line.add_child(caption)
 	line.add_child(HudWidgets.label(said[1] if said[1] != "" else "Empty", 12, ITEM if said[1] != "" else EMPTY))

@@ -71,7 +71,7 @@ func show_characters(characters: Array) -> void:
 	for page in PAGES.size():
 		_pages[page] = by_last_played(_pages[page])
 	for page in PAGES.size():
-		tabs.set_tab_title(page, "%s (%d)" % [PAGES[page], _pages[page].size()])
+		tabs.set_tab_title(page, "%s (%d)" % [tr(PAGES[page]), _pages[page].size()])
 	_fit_tabs()
 	# Opens on the living, unless there are none left to open on.
 	var wanted := ALIVE if not _pages[ALIVE].is_empty() or _pages[GRAVEYARD].is_empty() else GRAVEYARD

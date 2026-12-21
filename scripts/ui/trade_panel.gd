@@ -131,8 +131,8 @@ func refresh() -> void:
 	_drawn = Vector2i(state.trade.version, state.local.inventory.version)
 	var trade := state.trade
 	_status.text = trade.status()
-	_my_name.text = state.local.name if state.local.name != "" else "YOU"
-	_their_name.text = trade.partner_name if trade.partner_name != "" else "PARTNER"
+	_my_name.text = state.local.name if state.local.name != "" else tr("YOU")
+	_their_name.text = trade.partner_name if trade.partner_name != "" else tr("PARTNER")
 	for page in TradeSession.SLOTS:
 		var index := TradeSession.FIRST_SLOT + page
 		var mine: ItemSlot = _mine[page]

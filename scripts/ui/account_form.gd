@@ -161,7 +161,7 @@ func play_as_guest() -> void:
 	var got: Dictionary = await guest.obtain(data_service)
 	set_busy(false)
 	if not got["success"]:
-		status_changed.emit("Could not make a guest account: %s" % got["result"], true)
+		status_changed.emit(tr("Could not make a guest account: %s") % got["result"], true)
 		return
 	prefill(got["email"], got["password"])
 	if got["created"]:

@@ -81,7 +81,7 @@ func _on_connected() -> void:
 
 
 func _on_connection_failed(reason: String) -> void:
-	login_screen.set_status("Could not reach %s:%d -- %s" % [ServerAddress.game_host(config), ServerAddress.game_port(config), reason], true)
+	login_screen.set_status(tr("Could not reach %s:%d -- %s") % [ServerAddress.game_host(config), ServerAddress.game_port(config), tr(reason)], true)
 
 
 func _on_login_succeeded(response: Dictionary) -> void:
@@ -144,7 +144,7 @@ func _note_death(data: Dictionary) -> void:
 ## A refused command reads in the chat log as the web client shows it --
 ## a SYSTEM line "Error: ..." -- rather than only in the console.
 func _on_server_error(reason: String) -> void:
-	state.chat.apply_text({"from": ChatLog.SYSTEM, "to": state.local.name, "message": "Error: %s" % reason})
+	state.chat.apply_text({"from": ChatLog.SYSTEM, "to": state.local.name, "message": tr("Error: %s") % tr(reason)})
 
 
 func _on_disconnected(reason: String) -> void:
@@ -157,4 +157,4 @@ func _on_disconnected(reason: String) -> void:
 	if _death_acked or _replacing:
 		return
 	login_screen.visible = true
-	login_screen.set_status("Disconnected: %s" % reason, true)
+	login_screen.set_status(tr("Disconnected: %s") % tr(reason), true)

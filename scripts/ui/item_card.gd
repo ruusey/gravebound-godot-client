@@ -45,7 +45,7 @@ static func lines(item: Dictionary, content: GameData = null, viewer := {}) -> A
 			ForgeRules.STAT_LABELS[WeaponDps.scaling_stat(item, definition)]], DAMAGE])
 		var dps := WeaponDps.of(item, definition, viewer.get("stats", {}), content) if viewer.has("stats") else {}
 		if int(dps.get("dps", 0)) > 0:
-			out.append([TranslationServer.translate("DPS: %d (%s - %s/s)") % [dps["dps"], "1 shot" if dps["bullets"] == 1 else TranslationServer.translate("%d shots") % dps["bullets"],
+			out.append([TranslationServer.translate("DPS: %d (%s - %s/s)") % [dps["dps"], TranslationServer.translate("1 shot") if dps["bullets"] == 1 else TranslationServer.translate("%d shots") % dps["bullets"],
 				WeaponDps.rate_text(dps["per_second"])], DPS])
 	out.append_array(_stats(item.get("stats", {})))
 	# Magic find rides on the catalog template (lootFind), not the wire item, so read
@@ -74,23 +74,23 @@ static func compatibility(item: Dictionary, definition: Dictionary, class_id: in
 
 
 static func requirement(item_class: int, archetype: int) -> String:
-	var label: String = CLASS_LABELS.get(item_class, "Unknown")
+	var label: String = TranslationServer.translate(CLASS_LABELS.get(item_class, "Unknown"))
 	if item_class in ItemRules.WEAPON_CLASSES and ARCHETYPE_LABELS.has(archetype):
-		label += " (%s)" % ARCHETYPE_LABELS[archetype]
+		label += " (%s)" % TranslationServer.translate(ARCHETYPE_LABELS[archetype])
 	return label
 
 
 static func _subtitle(item: Dictionary, rarity: int, content: GameData) -> Array:
-	var bits: Array = [ItemTooltip.RARITY_NAMES[rarity]]
+	var bits: Array = [TranslationServer.translate(ItemTooltip.RARITY_NAMES[rarity])]
 	if int(item.get("tier", -1)) >= 0:
-		bits.append("Tier %d" % int(item["tier"]))
+		bits.append(TranslationServer.translate("Tier %d") % int(item["tier"]))
 	elif not bool(item.get("consumable", false)) and Inventory.is_equipment(int(item.get("targetSlot", -1))):
-		bits.append("Untiered")
+		bits.append(TranslationServer.translate("Untiered"))
 	var target := int(item.get("targetClass", -1))
 	if content != null and content.library.classes.has(target):
 		bits.append(content.classes_art.display_name(target))
 	if bool(item.get("consumable", false)):
-		bits.append("Consumable")
+		bits.append(TranslationServer.translate("Consumable"))
 	return bits
 
 
@@ -115,7 +115,7 @@ static func _stats(stats: Dictionary) -> Array:
 static func _affix(modifiers: Array) -> Array:
 	if modifiers.is_empty():
 		return []
-	return [["Affix: " + affix_text(modifiers), GOLD]]
+	return [[TranslationServer.translate("Affix: %s") % affix_text(modifiers), GOLD]]
 
 
 ## "+3 DEX - -3 SPD": an item's rolled affix.
@@ -136,10 +136,10 @@ static func _gem_item(item: Dictionary, definition: Dictionary) -> Array:
 	var gem := int(item.get("gemstoneType", definition.get("gemstoneType", 0)))
 	var out: Array = []
 	if GemCatalog.description(gem) != "":
-		out.append(["Gem Effect: " + GemCatalog.description(gem), GOLD])
+		out.append([TranslationServer.translate("Gem Effect: %s") % GemCatalog.description(gem), GOLD])
 	var slots := GemCatalog.sockets(gem, definition)
 	if gem != 0 and not slots.is_empty():
-		out.append(["Sockets into: " + ForgeRules._slot_names(slots), GOLD])
+		out.append([TranslationServer.translate("Sockets into: %s") % ForgeRules._slot_names(slots), GOLD])
 	return out
 
 
@@ -159,7 +159,7 @@ static func _forge(item: Dictionary) -> Array:
 		var gem := int(item.get("gemstoneType", 0))
 		if gem > 0:
 			var what := GemCatalog.description(gem)
-			out.append(["Gem: %s%s" % [GemCatalog.name_of(gem), (" - " + what) if what != "" else ""], GOLD])
+			out.append([TranslationServer.translate("Gem: %s%s") % [GemCatalog.name_of(gem), (" - " + what) if what != "" else ""], GOLD])
 		else:
 			out.append(["Gem socket: empty", MUTED])
 	return out

@@ -60,7 +60,8 @@ func show_results(data: Dictionary) -> void:
 	var kills := int(data.get("enemiesKilled", 0))
 	var seconds := int(data.get("timeSurvivedSec", 0))
 	var fame := int(data.get("fameAwarded", 0))
-	_detail.text = tr("You fell after clearing %d wave%s.") % [waves, "" if waves == 1 else "s"]
+	_detail.text = (tr("You fell after clearing %d wave.") if waves == 1
+		else tr("You fell after clearing %d waves.")) % waves
 	_waves.text = tr("Waves cleared:  %d") % waves
 	_kills.text = tr("Enemies slain:  %d") % kills
 	_time.text = tr("Time survived:  %s") % _format_time(seconds)

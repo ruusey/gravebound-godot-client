@@ -68,7 +68,7 @@ func require_update(reason: String) -> void:
 	if SteamClient.is_steam_build():
 		_require_restart(reason, "Quit", get_tree().quit)
 	elif OS.has_feature("web"):
-		_require_restart("%s\n\nReload to get the new version." % reason, "Reload",
+		_require_restart(tr("%s\n\nReload to get the new version.") % reason, "Reload",
 			func() -> void: JavaScriptBridge.eval("window.location.reload()"))
 	else:
 		check()
@@ -152,7 +152,7 @@ func _lock(current: String) -> void:
 	_latest["current"] = current
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 10)
-	var heading := HudWidgets.label("GraveBound %s is out -- you're on %s. Update to keep playing." % [
+	var heading := HudWidgets.label(tr("GraveBound %s is out -- you're on %s. Update to keep playing.") % [
 		_latest["version"], current], 14, PlayerHud.GOLD)
 	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	heading.custom_minimum_size.x = CHANGES_SIZE.x
@@ -301,7 +301,7 @@ func _start_update() -> void:
 	_download.request_completed.connect(_on_downloaded.bind(zip_path))
 	var err := _download.request(String(_latest["url"]), ["User-Agent: " + USER_AGENT])
 	if err != OK:
-		_fail("Download could not start (%d)." % err)
+		_fail(tr("Download could not start (%d).") % err)
 
 
 func _on_downloaded(result: int, code: int, _headers: PackedStringArray, _body: PackedByteArray,
@@ -310,7 +310,7 @@ func _on_downloaded(result: int, code: int, _headers: PackedStringArray, _body: 
 		_download.queue_free()
 		_download = null
 	if result != HTTPRequest.RESULT_SUCCESS or code < 200 or code >= 300:
-		_fail("Download failed (result=%d http=%d)." % [result, code])
+		_fail(tr("Download failed (result=%d http=%d).") % [result, code])
 		return
 	var exe_path := _extract_executable(zip_path)
 	if exe_path.is_empty():
@@ -352,13 +352,13 @@ func _launch_swap(new_exe: String) -> bool:
 	var target := OS.get_executable_path()
 	var pid := OS.get_process_id()
 	if OS.get_name() == "Windows":
-		var cmd := tr("$p=%d; while(Get-Process -Id $p -ErrorAction SilentlyContinue){Start-Sleep -Milliseconds 300}; Copy-Item -LiteralPath '%s' -Destination '%s' -Force; Start-Process -FilePath '%s'") % [
+		var cmd := ("$p=%d; while(Get-Process -Id $p -ErrorAction SilentlyContinue){Start-Sleep -Milliseconds 300}; Copy-Item -LiteralPath '%s' -Destination '%s' -Force; Start-Process -FilePath '%s'") % [
 			pid, new_exe, target, target]
 		return OS.create_process("powershell",
 			["-NoProfile", "-WindowStyle", "Hidden", "-Command", cmd]) > 0
 	# Linux / BSD: replacing the on-disk binary while it runs is fine (the running
 	# process keeps its own inode); the helper waits, copies, and relaunches.
-	var sh := tr("p=%d; while kill -0 $p 2>/dev/null; do sleep 0.3; done; cp -f '%s' '%s'; chmod +x '%s'; nohup '%s' >/dev/null 2>&1 &") % [
+	var sh := ("p=%d; while kill -0 $p 2>/dev/null; do sleep 0.3; done; cp -f '%s' '%s'; chmod +x '%s'; nohup '%s' >/dev/null 2>&1 &") % [
 		pid, new_exe, target, target, target]
 	return OS.create_process("/bin/sh", ["-c", sh]) > 0
 

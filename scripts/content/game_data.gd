@@ -29,9 +29,12 @@ const NO_LOOK: Array = []
 const SLOWED_EFFECT := 21
 ## The data.liquid kinds a player stands in up to the shins, and is drawn sunk into.
 const SUBMERGING_LIQUIDS := ["water", "lava", "slime"]
-## Interaction types whose floated caption reads differently from the capitalized
-## type name. Anything absent falls back to `type.capitalize()`.
-const TILE_CAPTIONS := {"display_text": "Read"}
+## What each interaction type floats over a tile with no label of its own. Anything
+## absent falls back to `type.capitalize()`, which stays English.
+const TILE_CAPTIONS := {"display_text": "Read", "forge": "Forge", "fame_store": "Fame Store",
+	"potion_storage": "Potion Storage", "guild_potion_storage": "Guild Potion Storage",
+	"exchange_market": "Exchange Market", "create_guild": "Create Guild", "guild_roster": "Guild Roster",
+	"arena": "Arena"}
 
 var library := ContentLibrary.new()
 ## The language the content's text is in, and what put it there.
@@ -143,6 +146,7 @@ func use_language(code: String) -> void:
 		translation.apply(library, entries)
 		interface_text.apply(code, _interface_texts, entries)
 		server_text.apply(entries)
+	_caption_by_id.clear()
 	language_applied.emit()
 
 
@@ -421,7 +425,7 @@ func tile_caption(tile_id: int) -> String:
 			caption = str(override)
 		else:
 			var kind := str(type_value)
-			caption = str(TILE_CAPTIONS.get(kind, kind.capitalize()))
+			caption = TranslationServer.translate(TILE_CAPTIONS.get(kind, kind.capitalize()))
 	if ready:
 		_caption_by_id[tile_id] = caption
 	return caption

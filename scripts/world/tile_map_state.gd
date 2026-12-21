@@ -40,6 +40,8 @@ var _caption_by_id := {}
 
 func _init(content: GameData = null) -> void:
 	_content = content
+	if content != null:
+		content.language_applied.connect(_recaption)
 
 
 func clear() -> void:
@@ -111,6 +113,13 @@ func apply_load_map(data: Dictionary) -> bool:
 			if stage != int(cracks.get(cell, 0)):
 				_apply_crack(cell, stage)
 	return changed
+
+
+## The captions again, in the language the content now reads in.
+func _recaption() -> void:
+	_caption_by_id.clear()
+	for cell in captions.keys():
+		_index_caption(cell)
 
 
 func _index_caption(cell: Vector2i) -> void:

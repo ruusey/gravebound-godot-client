@@ -49,12 +49,12 @@ static func card(portal: Dictionary) -> String:
 	var facts: Array = []
 	var difficulty := float(portal.get("difficulty", 0.0))
 	if difficulty > 0.0:
-		facts.append("Difficulty %s" % number(difficulty))
-	facts.append("%d in realm" % int(portal.get("player_count", 0)))
+		facts.append(TranslationServer.translate("Difficulty %s") % number(difficulty))
+	facts.append(TranslationServer.translate("%d in realm") % int(portal.get("player_count", 0)))
 	lines.append("  -  ".join(facts))
 	var goal := int(portal.get("goal", 0))
 	if goal > 0:
-		lines.append("Purified %d%%" % clampi(roundi(int(portal.get("purified", 0)) * 100.0 / goal), 0, 100))
+		lines.append(TranslationServer.translate("Purified %d%%") % clampi(roundi(int(portal.get("purified", 0)) * 100.0 / goal), 0, 100))
 	var modifiers := String(portal.get("modifiers", "")).strip_edges()
 	if modifiers != "":
 		var badges: Array = []
@@ -62,7 +62,7 @@ static func card(portal: Dictionary) -> String:
 			badges.append("[%s]" % part.strip_edges())
 		lines.append(" ".join(badges))
 	elif int(portal.get("tier", 0)) > 1:
-		lines.append("Modifiers revealed on entry")
+		lines.append(TranslationServer.translate("Modifiers revealed on entry"))
 	return "\n".join(lines)
 
 

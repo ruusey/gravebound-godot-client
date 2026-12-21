@@ -403,7 +403,7 @@ func _wardrobe_row(texture: Texture2D, tint: Color, name: String, blurb: String,
 	var button := Button.new()
 	button.text = "Owned" if owned else "Buy"
 	button.pressed.connect(func() -> void:
-		_confirm.request("Buy %s for %s fame?" % [what, Mastery.thousands(cost)], "Buy", func() -> void:
+		_confirm.request(tr("Buy %s for %s fame?") % [what, Mastery.thousands(cost)], "Buy", func() -> void:
 			if shop != null and shop.client != null and shop.client.is_in_game():
 				shop.client.send_server_command("/wardrobe %s" % command)))
 	line.add_child(button)

@@ -319,7 +319,7 @@ func apply_status(purchase: Dictionary) -> void:
 			var fame := int(purchase.get("fame", 0))
 			if purchase.has("accountFame") and data_service != null:
 				data_service.account["accountFame"] = int(purchase["accountFame"])
-			finish("+%s fame added!" % Mastery.thousands(fame))
+			finish(tr("+%s fame added!") % Mastery.thousands(fame))
 			Sfx.event("loot_untiered")
 			if data_service != null:
 				data_service.refresh_account()
@@ -421,7 +421,7 @@ func _build_cards() -> void:
 		var caption := HudWidgets.label(package_label(entry), 17, Color.WHITE)
 		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		stack.add_child(caption)
-		var button := _buy_button("Buy  %s" % price_text(int(entry.get("priceCents", 0))),
+		var button := _buy_button(tr("Buy  %s") % price_text(int(entry.get("priceCents", 0))),
 			func() -> void: buy(package_id))
 		stack.add_child(button)
 		_buy_buttons.append(button)
