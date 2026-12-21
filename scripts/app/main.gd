@@ -51,6 +51,7 @@ func _ready() -> void:
 		config = ClientConfig.from_command_line()
 	_startup = StartupTrace.new()
 	add_child(_startup)
+	WindowTitle.apply(get_window())
 	if OS.has_feature("web"):
 		_hide_web_input_caret()
 	var display := DisplayScale.new()
