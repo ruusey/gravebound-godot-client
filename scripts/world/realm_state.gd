@@ -9,7 +9,7 @@ extends RefCounted
 ##   projectiles, particles  bullets (simulated, never streamed) and their trails
 ##   texts, chat, bubbles  combat numbers, the chat log, what floats over heads
 ##   abilities, progress   skill points, cooldowns, casts; masteries, quests
-##   store, fame, forge, market, minimap, trade, party  the tile panels, the map, a trade, the party
+##   store, fame, forge, market, market_vault, minimap, trade, party  the tile panels, the map, a trade, the party
 
 const TICK_DELTA := GameConstants.TICK_DELTA
 const TILE_SIZE := GameConstants.TILE_SIZE
@@ -34,6 +34,8 @@ var store: ItemStore
 var fame: FameStore
 var forge: ForgeBench
 var market: ExchangeMarket
+## The Market Vault chest's window: Exchange goods reserved for us or ready to take.
+var market_vault: MarketVault
 var minimap: MinimapState
 var trade: TradeSession
 var party: PartyState
@@ -91,6 +93,7 @@ func _init(content: GameData = null, clock: Callable = Callable()) -> void:
 	fame = FameStore.new()
 	forge = ForgeBench.new()
 	market = ExchangeMarket.new()
+	market_vault = MarketVault.new()
 	minimap = MinimapState.new(content, clock)
 	trade = TradeSession.new(clock)
 	party = PartyState.new()
@@ -100,6 +103,7 @@ func _init(content: GameData = null, clock: Callable = Callable()) -> void:
 	tile_popups.add(func() -> bool: return fame.is_open, fame.close)
 	tile_popups.add(func() -> bool: return forge.is_open, forge.close)
 	tile_popups.add(func() -> bool: return market.is_open, market.close)
+	tile_popups.add(func() -> bool: return market_vault.is_open, market_vault.close)
 	tile_popups.add(func() -> bool: return guild.create_open, guild.close_create)
 	tile_popups.add(func() -> bool: return guild.roster_open, guild.close_roster)
 
@@ -180,6 +184,8 @@ func apply_packet(name: String, data: Dictionary) -> void:
 			forge.apply_open(data, local.id)
 		"OpenExchangeMarketPacket":
 			market.apply_open(data, local.id)
+		"MarketVaultPacket":
+			market_vault.apply(data, local.id)
 		"InteractionPacket":
 			var localized := String(data.get("localized", ""))
 			if int(data.get("event", -1)) == Interaction.Event.FAILED or localized != "":
@@ -256,6 +262,7 @@ func close_interactions() -> void:
 	fame.clear()
 	forge.clear()
 	market.clear()
+	market_vault.clear()
 	trade.clear()
 	guild.close_create()
 	guild.close_roster()

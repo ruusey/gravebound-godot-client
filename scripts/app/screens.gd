@@ -20,6 +20,7 @@ var store: ItemStorePanel
 var fame: FameStorePanel
 var forge: ForgePanel
 var market: ExchangeMarketPanel
+var market_vault: MarketVaultPanel
 var prompt: InteractPrompt
 var minimap: MinimapPanel
 var minimap_expanded: MinimapExpanded
@@ -195,6 +196,10 @@ func build(state: RealmState, game_data: GameData, client: GraveBoundClient,
 	market = ExchangeMarketPanel.new()
 	market.setup(state, game_data, shop)
 	add_child(market)
+	market_vault = MarketVaultPanel.new()
+	market_vault.setup(state, game_data, MarketVaultActions.new(state, client))
+	add_child(market_vault)
+	inventory_actions.market_vault_drop = market_vault.take_to
 	transition = TransitionScreen.new()
 	transition.setup(state, game_data)
 	add_child(transition)
@@ -216,7 +221,7 @@ func build(state: RealmState, game_data: GameData, client: GraveBoundClient,
 
 ## A click on the bag, the bar or the sheet is a gesture on it, not a shot.
 func captures_mouse() -> bool:
-	return [inventory, abilities, skills, masteries, quests, wardrobe, store, fame, forge, minimap, minimap_expanded, market, trade,
+	return [inventory, abilities, skills, masteries, quests, wardrobe, store, fame, forge, minimap, minimap_expanded, market, market_vault, trade,
 		party, guild_dialog, guild_roster, social,
 		nearby, options, chat, player, prompt, loot, leaderboard, touch, tutorial_exit, vault_chest, companions,
 		buy_fame].any(func(panel) -> bool: return panel.captures_mouse()) \
@@ -224,4 +229,5 @@ func captures_mouse() -> bool:
 
 func captures_keyboard() -> bool:
 	return chat.is_typing() or options.capturing() or guild_dialog.is_typing() \
-		or guild_roster.is_typing() or quests.is_typing() or companions.is_typing() or social.is_typing()
+		or guild_roster.is_typing() or quests.is_typing() or companions.is_typing() or social.is_typing() \
+		or market_vault.is_typing()

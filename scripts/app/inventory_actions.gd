@@ -18,6 +18,8 @@ var state: RealmState
 var client: GraveBoundClient
 var content: GameData
 var shop: ShopActions
+## Set by Screens: a drag out of the Market Vault window, (from, to) -> bool.
+var market_vault_drop: Callable
 
 
 func _init(realm_state: RealmState, net_client: GraveBoundClient, game_data: GameData) -> void:
@@ -30,6 +32,10 @@ func _init(realm_state: RealmState, net_client: GraveBoundClient, game_data: Gam
 ## target, so a move into OR out of an equipment slot has to validate the
 ## item that ends up equipped -- which, for a move out, is the target's.
 func move(from: int, to: int) -> bool:
+	if MarketVault.is_slot(from):
+		return market_vault_drop.is_valid() and market_vault_drop.call(from, to)
+	if MarketVault.is_slot(to):
+		return false
 	if ItemStore.is_slot(from) or ItemStore.is_slot(to):
 		return shop != null and shop.move(from, to)
 	if from == to or not _holds(from):

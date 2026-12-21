@@ -66,6 +66,7 @@ static func verb(candidate: Dictionary, guild_name := "") -> String:
 		"potion_storage": return "Open Potion Storage"
 		"guild_potion_storage": return "Open Guild Potion Storage"
 		"exchange_market": return "Open Exchange Market"
+		"market_vault": return "Open Market Vault"
 		"arena": return "Enter the Colosseum"
 		"display_text": return "Read"
 		"vault_chest": return "Buy Chests"

@@ -3,10 +3,10 @@
 # Regenerate with:
 #   python3 tools/gen_schema.py <java-src-root>
 #
-# Source tree : C:\Users\ruuse\Documents\GitHub\gravebound-wt-exposure\src
-# Generated   : 2026-12-17 23:33:07Z
-# Packets     : 64
-# Entities    : 24
+# Source tree : C:\Users\ruuse\Documents\GitHub\gravebound\src
+# Generated   : 2026-12-21 15:10:39Z
+# Packets     : 66
+# Entities    : 26
 #
 # Field tuples are [name, wire_type, is_collection]; list order is wire order.
 # Primitive wire types are byte, bool, short, int, long, float and string;
@@ -17,7 +17,7 @@
 # sections is [[bit, [field tuples]], ...].
 class_name NetSchema
 
-const SOURCE_TREE := "C:\\Users\\ruuse\\Documents\\GitHub\\gravebound-wt-exposure\\src"
+const SOURCE_TREE := "C:\\Users\\ruuse\\Documents\\GitHub\\gravebound\\src"
 
 # packet id -> class name
 const PACKET_NAMES := {
@@ -84,6 +84,8 @@ const PACKET_NAMES := {
 	64: "ArcShieldPacket",
 	65: "WardrobeStatePacket",
 	66: "TutorialCardPacket",
+	67: "MarketVaultPacket",
+	68: "MarketVaultActionPacket",
 	101: "TestPacket",
 }
 
@@ -122,6 +124,8 @@ const PACKET_IDS := {
 	"LoadMapPacket": 8,
 	"LoadPacket": 9,
 	"LoginAckPacket": 22,
+	"MarketVaultActionPacket": 68,
+	"MarketVaultPacket": 67,
 	"MoveItemPacket": 12,
 	"ObjectMovePacket": 3,
 	"OpenCreateGuildDialogPacket": 47,
@@ -333,6 +337,24 @@ const PACKETS := {
 		["difficulty", "byte", false],
 	],
 	"LoginAckPacket": [
+	],
+	"MarketVaultActionPacket": [
+		["action", "byte", false],
+		["ref", "string", false],
+		["targetSlot", "int", false],
+		["fromSlot", "int", false],
+		["quantity", "int", false],
+		["unitPrice", "long", false],
+		["asks", "NetMarketAsk", true],
+		["durationHours", "int", false],
+		["partial", "bool", false],
+	],
+	"MarketVaultPacket": [
+		["playerId", "long", false],
+		["capacity", "int", false],
+		["ready", "NetGameItem", true],
+		["reservations", "NetMarketReservation", true],
+		["open", "bool", false],
 	],
 	"MoveItemPacket": [
 		["targetSlotIndex", "byte", false],
@@ -677,6 +699,19 @@ const ENTITIES := {
 		["contentsChanged", "bool", false],
 		["soulboundPlayerId", "long", false],
 		["grave", "NetGrave", true],
+	],
+	"NetMarketAsk": [
+		["itemId", "int", false],
+		["quantity", "int", false],
+		["minRarity", "byte", false],
+	],
+	"NetMarketReservation": [
+		["reservationId", "string", false],
+		["sellerName", "string", false],
+		["fame", "long", false],
+		["items", "NetGameItem", true],
+		["asks", "NetMarketAsk", true],
+		["expiresAt", "long", false],
 	],
 	"NetObjectMovement": [
 		["entityId", "long", false],
