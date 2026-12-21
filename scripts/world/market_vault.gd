@@ -19,7 +19,6 @@ const VAULT_BASE := 4000
 ## Index room per section, past any capacity the server sends.
 const SECTION_SIZE := 1000
 const DEFAULT_CAPACITY := 100
-const FAME_PER_DOLLAR := 1000
 const ANY_RARITY := -1
 ## Where the server puts a taken item: the first free bag slot.
 const ANY_SLOT := -1
@@ -102,8 +101,4 @@ func vault_item(uid: String) -> Dictionary:
 func item_in(index: int) -> Dictionary:
 	return ready_at(index) if is_ready_slot(index) else vault_at(index)
 
-
-## "~$5.00" for 5,000 fame.
-static func dollars(fame: int) -> String:
-	return "~$%d.%02d" % [fame / FAME_PER_DOLLAR, (fame % FAME_PER_DOLLAR) / 10]
 

@@ -268,10 +268,7 @@ func _on_price_typed(text: String) -> void:
 
 
 func _refresh_price() -> void:
-	var note := MarketVault.dollars(_offer.unit_price)
-	if _offer.quantity > 1:
-		note = tr("%s each") % note
-	_price_note.text = note
+	_price_note.text = tr("fame each") if _offer.quantity > 1 else tr("fame")
 	_partial.visible = _offer.allows_partial()
 
 

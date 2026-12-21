@@ -114,12 +114,6 @@ func test_another_players_vault_is_not_ours():
 	assert_false(state.market_vault.is_open)
 
 
-func test_fame_reads_in_dollars_too():
-	assert_eq(MarketVault.dollars(5000), "~$5.00")
-	assert_eq(MarketVault.dollars(1234), "~$1.23")
-	assert_eq(MarketVault.dollars(5), "~$0.00")
-
-
 # --- the sell offer ----------------------------------------------------------
 
 func test_an_offer_needs_a_price_or_a_wanted_item():
