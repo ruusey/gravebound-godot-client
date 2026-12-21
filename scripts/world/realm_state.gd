@@ -34,7 +34,7 @@ var store: ItemStore
 var fame: FameStore
 var forge: ForgeBench
 var market: ExchangeMarket
-## The Market Vault chest's window: Exchange goods reserved for us or ready to take.
+## The Market Vault chest's window: Exchange goods ready to take, and our vault items to sell.
 var market_vault: MarketVault
 var minimap: MinimapState
 var trade: TradeSession

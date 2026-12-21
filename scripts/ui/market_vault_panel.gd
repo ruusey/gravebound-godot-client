@@ -2,31 +2,33 @@ class_name MarketVaultPanel
 extends CanvasLayer
 
 ## The Market Vault chest's window: a vault chest's look, ten slots wide and
-## scrolling. Reserved goods (pay to collect) sit above the Ready row (paid
-## for, take them), and below them the items in our vault chests, the only
-## things that can be sold: a click on one opens the Sell dialog. Nothing is
-## ever stored here, and a bag item dropped on the window only says so.
+## scrolling. The Ready row (paid for, take them) sits above the items in our
+## vault chests, the only things that can be sold: a click on one opens the
+## Sell dialog. Nothing is ever stored here: a bag item dropped on the window
+## is offered a move into the vault (or, with the vault full, a new chest
+## first), and then its Sell dialog opens.
 ##
-## A Ready item dragged to a bag slot or double-clicked is taken; a Reserved one
-## asks first what it costs, and a right-click (or Decline in that question)
-## gives it back to the Exchange. Every gesture is one MarketVaultActionPacket and
-## the server answers with the whole vault again.
+## A Ready item dragged to a bag slot or double-clicked is taken. Every gesture
+## is one MarketVaultActionPacket and the server answers with the whole vault
+## again.
 
 const COLUMNS := 10
 const VISIBLE_ROWS := 4
-const VAULT_ROWS := 3
+const VAULT_ROWS := 6
 const GAP := 4
 const WIDTH := COLUMNS * (ItemSlot.SIZE_PX + GAP) + 24
 const TITLE_COLOUR := Color("c8a86e")
 const HINT_COLOUR := Color("b8b0a0")
-const PRICE_COLOUR := Color(1.0, 0.85, 0.42)
 const NOTE_COLOUR := Color("8a93a8")
-## Reserved slots read warmer than Ready ones: there is still a price on them.
-const RESERVED_TINT := Color(1.0, 0.8, 0.45)
-const BAG_REFUSED := "Only items in your vault chests can be sold. Store it in a vault chest first."
+const VAULTS_MAXED := "Your vault chests are full and you have the most chests allowed. Make room in a vault chest first."
+## How long a bag drop waits for the server's answer before giving up.
+const WAIT_SECONDS := 10.0
+
+## What a bag drop is waiting on: a new chest, then the move into the vault.
+enum Waiting { NONE, CHEST, MOVE }
 
 
-## The window's frame: it takes a bag item's drop so it is not thrown, and refuses it.
+## The window's frame: it takes a bag item's drop so it is not thrown.
 class DropSink extends PanelContainer:
 	var on_drop: Callable
 
@@ -58,9 +60,6 @@ var actions: MarketVaultActions
 var sell_dialog: SellDialog
 
 var _root: DropSink
-var _reserved_grid: GridContainer
-var _reserved_slots: Array = []
-var _reserved_note: Label
 var _ready_grid: GridContainer
 var _ready_slots: Array = []
 var _count: Label
@@ -73,6 +72,10 @@ var _vault_scroll: ScrollContainer
 var _tooltip: ItemTooltip
 var _confirm: ConfirmPopup
 var _drawn := -1
+var _waiting := Waiting.NONE
+var _waiting_slot := -1
+var _waiting_uid := ""
+var _waiting_left := 0.0
 
 
 func setup(realm_state: RealmState, game_data: GameData, vault_actions: MarketVaultActions) -> void:
@@ -89,7 +92,7 @@ func _ready() -> void:
 	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(centre)
 	_root = DropSink.new()
-	_root.on_drop = refuse_drop
+	_root.on_drop = offer_drop
 	_root.custom_minimum_size.x = WIDTH
 	_root.add_theme_stylebox_override("panel", LootWindow.box(ItemTooltip.BACKGROUND, ItemTooltip.EDGE))
 	centre.add_child(_root)
@@ -100,11 +103,6 @@ func _ready() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(title)
 	InventoryLayout.button(bar, "Close", func() -> void: state.market_vault.close())
-
-	InventoryLayout.heading(column, "Reserved - pay to collect")
-	_reserved_grid = _grid(column)
-	_reserved_note = InventoryLayout.heading(column, "Nothing reserved. Reserve items on the Exchange website.")
-	_reserved_note.add_theme_color_override("font_color", NOTE_COLOUR)
 
 	var ready_bar := HBoxContainer.new()
 	ready_bar.add_theme_constant_override("separation", 8)
@@ -151,6 +149,7 @@ func _process(delta: float) -> void:
 		if _confirm.is_showing():
 			_confirm.dismiss()
 		sell_dialog.close()
+		_stop_waiting()
 		return
 	PanelFit.shrink(_root)
 	if get_viewport().gui_is_dragging():
@@ -158,6 +157,11 @@ func _process(delta: float) -> void:
 				_scroll.get_global_mouse_position(), delta))
 	if state.market_vault.version != _drawn:
 		refresh()
+		_follow_up()
+	if _waiting != Waiting.NONE:
+		_waiting_left -= delta
+		if _waiting_left <= 0.0:
+			_stop_waiting()
 	if _tooltip.visible:
 		_tooltip.follow(_root.get_global_mouse_position())
 
@@ -165,14 +169,6 @@ func _process(delta: float) -> void:
 func refresh() -> void:
 	var vault := state.market_vault
 	_drawn = vault.version
-	for slot in _reserved_slots:
-		_reserved_grid.remove_child(slot)
-		slot.queue_free()
-	_reserved_slots = []
-	for i in vault.reservations.size():
-		_reserved_slots.append(_reserved_slot(i, vault.reservations[i]))
-	_reserved_grid.visible = not _reserved_slots.is_empty()
-	_reserved_note.visible = _reserved_slots.is_empty()
 	var shown := maxi(vault.capacity, vault.ready.size())
 	_grow_ready(shown)
 	for i in _ready_slots.size():
@@ -204,30 +200,11 @@ func take_to(from: int, to: int) -> bool:
 	return collect(from, to)
 
 
-## A Ready item straight into the bag; a Reserved one asks first; a vault one is offered for sale.
+## A Ready item straight into the bag; a vault one is offered for sale.
 func collect(index: int, target := MarketVault.ANY_SLOT) -> bool:
 	if MarketVault.is_vault_slot(index):
 		return sell(index)
-	if MarketVault.is_ready_slot(index):
-		return actions.take(index, target)
-	var reservation := state.market_vault.reservation_at(index)
-	if reservation.is_empty():
-		return false
-	var id := String(reservation.get("reservationId", ""))
-	_confirm.request(MarketVault.accept_message(reservation, content), "Accept",
-		func() -> void: actions.accept(id, target), "Decline", func() -> void: ask_decline(index))
-	return true
-
-
-## Asks before giving a reservation back to the Exchange.
-func ask_decline(index: int) -> void:
-	var reservation := state.market_vault.reservation_at(index)
-	if reservation.is_empty():
-		return
-	var id := String(reservation.get("reservationId", ""))
-	var name := String(state.market_vault.item_in(index).get("name", ""))
-	_confirm.request(tr("Decline the reservation? %s goes back on sale.") % name, "Decline",
-		func() -> void: actions.decline(id))
+	return MarketVault.is_ready_slot(index) and actions.take(index, target)
 
 
 ## The Sell dialog for the vault chest item at `index`.
@@ -239,11 +216,21 @@ func sell(index: int) -> bool:
 	return sell_dialog.visible
 
 
-## A bag item dropped on the window is neither stored nor sold: only vault chest items sell.
-func refuse_drop(from: int) -> void:
-	if MarketVault.is_slot(from) or not Inventory.holds(state.local.inventory.item_at(from)):
+## A bag item dropped on the window: offered a move into the vault so it can be sold.
+func offer_drop(from: int) -> void:
+	var item := state.local.inventory.item_at(from)
+	if MarketVault.is_slot(from) or not Inventory.is_backpack(from) or not Inventory.holds(item):
 		return
-	state.chat.apply_text({"from": ChatLog.SYSTEM, "to": state.local.name, "message": tr(BAG_REFUSED)})
+	var uid := String(item.get("uid", ""))
+	var vault := state.market_vault
+	if vault.vault_free > 0:
+		_confirm.request(tr("Move %s to your vault so you can sell it?") % String(item.get("name", "")), "Move",
+			func() -> void: _move_to_vault(from, uid))
+	elif vault.chest_price > 0:
+		_confirm.request(tr("Your vault chests are full. Buy another vault chest for %s fame?")
+			% Mastery.thousands(vault.chest_price), "Buy", func() -> void: _buy_chest(from, uid))
+	else:
+		state.chat.apply_text({"from": ChatLog.SYSTEM, "to": state.local.name, "message": tr(VAULTS_MAXED)})
 
 
 func captures_mouse() -> bool:
@@ -254,10 +241,6 @@ func captures_mouse() -> bool:
 ## Keystrokes are text while the Sell dialog is up.
 func is_typing() -> bool:
 	return visible and sell_dialog.visible
-
-
-func reserved_slot(index: int) -> ItemSlot:
-	return _reserved_slots[index]
 
 
 func ready_slot(index: int) -> ItemSlot:
@@ -300,30 +283,48 @@ func _grow_ready(count: int) -> void:
 		_ready_slots.append(slot)
 
 
-func _reserved_slot(at: int, reservation: Dictionary) -> ItemSlot:
-	var slot := ItemSlot.new(MarketVault.RESERVED_BASE + at)
-	slot.self_modulate = RESERVED_TINT
-	var fame := int(reservation.get("fame", 0))
-	var badge := Label.new()
-	badge.text = MarketVault.short_fame(fame) if fame > 0 else "Trade"
-	badge.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	badge.add_theme_font_size_override("font_size", 9)
-	badge.add_theme_color_override("font_color", PRICE_COLOUR)
-	badge.add_theme_color_override("font_outline_color", Color.BLACK)
-	badge.add_theme_constant_override("outline_size", 3)
-	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	slot.add_child(badge)
-	_wire(slot)
-	slot.secondary.connect(func(index: int, _split: bool) -> void: ask_decline(index))
-	_reserved_grid.add_child(slot)
-	slot.show_from(state.market_vault.item_in(slot.index), content)
-	return slot
+func _buy_chest(from: int, uid: String) -> void:
+	if actions.buy_chest():
+		_wait_for(Waiting.CHEST, from, uid)
+
+
+# Only while the bag slot still holds the item that was dropped.
+func _move_to_vault(from: int, uid: String) -> void:
+	_stop_waiting()
+	if String(state.local.inventory.item_at(from).get("uid", "")) == uid and actions.move_to_vault(from):
+		_wait_for(Waiting.MOVE, from, uid)
+
+
+func _wait_for(what: Waiting, from: int, uid: String) -> void:
+	_waiting = what
+	_waiting_slot = from
+	_waiting_uid = uid
+	_waiting_left = WAIT_SECONDS
+
+
+func _stop_waiting() -> void:
+	_waiting = Waiting.NONE
+	_waiting_slot = -1
+	_waiting_uid = ""
+
+
+# A fresh vault from the server: the bought chest lets the move go, the moved item opens its Sell dialog.
+func _follow_up() -> void:
+	match _waiting:
+		Waiting.CHEST:
+			if state.market_vault.vault_free > 0:
+				_move_to_vault(_waiting_slot, _waiting_uid)
+		Waiting.MOVE:
+			if not state.market_vault.vault_item(_waiting_uid).is_empty():
+				var uid := _waiting_uid
+				_stop_waiting()
+				sell_dialog.open(uid)
 
 
 func _wire(slot: ItemSlot) -> void:
 	slot.hovered.connect(_on_hover)
 	slot.activated.connect(func(index: int) -> void: collect(index))
-	slot.dropped.connect(func(from: int, _to: int) -> void: refuse_drop(from))
+	slot.dropped.connect(func(from: int, _to: int) -> void: offer_drop(from))
 
 
 func _on_hover(index: int, over: bool) -> void:
@@ -331,29 +332,4 @@ func _on_hover(index: int, over: bool) -> void:
 	if not Inventory.holds(item):
 		_tooltip.hide_card()
 		return
-	if not MarketVault.is_reserved_slot(index):
-		_tooltip.show_for(item, _root.get_global_mouse_position())
-		return
-	_tooltip.show_lines(ItemTooltip.describe(item, content, _tooltip.viewer())
-		+ reservation_lines(state.market_vault.reservation_at(index), content,
-			int(Time.get_unix_time_from_system() * 1000.0)), _root.get_global_mouse_position())
-
-
-## The card's extra lines for a reservation: who, what it costs, how long it holds.
-static func reservation_lines(reservation: Dictionary, game_data: GameData, now_ms: int) -> Array:
-	var lines: Array = []
-	lines.append([TranslationServer.translate("Seller: %s") % String(reservation.get("sellerName", "?")), PRICE_COLOUR])
-	var fame := int(reservation.get("fame", 0))
-	if fame > 0:
-		lines.append([TranslationServer.translate("Price: %s") % MarketVault.fame_with_dollars(fame), PRICE_COLOUR])
-	for ask in reservation.get("asks", []):
-		if ask is Dictionary:
-			lines.append([TranslationServer.translate("Wants: %s") % MarketVault.ask_text(ask, game_data),
-				PRICE_COLOUR])
-	var goods: Array = reservation.get("items", [])
-	if goods.size() > 1:
-		lines.append([TranslationServer.translate("+%d more items") % (goods.size() - 1), NOTE_COLOUR])
-	lines.append([TranslationServer.translate("Time left: %s") % MarketVault.time_left(
-		int(reservation.get("expiresAt", 0)), now_ms), NOTE_COLOUR])
-	lines.append(["Double-click or drag to your bag to pay. Right-click to decline.", NOTE_COLOUR])
-	return lines
+	_tooltip.show_for(item, _root.get_global_mouse_position())

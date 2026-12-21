@@ -6,7 +6,7 @@
 # Source tree : C:\Users\ruuse\Documents\GitHub\gravebound\src
 # Generated   : 2026-12-21 15:31:17Z
 # Packets     : 66
-# Entities    : 26
+# Entities    : 25
 #
 # Field tuples are [name, wire_type, is_collection]; list order is wire order.
 # Primitive wire types are byte, bool, short, int, long, float and string;
@@ -353,9 +353,10 @@ const PACKETS := {
 		["playerId", "long", false],
 		["capacity", "int", false],
 		["ready", "NetGameItem", true],
-		["reservations", "NetMarketReservation", true],
 		["open", "bool", false],
 		["vault", "NetGameItem", true],
+		["vaultFree", "int", false],
+		["chestPrice", "long", false],
 	],
 	"MoveItemPacket": [
 		["targetSlotIndex", "byte", false],
@@ -705,14 +706,6 @@ const ENTITIES := {
 		["itemId", "int", false],
 		["quantity", "int", false],
 		["minRarity", "byte", false],
-	],
-	"NetMarketReservation": [
-		["reservationId", "string", false],
-		["sellerName", "string", false],
-		["fame", "long", false],
-		["items", "NetGameItem", true],
-		["asks", "NetMarketAsk", true],
-		["expiresAt", "long", false],
 	],
 	"NetObjectMovement": [
 		["entityId", "long", false],

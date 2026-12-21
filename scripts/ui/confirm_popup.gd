@@ -9,9 +9,7 @@ extends CanvasLayer
 var _root: PanelContainer
 var _message: Label
 var _confirm_button: Button
-var _extra_button: Button
 var _on_confirm: Callable
-var _on_extra: Callable
 var _showing := false
 
 
@@ -44,26 +42,19 @@ func _ready() -> void:
 	buttons.add_theme_constant_override("separation", 12)
 	column.add_child(buttons)
 	_confirm_button = InventoryLayout.button(buttons, "Confirm", func() -> void: _answer(true))
-	_extra_button = InventoryLayout.button(buttons, "", _answer_extra)
-	_extra_button.visible = false
 	InventoryLayout.button(buttons, "Cancel", func() -> void: _answer(false))
 	TouchFrame.adopt(self)
 
 
 ## Show the prompt with `message`, a confirm button reading `confirm_label`, and
-## the action to run if the player confirms. `extra_label` adds a third button
-## between the two that runs `on_extra`.
-func request(message: String, confirm_label: String, on_confirm: Callable,
-		extra_label := "", on_extra := Callable()) -> void:
+## the action to run if the player confirms.
+func request(message: String, confirm_label: String, on_confirm: Callable) -> void:
 	if _showing:
 		return
 	_showing = true
 	_message.text = message
 	_confirm_button.text = confirm_label
 	_on_confirm = on_confirm
-	_extra_button.text = extra_label
-	_extra_button.visible = extra_label != ""
-	_on_extra = on_extra
 	visible = true
 
 
@@ -74,15 +65,6 @@ func dismiss() -> void:
 
 func is_showing() -> bool:
 	return _showing
-
-
-func _answer_extra() -> void:
-	if not _showing:
-		return
-	_showing = false
-	visible = false
-	if _on_extra.is_valid():
-		_on_extra.call()
 
 
 func _answer(confirmed: bool) -> void:

@@ -29,18 +29,19 @@ func take_all() -> bool:
 	return _send({"action": MarketVault.Action.TAKE_ALL})
 
 
-## Pays for the reservation `reservation_id`; the goods go to `target` as with take.
-func accept(reservation_id: String, target := MarketVault.ANY_SLOT) -> bool:
-	if not _reserved(reservation_id):
+## The whole stack in backpack slot `from` into our vault chests, so it can be sold.
+func move_to_vault(from: int) -> bool:
+	var item := state.local.inventory.item_at(from)
+	if not state.market_vault.is_open or not Inventory.is_backpack(from) or not Inventory.holds(item):
 		return false
-	return _send({"action": MarketVault.Action.ACCEPT, "ref": reservation_id, "targetSlot": bag_slot(target)})
+	return _send({"action": MarketVault.Action.MOVE_TO_VAULT, "ref": String(item.get("uid", "")), "fromSlot": from})
 
 
-## Releases a reservation; the item goes back on sale.
-func decline(reservation_id: String) -> bool:
-	if not _reserved(reservation_id):
+## One more vault chest, paid in fame.
+func buy_chest() -> bool:
+	if not state.market_vault.is_open or state.market_vault.chest_price <= 0:
 		return false
-	return _send({"action": MarketVault.Action.DECLINE, "ref": reservation_id})
+	return _send({"action": MarketVault.Action.BUY_CHEST})
 
 
 func sell(offer: SellOffer) -> bool:
@@ -54,11 +55,6 @@ func bag_slot(target: int) -> int:
 	if Inventory.is_backpack(target) and not Inventory.holds(state.local.inventory.item_at(target)):
 		return target
 	return MarketVault.ANY_SLOT
-
-
-func _reserved(reservation_id: String) -> bool:
-	return state.market_vault.is_open and reservation_id != "" and state.market_vault.reservations.any(
-		func(row: Dictionary) -> bool: return String(row.get("reservationId", "")) == reservation_id)
 
 
 func _send(data: Dictionary) -> bool:
