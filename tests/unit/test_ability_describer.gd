@@ -129,3 +129,27 @@ func test_a_centre_only_debuff_reads_as_the_centre_and_gets_impairment():
 	var caster := {"mastery_levels": [0, 0, 0, 0, 0, 0, 0, 20, 0], "debuff_bonus_ms": 1000}
 	# (2000 + 1000) x 1.03
 	assert_eq(AbilityDescriber._status_duration_ms(effect, definition, 0, {}, caster), 3090.0)
+
+
+func test_a_dash_names_its_invincibility():
+	assert_eq(_line({"type": "DASH", "baseMagnitude": 128, "baseDurationMs": 200}),
+		"Dash up to 4.0 tiles, invincible 0.2s")
+
+
+func test_a_cleanse_clears_debuffs_and_its_magnitude_caps_allies():
+	assert_eq(_line({"type": "CLEANSE"}), "Cleanse all debuffs")
+	assert_eq(_line({"type": "CLEANSE", "baseMagnitude": 2}), "Cleanse debuffs from up to 2 allies")
+
+
+func test_a_shield_names_how_long_it_lasts():
+	assert_eq(_line({"type": "SHIELD", "baseMagnitude": 250, "baseDurationMs": 15000, "target": "ALLIES_HIT"}),
+		"Shield 250 HP for 15.0s to allies hit")
+
+
+func test_a_duel_lays_enemy_debuffs_at_base_length_without_duration_scalings():
+	# Duel's +0.5s per point only lengthens the duelist's own buffs.
+	var definition := {"effects": [{"type": "DUEL", "baseDurationMs": 6000},
+		{"type": "STATUS_APPLY", "statusId": "22", "target": "ENEMIES_HIT", "baseDurationMs": 6000}],
+		"scalings": [{"stat": "SKILL_POINTS", "coeff": 500, "target": "DURATION"}]}
+	var caster := {"mastery_levels": [0, 0, 0, 0, 0, 0, 0, 0], "debuff_bonus_ms": 2000}
+	assert_eq(AbilityDescriber._status_duration_ms(definition["effects"][1], definition, 3, {}, caster), 6000.0)

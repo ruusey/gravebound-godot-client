@@ -198,10 +198,17 @@ static func _effect_text(effect: Dictionary, definition: Dictionary, invested: i
 			var percent_text := (" + %s%% max HP" % _number(percent)) if percent > 0.0 else ""
 			return TranslationServer.translate("Heal %d HP%s%s") % [_effect_total(effect, definition, invested, stats, "HEAL"), percent_text, target]
 		"SHIELD":
-			return TranslationServer.translate("Shield %d HP%s") % [_effect_total(effect, definition, invested, stats, "SHIELD_AMOUNT"), target]
+			var shield := _effect_total(effect, definition, invested, stats, "SHIELD_AMOUNT")
+			var lasts := float(effect.get("baseDurationMs", 0)) / 1000.0
+			if lasts > 0.0:
+				return TranslationServer.translate("Shield %d HP for %.1fs%s") % [shield, lasts, target]
+			return TranslationServer.translate("Shield %d HP%s") % [shield, target]
 		"CLEANSE":
+			# baseMagnitude caps how many allies are cleansed, not how many effects.
 			var count := int(effect.get("baseMagnitude", 0))
-			return "Cleanse " + ("all effects" if count <= 0 else TranslationServer.translate("%d effects") % count)
+			if count <= 0:
+				return "Cleanse all debuffs"
+			return TranslationServer.translate("Cleanse debuffs from up to %d allies") % count
 		"TELEPORT":
 			return "Teleport to target"
 		"REFLECT_PROJECTILE":
@@ -215,8 +222,9 @@ static func _effect_text(effect: Dictionary, definition: Dictionary, invested: i
 		"PROJECTILE_GROUP":
 			return TranslationServer.translate("Fires a projectile volley%s") % target
 		"DASH":
-			return TranslationServer.translate("Dash up to %.1f tiles%s") % [float(effect.get("baseMagnitude", 0)) / GameConstants.TILE_SIZE,
-				_kill_refund_text(effect)]
+			var invincible := float(effect.get("baseDurationMs", 0)) / 1000.0
+			return TranslationServer.translate("Dash up to %.1f tiles%s%s") % [float(effect.get("baseMagnitude", 0)) / GameConstants.TILE_SIZE,
+				(TranslationServer.translate(", invincible %.1fs") % invincible) if invincible > 0.0 else "", _kill_refund_text(effect)]
 		"ABSORB":
 			return TranslationServer.translate("Armored guard: burst for %dx the damage you take") % int(effect.get("baseMagnitude", 0))
 		"LIFESTEAL":
@@ -304,15 +312,19 @@ static func _effect_total(effect: Dictionary, definition: Dictionary, invested: 
 static func _status_duration_ms(effect: Dictionary, definition: Dictionary, invested: int,
 		stats: Dictionary, caster: Dictionary = {}) -> float:
 	var target := str(effect.get("target", "")).to_upper()
+	var status_text := str(effect.get("statusId", "")).strip_edges()
+	var debuff := status_text.is_valid_int() and DEBUFF_IDS.has(int(status_text))
+	var levels: Array = caster.get("mastery_levels", [])
+	# A Duel lays its enemy statuses at their base length, lengthened only by Impairment.
+	if target == "ENEMIES_HIT" and _has_effect(definition, "DUEL"):
+		var base := float(effect.get("baseDurationMs", 0))
+		return roundf(base * _caster_multiplier(levels, IMPAIRMENT_CASTER)) if debuff else base
 	var index: int = definition.get("effects", []).find(effect)
 	var ms := float(effect.get("baseDurationMs", 0))
 	for scaling in definition.get("scalings", []):
 		var kind := str(scaling.get("target", "")).to_upper()
 		if kind == "DURATION" or (kind == "STATUS_DURATION_MS" and int(scaling.get("effectIndex", -1)) == index):
 			ms += int(_scaling_contribution(scaling, invested, stats))
-	var status_text := str(effect.get("statusId", "")).strip_edges()
-	var debuff := status_text.is_valid_int() and DEBUFF_IDS.has(int(status_text))
-	var levels: Array = caster.get("mastery_levels", [])
 	if target == "ENEMIES_HIT" or target == "ENEMIES_INNER":
 		ms += float(caster.get("debuff_bonus_ms", 0))
 		# A burst lays its debuffs as an area blast does, so Impairment lengthens them too.
@@ -387,6 +399,13 @@ static func _stat_label(scaling: Dictionary, invested: int) -> String:
 static func _is_skill_point_stat(stat: String) -> bool:
 	var upper := stat.to_upper()
 	return upper == "SKILL_POINTS" or upper == "SKILLPOINTS" or upper == "SP" or upper == "POINTS"
+
+
+static func _has_effect(definition: Dictionary, kind: String) -> bool:
+	for effect in definition.get("effects", []):
+		if str(effect.get("type", "")).to_upper() == kind:
+			return true
+	return false
 
 
 static func _has_tag(definition: Dictionary, tag: String) -> bool:
