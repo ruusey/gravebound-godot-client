@@ -2,8 +2,9 @@ class_name ItemStorePanel
 extends CanvasLayer
 
 ## The potion storage a shelf opens, the vault's or the guild hall's: one
-## ten-wide grid that scrolls past six rows, beside the bag, until the Close
-## button. It shows as many slots as the open store has.
+## ten-wide grid that scrolls past four rows, beside the bag, until the Close
+## button. It shows as many slots as the open store has. A drag held at the
+## shelf's top or bottom edge scrolls it, so any slot can be reached mid-drag.
 ##
 ## Godot's own controls, like the bag; the slots are ItemSlots with store
 ## indices, so a drag between here and the bag is the same gesture as one
@@ -13,10 +14,15 @@ extends CanvasLayer
 
 const TITLES := {ItemStore.KIND_POTION: "POTION STORAGE", ItemStore.KIND_GUILD_POTION: "GUILD POTION STORAGE"}
 const COLUMNS := 10
-const VISIBLE_ROWS := 6
+const VISIBLE_ROWS := 4
 const GAP := 4
 ## Wheel distance per notch, about one row.
 const WHEEL_STEP := ItemSlot.SIZE_PX + GAP
+## How far past the shelf's edge, and how little into it, a drag scrolls it.
+const EDGE_OUTSIDE := 28.0
+const EDGE_INSIDE := 10.0
+## Edge-scroll speed in pixels a second, about four rows.
+const EDGE_SPEED := 180.0
 
 var state: RealmState
 var content: GameData
@@ -81,6 +87,9 @@ func _process(_delta: float) -> void:
 		_tooltip.hide_card()
 		return
 	PanelFit.shrink(_root)
+	if get_viewport().gui_is_dragging():
+		_scroll.scroll_vertical += roundi(edge_scroll(_scroll.get_global_rect(),
+				_scroll.get_global_mouse_position(), _delta))
 	if state.store.version != _drawn:
 		refresh()
 	if _tooltip.visible:
@@ -90,6 +99,18 @@ func _process(_delta: float) -> void:
 ## The heading for a store of `kind`.
 static func title(kind: int) -> String:
 	return String(TITLES.get(kind, TITLES[ItemStore.KIND_POTION]))
+
+
+## Pixels to scroll a shelf showing `rect` this frame for a drag at `at`:
+## up in the band just above its top edge, down just below its bottom, else 0.
+static func edge_scroll(rect: Rect2, at: Vector2, delta: float) -> float:
+	if at.x < rect.position.x or at.x > rect.end.x:
+		return 0.0
+	if at.y >= rect.position.y - EDGE_OUTSIDE and at.y <= rect.position.y + EDGE_INSIDE:
+		return -EDGE_SPEED * delta
+	if at.y >= rect.end.y - EDGE_INSIDE and at.y <= rect.end.y + EDGE_OUTSIDE:
+		return EDGE_SPEED * delta
+	return 0.0
 
 
 func refresh() -> void:

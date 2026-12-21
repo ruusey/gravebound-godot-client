@@ -93,6 +93,30 @@ func test_the_store_shows_when_the_server_opens_it_and_goes_when_closed():
 	assert_false(store.visible)
 
 
+func test_a_drag_at_the_shelf_edge_scrolls_it():
+	var rect := Rect2(100, 100, 400, 170)
+	assert_lt(ItemStorePanel.edge_scroll(rect, Vector2(200, 90), 0.1), 0.0, "just above the top")
+	assert_lt(ItemStorePanel.edge_scroll(rect, Vector2(200, 105), 0.1), 0.0, "on the top edge")
+	assert_gt(ItemStorePanel.edge_scroll(rect, Vector2(200, 265), 0.1), 0.0, "on the bottom edge")
+	assert_gt(ItemStorePanel.edge_scroll(rect, Vector2(200, 290), 0.1), 0.0, "just below the bottom")
+	assert_eq(ItemStorePanel.edge_scroll(rect, Vector2(200, 180), 0.1), 0.0, "over the middle rows")
+	assert_eq(ItemStorePanel.edge_scroll(rect, Vector2(200, 60), 0.1), 0.0, "well above")
+	assert_eq(ItemStorePanel.edge_scroll(rect, Vector2(50, 90), 0.1), 0.0, "beside it")
+
+
+func test_the_shelf_scrolls_to_reach_the_last_row():
+	_enter()
+	_open_store([])
+	store._process(0.0)
+	await wait_process_frames(2)
+	assert_gt(store._scroll.get_v_scroll_bar().max_value, store._scroll.size.y, "100 slots overflow four rows")
+	store._scroll.scroll_vertical = 100000
+	await wait_process_frames(2)
+	assert_true(store._scroll.get_global_rect().intersects(store._slots[99].get_global_rect()),
+			"the last slot scrolls into view")
+	assert_false(store._scroll.get_global_rect().intersects(store._slots[0].get_global_rect()),
+			"and the first scrolls out")
+
 func test_an_update_redraws_the_shelves():
 	_enter()
 	_open_store([])
