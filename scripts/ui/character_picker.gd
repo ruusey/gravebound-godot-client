@@ -28,6 +28,8 @@ var tabs: TabBar
 var list: ItemList
 
 var _pages: Array = [[], []]
+## The living character the service listed last: the newest, since it appends a create.
+var _newest: Dictionary = {}
 var _drag_travel := 0.0
 var _drag_scrolling := false
 var _drag_ended_ms := -ACTIVATE_AFTER_DRAG_MS
@@ -65,6 +67,9 @@ func show_characters(characters: Array) -> void:
 	_pages = [[], []]
 	for character in characters:
 		_pages[GRAVEYARD if is_dead(character) else ALIVE].append(character)
+	_newest = _pages[ALIVE].back() if not _pages[ALIVE].is_empty() else {}
+	for page in PAGES.size():
+		_pages[page] = by_last_played(_pages[page])
 	for page in PAGES.size():
 		tabs.set_tab_title(page, "%s (%d)" % [PAGES[page], _pages[page].size()])
 	_fit_tabs()
@@ -86,6 +91,7 @@ func _fit_tabs() -> void:
 
 func clear() -> void:
 	_pages = [[], []]
+	_newest = {}
 	list.clear()
 
 
@@ -97,13 +103,32 @@ func selected() -> Dictionary:
 	return _pages[ALIVE][picked[0]]
 
 
-## Puts the cursor on the last living character: the data service appends
-## a new one to the account, so after a create that is the one just made.
+## Puts the cursor on the newest living character: after a create, the one just made.
 func select_newest() -> void:
 	tabs.current_tab = ALIVE
-	if list.item_count > 0:
-		list.select(list.item_count - 1)
-		_resting_selection = list.item_count - 1
+	var index: int = _pages[ALIVE].find(_newest)
+	if index >= 0 and index < list.item_count:
+		list.select(index)
+		_resting_selection = index
+
+
+## Most recently played first. lastPlayed is an ISO-8601 UTC string, so text order is time
+## order; a character never stamped goes last, and ties keep the service's order.
+static func by_last_played(characters: Array) -> Array:
+	var order := range(characters.size())
+	order.sort_custom(func(a: int, b: int) -> bool:
+		var played_a := last_played(characters[a])
+		var played_b := last_played(characters[b])
+		return played_a > played_b if played_a != played_b else a < b)
+	var sorted: Array = []
+	for index in order:
+		sorted.append(characters[index])
+	return sorted
+
+
+static func last_played(character: Dictionary) -> String:
+	var played: Variant = character.get("lastPlayed")
+	return str(played) if played != null else ""
 
 
 func _on_activated(_index: int) -> void:
