@@ -15,12 +15,30 @@ const EFFECT_COLOUR := Color(0.56, 0.82, 0.56)
 const MANA_COLOUR := Color(0.5, 0.75, 1.0)
 
 
-static func passive_lines(abilities: AbilityCatalog, class_id: int) -> Array:
+## `stats` fills the description's {STAT} / {STAT/N} values; without them the formula shows.
+static func passive_lines(abilities: AbilityCatalog, class_id: int, stats: Dictionary = {}) -> Array:
 	var passive := abilities.passive(class_id)
 	if passive.is_empty():
 		return []
 	return [[str(passive.get("name", "")), NAME_COLOUR], ["Class passive - always on", MUTED],
-		[str(passive.get("description", "")), BODY]]
+		[fill_stat_values(str(passive.get("description", "")), stats), BODY]]
+
+
+## "{WIS/5}" -> the WIS stat divided by 5, rounded down as the server does; "{STR}" -> STR.
+## With no stats the placeholder becomes its formula ("WIS/5"), never raw braces.
+static func fill_stat_values(text: String, stats: Dictionary) -> String:
+	var pattern := RegEx.create_from_string("\\{([A-Za-z]+)(?:/(\\d+))?\\}")
+	var out := text
+	for found in pattern.search_all(text):
+		var stat := found.get_string(1)
+		var divisor := int(found.get_string(2)) if found.get_string(2) != "" else 1
+		var value: String
+		if stats.has(stat.to_lower()):
+			value = str(int(stats[stat.to_lower()]) / maxi(1, divisor))
+		else:
+			value = stat.to_upper() + ("/%d" % divisor if divisor != 1 else "")
+		out = out.replace(found.get_string(), value)
+	return out
 
 
 ## Statuses the server counts as debuffs (StatusEffectType.DEBUFFS): the

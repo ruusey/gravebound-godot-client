@@ -117,7 +117,7 @@ func captures_mouse() -> bool:
 func describe(index: int) -> Array:
 	var class_id := state.local.class_id
 	if index == 0:
-		return AbilityDescriber.passive_lines(content.abilities, class_id)
+		return AbilityDescriber.passive_lines(content.abilities, class_id, state.local.stats)
 	var slot := index - 1
 	var mastery_levels: Array = []
 	for xp in state.progress.mastery_xp:

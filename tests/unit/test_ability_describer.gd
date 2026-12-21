@@ -153,3 +153,13 @@ func test_a_duel_lays_enemy_debuffs_at_base_length_without_duration_scalings():
 		"scalings": [{"stat": "SKILL_POINTS", "coeff": 500, "target": "DURATION"}]}
 	var caster := {"mastery_levels": [0, 0, 0, 0, 0, 0, 0, 0], "debuff_bonus_ms": 2000}
 	assert_eq(AbilityDescriber._status_duration_ms(definition["effects"][1], definition, 3, {}, caster), 6000.0)
+
+
+func test_a_passive_fills_its_stat_values_rounding_down_like_the_server():
+	var text := "Gain {WIS/5} STR, {DEX/10} pierce, regen from STR {STR}."
+	assert_eq(AbilityDescriber.fill_stat_values(text, {"wis": 64, "dex": 59, "str": 70}),
+		"Gain 12 STR, 5 pierce, regen from STR 70.")
+
+
+func test_a_passive_without_stats_shows_the_formula_not_braces():
+	assert_eq(AbilityDescriber.fill_stat_values("{WIS/50} seconds, STR {STR}", {}), "WIS/50 seconds, STR STR")
