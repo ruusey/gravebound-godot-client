@@ -1,7 +1,7 @@
 extends GutTest
 
 ## The Market Vault: its two packets, the window the chest opens, and the Sell
-## dialog a bag item dropped on it brings up.
+## dialog a vault chest item brings up. Bag items are never sold.
 
 var state: RealmState
 var content: GameData
@@ -49,9 +49,9 @@ func _reservation(id := "r1", fame := 5000, asks: Array = []) -> Dictionary:
 		"asks": asks, "expiresAt": 0}
 
 
-func _open(ready: Array = [], reservations: Array = []) -> void:
+func _open(ready: Array = [], reservations: Array = [], vault: Array = []) -> void:
 	state.apply_packet("MarketVaultPacket", {"playerId": 9, "capacity": 100, "ready": ready,
-		"reservations": reservations, "open": true})
+		"reservations": reservations, "open": true, "vault": vault})
 
 
 func _only() -> Dictionary:
@@ -69,7 +69,7 @@ func test_the_vault_packet_round_trips_with_its_reservations():
 	var value := {"playerId": 9, "capacity": 100, "ready": [{"itemId": 105, "uid": "a", "stackCount": 3}],
 		"reservations": [{"reservationId": "r1", "sellerName": "Ruu", "fame": 5000,
 			"items": [{"itemId": 100, "uid": "b"}], "asks": [{"itemId": 105, "quantity": 2, "minRarity": -1}],
-			"expiresAt": 1797863533383}], "open": true}
+			"expiresAt": 1797863533383}], "open": true, "vault": [{"itemId": 105, "uid": "v1", "stackCount": 2}]}
 	var decoded := NetCodec.decode_payload("MarketVaultPacket", NetCodec.encode_payload("MarketVaultPacket", value))
 	assert_eq(int(decoded["capacity"]), 100)
 	assert_eq(decoded["ready"][0]["uid"], "a")
@@ -79,14 +79,16 @@ func test_the_vault_packet_round_trips_with_its_reservations():
 	assert_eq(int(reservation["expiresAt"]), 1797863533383)
 	assert_eq(int(reservation["asks"][0]["minRarity"]), -1)
 	assert_true(decoded["open"])
+	assert_eq(decoded["vault"][0]["uid"], "v1")
+	assert_eq(int(decoded["vault"][0]["stackCount"]), 2)
 
 
 func test_the_action_packet_is_written_in_the_contract_order():
-	var bytes := NetCodec.encode_payload("MarketVaultActionPacket", {"action": 4, "ref": "", "targetSlot": -1,
-		"fromSlot": 7, "quantity": 2, "unitPrice": 300, "asks": [{"itemId": 3, "quantity": 2, "minRarity": 4}],
+	var bytes := NetCodec.encode_payload("MarketVaultActionPacket", {"action": 4, "ref": "v1", "targetSlot": -1,
+		"fromSlot": -1, "quantity": 2, "unitPrice": 300, "asks": [{"itemId": 3, "quantity": 2, "minRarity": 4}],
 		"durationHours": 168, "partial": true})
-	var expected := PackedByteArray([4, 0, 0, 0, 0, 0xff, 0xff, 0xff, 0xff, 0, 0, 0, 7, 0, 0, 0, 2,
-		0, 0, 0, 0, 0, 0, 1, 0x2c, 0, 0, 0, 1, 0, 0, 0, 3, 0, 0, 0, 2, 4, 0, 0, 0, 168, 1])
+	var expected := PackedByteArray([4, 0, 0, 0, 2, 0x76, 0x31, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+		0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 1, 0x2c, 0, 0, 0, 1, 0, 0, 0, 3, 0, 0, 0, 2, 4, 0, 0, 0, 168, 1])
 	assert_eq(bytes, expected)
 	assert_eq(NetSchema.PACKET_IDS["MarketVaultPacket"], 67)
 	assert_eq(NetSchema.PACKET_IDS["MarketVaultActionPacket"], 68)
@@ -95,10 +97,13 @@ func test_the_action_packet_is_written_in_the_contract_order():
 # --- the model ---------------------------------------------------------------
 
 func test_open_fills_the_vault_and_open_false_shuts_it():
-	_open([_item(105, "a")], [_reservation()])
+	_open([_item(105, "a")], [_reservation()], [_item(100, "v1")])
 	assert_true(state.market_vault.is_open)
 	assert_eq(state.market_vault.item_in(MarketVault.READY_BASE)["uid"], "a")
 	assert_eq(state.market_vault.item_in(MarketVault.RESERVED_BASE)["uid"], "bow-1")
+	assert_eq(state.market_vault.item_in(MarketVault.VAULT_BASE)["uid"], "v1")
+	assert_eq(state.market_vault.vault_item("v1")["itemId"], 100)
+	assert_true(state.market_vault.vault_item("gone").is_empty())
 	state.apply_packet("MarketVaultPacket", {"playerId": 9, "open": false})
 	assert_false(state.market_vault.is_open)
 
@@ -133,7 +138,7 @@ func test_the_accept_question_names_the_seller_and_every_payment():
 
 func test_an_offer_needs_a_price_or_a_wanted_item():
 	var bow := _item(100, "bow-1")
-	var offer := SellOffer.new(Inventory.BACKPACK_START)
+	var offer := SellOffer.new("bow-1")
 	assert_ne(offer.problem(bow), "", "no price yet")
 	offer.unit_price = 20000
 	assert_eq(offer.problem(bow), "")
@@ -145,7 +150,7 @@ func test_an_offer_needs_a_price_or_a_wanted_item():
 
 func test_an_offer_is_checked_like_the_exchange_checks_it():
 	var shards := _item(105, "s", {"stackCount": 5})
-	var offer := SellOffer.new(Inventory.BACKPACK_START)
+	var offer := SellOffer.new("s")
 	offer.unit_price = 10
 	offer.quantity = 6
 	assert_ne(offer.problem(shards), "", "more than the stack")
@@ -157,9 +162,10 @@ func test_an_offer_is_checked_like_the_exchange_checks_it():
 	offer.duration_hours = 48
 	assert_ne(offer.problem(shards), "", "not one of the four durations")
 	offer.duration_hours = 72
-	offer.from_slot = 0
-	assert_ne(offer.problem(shards), "", "equipment can't be sold")
-	offer.from_slot = Inventory.BACKPACK_START
+	assert_ne(offer.problem({}), "", "no longer in the vault")
+	offer.uid = "other"
+	assert_ne(offer.problem(shards), "", "a different item")
+	offer.uid = "s"
 	offer.mode = SellOffer.PRICE_ITEMS
 	offer.asks = [{"itemId": 105, "quantity": 1001}]
 	assert_ne(offer.problem(shards), "", "too many wanted")
@@ -169,7 +175,7 @@ func test_an_offer_is_checked_like_the_exchange_checks_it():
 
 
 func test_partial_buys_only_for_a_fame_price_on_more_than_one():
-	var offer := SellOffer.new(Inventory.BACKPACK_START)
+	var offer := SellOffer.new("s")
 	offer.partial = true
 	offer.unit_price = 10
 	assert_false(bool(offer.to_packet()["partial"]), "one item")
@@ -250,36 +256,58 @@ func test_a_reserved_item_asks_before_paying():
 	assert_eq(_only()["ref"], "r1")
 
 
-func test_a_bag_item_dropped_on_the_window_opens_the_sell_dialog_not_a_store():
+func test_the_window_lists_the_vault_chest_items():
+	_open([], [], [_item(100, "v1"), _item(105, "v2", {"stackCount": 3})])
+	panel._process(0.0)
+	assert_eq(panel.vault_slot(0).item["uid"], "v1")
+	assert_eq(panel.vault_slot(1).item["uid"], "v2")
+	assert_false(panel._vault_note.visible)
+	_open()
+	panel._process(0.0)
+	assert_true(panel._vault_note.visible, "the empty note")
+
+
+func test_a_bag_item_dropped_on_the_window_is_refused_with_a_hint():
 	_open()
 	panel._process(0.0)
 	state.local.inventory.put(Inventory.BACKPACK_START, _item(100, "bow-2"))
-	panel.offer_for_sale(Inventory.BACKPACK_START)
-	assert_true(panel.sell_dialog.visible)
-	assert_true(panel.is_typing(), "keys go to the dialog")
+	var lines := state.chat.lines.size()
+	panel.refuse_drop(Inventory.BACKPACK_START)
+	assert_false(panel.sell_dialog.visible)
+	assert_eq(state.chat.lines.size(), lines + 1)
+	assert_eq(state.chat.lines[-1]["message"], MarketVaultPanel.BAG_REFUSED)
 	assert_eq(transport.sent_packets().size(), 0)
 	assert_false(inventory_actions.move(Inventory.BACKPACK_START, MarketVault.READY_BASE))
+	assert_false(inventory_actions.move(Inventory.BACKPACK_START, MarketVault.VAULT_BASE))
 
 
-func test_equipment_is_never_offered_for_sale():
-	_open()
+func test_a_ready_item_dropped_back_on_the_window_says_nothing():
+	_open([_item(105, "a")])
 	panel._process(0.0)
-	state.local.inventory.put(0, _item(100, "worn"))
-	panel.offer_for_sale(0)
-	assert_false(panel.sell_dialog.visible)
+	var lines := state.chat.lines.size()
+	panel.refuse_drop(MarketVault.READY_BASE)
+	assert_eq(state.chat.lines.size(), lines)
+
+
+func test_a_vault_item_is_never_dragged():
+	_open([], [], [_item(100, "v1")])
+	panel._process(0.0)
+	assert_null(panel.vault_slot(0).drag_payload())
 
 
 func test_the_sell_dialog_sends_a_fame_listing():
-	_open()
+	_open([], [], [_item(105, "s", {"stackCount": 4})])
 	panel._process(0.0)
-	state.local.inventory.put(Inventory.BACKPACK_START, _item(105, "s", {"stackCount": 4}))
-	panel.offer_for_sale(Inventory.BACKPACK_START)
+	panel.vault_slot(0).activated.emit(MarketVault.VAULT_BASE)
+	assert_true(panel.sell_dialog.visible)
+	assert_true(panel.is_typing(), "keys go to the dialog")
 	panel.sell_dialog._on_price_typed("25a0")
 	assert_eq(panel.sell_dialog.offer().unit_price, 250, "digits only")
 	panel.sell_dialog.submit()
 	var data := _only()
 	assert_eq(int(data["action"]), MarketVault.Action.SELL)
-	assert_eq(int(data["fromSlot"]), Inventory.BACKPACK_START)
+	assert_eq(data["ref"], "s")
+	assert_eq(int(data["fromSlot"]), -1)
 	assert_eq(int(data["quantity"]), 4)
 	assert_eq(int(data["unitPrice"]), 250)
 	assert_eq(int(data["durationHours"]), 168)
@@ -287,13 +315,28 @@ func test_the_sell_dialog_sends_a_fame_listing():
 
 
 func test_the_sell_dialog_refuses_without_a_price():
-	_open()
+	_open([], [], [_item(100, "bow-3")])
 	panel._process(0.0)
-	state.local.inventory.put(Inventory.BACKPACK_START, _item(100, "bow-3"))
-	panel.offer_for_sale(Inventory.BACKPACK_START)
+	assert_true(panel.collect(MarketVault.VAULT_BASE))
 	panel.sell_dialog.submit()
 	assert_eq(transport.sent_packets().size(), 0)
 	assert_true(panel.sell_dialog.visible)
+
+
+func test_the_sell_dialog_shuts_once_the_item_leaves_the_vault():
+	_open([], [], [_item(100, "bow-4")])
+	panel._process(0.0)
+	panel.collect(MarketVault.VAULT_BASE)
+	panel.sell_dialog._on_price_typed("100")
+	_open()
+	panel.sell_dialog.submit()
+	assert_eq(transport.sent_packets().size(), 0)
+	assert_false(panel.sell_dialog.visible)
+	_open([], [], [_item(100, "bow-4")])
+	panel.collect(MarketVault.VAULT_BASE)
+	_open()
+	panel.sell_dialog._process(0.0)
+	assert_false(panel.sell_dialog.visible)
 
 
 func test_the_item_picker_searches_the_catalogue():

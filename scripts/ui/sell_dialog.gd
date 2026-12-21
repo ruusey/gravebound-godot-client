@@ -1,11 +1,12 @@
 class_name SellDialog
 extends CanvasLayer
 
-## Puts a bag item up on the Exchange from the Market Vault: how many of the
-## stack, a price in fame or one to three items wanted in exchange, and how
+## Puts an item from one of our vault chests up on the Exchange from the
+## Market Vault: how many of the stack, a price in fame or one to three items wanted in exchange, and how
 ## long the listing runs. SellOffer checks the choice before it is sent; the
 ## server answers with a chat line and, refused, puts the item in the vault's
-## Ready row, so nothing is lost either way.
+## Ready row, so nothing is lost either way. The dialog shuts once the item is
+## no longer in the vault the server last sent.
 
 const WIDTH := 420
 const PICKER_ROWS := 40
@@ -40,7 +41,6 @@ var _results: VBoxContainer
 var _duration: OptionButton
 var _error: Label
 var _offer := SellOffer.new()
-var _item_uid := ""
 ## The wanted-item row the picker fills.
 var _picking := -1
 var _catalogue: Array = []
@@ -55,6 +55,7 @@ func setup(realm_state: RealmState, game_data: GameData, vault_actions: MarketVa
 func _ready() -> void:
 	layer = 17
 	visible = false
+	set_process(false)
 	var centre := CenterContainer.new()
 	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
 	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -162,20 +163,20 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if not visible:
 		return
-	if state == null or not state.market_vault.is_open or not state.local.is_present():
+	if state == null or not state.market_vault.is_open or not state.local.is_present() \
+			or state.market_vault.vault_item(_offer.uid).is_empty():
 		close()
 		return
 	PanelFit.shrink(_root)
 
 
-## Opens for the bag item in `slot`.
-func open(slot: int) -> void:
-	var item := state.local.inventory.item_at(slot)
-	if not Inventory.is_backpack(slot) or not Inventory.holds(item):
+## Opens for the vault chest item with `uid`.
+func open(uid: String) -> void:
+	var item := state.market_vault.vault_item(uid)
+	if item.is_empty():
 		return
-	_offer = SellOffer.new(slot)
+	_offer = SellOffer.new(uid)
 	_offer.quantity = SellOffer.most(item)
-	_item_uid = String(item.get("uid", ""))
 	_icon.texture = ItemArt.textured(content, item) if content != null else null
 	_name.text = String(item.get("name", "")) if String(item.get("name", "")) != "" \
 		else (content.item_name(int(item.get("itemId", -1))) if content != null else "")
@@ -192,19 +193,22 @@ func open(slot: int) -> void:
 	_fame_mode.set_pressed_no_signal(true)
 	_set_mode(SellOffer.PRICE_FAME)
 	visible = true
+	set_process(true)
 	_price.grab_focus()
 
 
+## Hidden, the dialog does no work (RenderAudit).
 func close() -> void:
 	visible = false
+	set_process(false)
 	_picker.visible = false
 
 
 ## Sends the listing when SellOffer finds nothing wrong with it.
 func submit() -> void:
-	var item := state.local.inventory.item_at(_offer.from_slot)
-	if String(item.get("uid", "")) != _item_uid:
-		_show_error("That item has moved. Drag it in again.")
+	var item := state.market_vault.vault_item(_offer.uid)
+	if item.is_empty():
+		close()
 		return
 	var problem := _offer.problem(item)
 	if problem != "":

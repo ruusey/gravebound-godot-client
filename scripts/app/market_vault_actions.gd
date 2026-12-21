@@ -44,7 +44,7 @@ func decline(reservation_id: String) -> bool:
 
 
 func sell(offer: SellOffer) -> bool:
-	if not state.market_vault.is_open or offer.problem(state.local.inventory.item_at(offer.from_slot)) != "":
+	if not state.market_vault.is_open or offer.problem(state.market_vault.vault_item(offer.uid)) != "":
 		return false
 	return _send(offer.to_packet())
 

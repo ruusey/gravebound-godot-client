@@ -3,8 +3,9 @@ extends CanvasLayer
 
 ## The Market Vault chest's window: a vault chest's look, ten slots wide and
 ## scrolling. Reserved goods (pay to collect) sit above the Ready row (paid
-## for, take them). Nothing is ever stored here: a bag item dropped anywhere on
-## the window opens the Sell dialog instead.
+## for, take them), and below them the items in our vault chests, the only
+## things that can be sold: a click on one opens the Sell dialog. Nothing is
+## ever stored here, and a bag item dropped on the window only says so.
 ##
 ## A Ready item dragged to a bag slot or double-clicked is taken; a Reserved one
 ## asks first what it costs, and a right-click (or Decline in that question)
@@ -13,6 +14,7 @@ extends CanvasLayer
 
 const COLUMNS := 10
 const VISIBLE_ROWS := 4
+const VAULT_ROWS := 3
 const GAP := 4
 const WIDTH := COLUMNS * (ItemSlot.SIZE_PX + GAP) + 24
 const TITLE_COLOUR := Color("c8a86e")
@@ -21,11 +23,11 @@ const PRICE_COLOUR := Color(1.0, 0.85, 0.42)
 const NOTE_COLOUR := Color("8a93a8")
 ## Reserved slots read warmer than Ready ones: there is still a price on them.
 const RESERVED_TINT := Color(1.0, 0.8, 0.45)
-const HINT := "Drag an item here to sell it on the Exchange"
+const BAG_REFUSED := "Only items in your vault chests can be sold. Store it in a vault chest first."
 
 
-## The window's frame: a bag item dropped on it is put up for sale, never stored.
-class SellSink extends PanelContainer:
+## The window's frame: it takes a bag item's drop so it is not thrown, and refuses it.
+class DropSink extends PanelContainer:
 	var on_drop: Callable
 
 	func _can_drop_data(_at: Vector2, data: Variant) -> bool:
@@ -36,12 +38,26 @@ class SellSink extends PanelContainer:
 			on_drop.call(int(data["slot"]))
 
 
+## A vault chest item: a click or tap sells it, and it is never dragged.
+class VaultSlot extends ItemSlot:
+	func _init(slot_index: int) -> void:
+		super(slot_index)
+
+	func drag_payload() -> Variant:
+		return null
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			activated.emit(index)
+			accept_event()
+
+
 var state: RealmState
 var content: GameData
 var actions: MarketVaultActions
 var sell_dialog: SellDialog
 
-var _root: SellSink
+var _root: DropSink
 var _reserved_grid: GridContainer
 var _reserved_slots: Array = []
 var _reserved_note: Label
@@ -50,6 +66,10 @@ var _ready_slots: Array = []
 var _count: Label
 var _take_all: Button
 var _scroll: ScrollContainer
+var _vault_grid: GridContainer
+var _vault_slots: Array = []
+var _vault_note: Label
+var _vault_scroll: ScrollContainer
 var _tooltip: ItemTooltip
 var _confirm: ConfirmPopup
 var _drawn := -1
@@ -68,8 +88,8 @@ func _ready() -> void:
 	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
 	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(centre)
-	_root = SellSink.new()
-	_root.on_drop = offer_for_sale
+	_root = DropSink.new()
+	_root.on_drop = refuse_drop
 	_root.custom_minimum_size.x = WIDTH
 	_root.add_theme_stylebox_override("panel", LootWindow.box(ItemTooltip.BACKGROUND, ItemTooltip.EDGE))
 	centre.add_child(_root)
@@ -80,10 +100,6 @@ func _ready() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(title)
 	InventoryLayout.button(bar, "Close", func() -> void: state.market_vault.close())
-	var hint := HudWidgets.label(HINT, 14, HINT_COLOUR)
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.custom_minimum_size.x = WIDTH - 24
-	column.add_child(hint)
 
 	InventoryLayout.heading(column, "Reserved - pay to collect")
 	_reserved_grid = _grid(column)
@@ -103,6 +119,20 @@ func _ready() -> void:
 	column.add_child(_scroll)
 	_ready_grid = _grid(_scroll)
 	_grow_ready(MarketVault.DEFAULT_CAPACITY)
+
+	InventoryLayout.heading(column, "Sell from your vault")
+	var caption := HudWidgets.label("Items in your vault chests. Click one to sell it on the Exchange.", 14,
+		HINT_COLOUR)
+	caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	caption.custom_minimum_size.x = WIDTH - 24
+	column.add_child(caption)
+	_vault_note = InventoryLayout.heading(column, "Your vault chests are empty.")
+	_vault_note.add_theme_color_override("font_color", NOTE_COLOUR)
+	_vault_scroll = ScrollContainer.new()
+	_vault_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_vault_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+	column.add_child(_vault_scroll)
+	_vault_grid = _grid(_vault_scroll)
 
 	_tooltip = ItemTooltip.of(state, content)
 	add_child(_tooltip)
@@ -150,6 +180,20 @@ func refresh() -> void:
 		_ready_slots[i].show_from(vault.ready_at(MarketVault.READY_BASE + i), content)
 	_count.text = "%d/%d" % [vault.ready.size(), vault.capacity]
 	_take_all.disabled = vault.ready.is_empty()
+	for slot in _vault_slots:
+		_vault_grid.remove_child(slot)
+		slot.queue_free()
+	_vault_slots = []
+	for i in vault.vault.size():
+		var slot := VaultSlot.new(MarketVault.VAULT_BASE + i)
+		_wire(slot)
+		_vault_grid.add_child(slot)
+		slot.show_from(vault.vault[i], content)
+		_vault_slots.append(slot)
+	var rows := mini(ceili(vault.vault.size() / float(COLUMNS)), VAULT_ROWS)
+	_vault_scroll.custom_minimum_size.y = rows * (ItemSlot.SIZE_PX + GAP) - GAP if rows > 0 else 0
+	_vault_scroll.visible = not _vault_slots.is_empty()
+	_vault_note.visible = _vault_slots.is_empty()
 	_root.reset_size()
 
 
@@ -160,8 +204,10 @@ func take_to(from: int, to: int) -> bool:
 	return collect(from, to)
 
 
-## A Ready item straight into the bag; a Reserved one asks first.
+## A Ready item straight into the bag; a Reserved one asks first; a vault one is offered for sale.
 func collect(index: int, target := MarketVault.ANY_SLOT) -> bool:
+	if MarketVault.is_vault_slot(index):
+		return sell(index)
 	if MarketVault.is_ready_slot(index):
 		return actions.take(index, target)
 	var reservation := state.market_vault.reservation_at(index)
@@ -184,10 +230,20 @@ func ask_decline(index: int) -> void:
 		func() -> void: actions.decline(id))
 
 
-## A bag item dropped on the window: the Sell dialog, never a store.
-func offer_for_sale(from: int) -> void:
-	if Inventory.is_backpack(from) and Inventory.holds(state.local.inventory.item_at(from)):
-		sell_dialog.open(from)
+## The Sell dialog for the vault chest item at `index`.
+func sell(index: int) -> bool:
+	var item := state.market_vault.vault_at(index)
+	if not Inventory.holds(item):
+		return false
+	sell_dialog.open(String(item.get("uid", "")))
+	return sell_dialog.visible
+
+
+## A bag item dropped on the window is neither stored nor sold: only vault chest items sell.
+func refuse_drop(from: int) -> void:
+	if MarketVault.is_slot(from) or not Inventory.holds(state.local.inventory.item_at(from)):
+		return
+	state.chat.apply_text({"from": ChatLog.SYSTEM, "to": state.local.name, "message": tr(BAG_REFUSED)})
 
 
 func captures_mouse() -> bool:
@@ -208,17 +264,22 @@ func ready_slot(index: int) -> ItemSlot:
 	return _ready_slots[index]
 
 
-# Scrolls the Ready row from anywhere over it, slots included.
+func vault_slot(index: int) -> ItemSlot:
+	return _vault_slots[index]
+
+
+# Scrolls the Ready row or the vault's items from anywhere over them, slots included.
 func _input(event: InputEvent) -> void:
 	if not visible or not event is InputEventMouseButton or not event.pressed:
 		return
 	if event.button_index != MOUSE_BUTTON_WHEEL_UP and event.button_index != MOUSE_BUTTON_WHEEL_DOWN:
 		return
-	if not _scroll.get_global_rect().has_point(_scroll.get_global_mouse_position()):
-		return
-	var step := ItemStorePanel.WHEEL_STEP
-	_scroll.scroll_vertical += -step if event.button_index == MOUSE_BUTTON_WHEEL_UP else step
-	get_viewport().set_input_as_handled()
+	for scroll: ScrollContainer in [_scroll, _vault_scroll]:
+		if scroll.is_visible_in_tree() and scroll.get_global_rect().has_point(scroll.get_global_mouse_position()):
+			var step := ItemStorePanel.WHEEL_STEP
+			scroll.scroll_vertical += -step if event.button_index == MOUSE_BUTTON_WHEEL_UP else step
+			get_viewport().set_input_as_handled()
+			return
 
 
 func _grid(into: Container) -> GridContainer:
@@ -262,7 +323,7 @@ func _reserved_slot(at: int, reservation: Dictionary) -> ItemSlot:
 func _wire(slot: ItemSlot) -> void:
 	slot.hovered.connect(_on_hover)
 	slot.activated.connect(func(index: int) -> void: collect(index))
-	slot.dropped.connect(func(from: int, _to: int) -> void: offer_for_sale(from))
+	slot.dropped.connect(func(from: int, _to: int) -> void: refuse_drop(from))
 
 
 func _on_hover(index: int, over: bool) -> void:
@@ -270,7 +331,7 @@ func _on_hover(index: int, over: bool) -> void:
 	if not Inventory.holds(item):
 		_tooltip.hide_card()
 		return
-	if MarketVault.is_ready_slot(index):
+	if not MarketVault.is_reserved_slot(index):
 		_tooltip.show_for(item, _root.get_global_mouse_position())
 		return
 	_tooltip.show_lines(ItemTooltip.describe(item, content, _tooltip.viewer())

@@ -1,7 +1,8 @@
 class_name SellOffer
 extends RefCounted
 
-## A listing the Sell dialog is putting together, checked the way the Exchange
+## A listing the Sell dialog is putting together for an item in one of our
+## vault chests (never the bag), checked the way the Exchange
 ## checks it (MarketRules/MarketValidation) so the common mistakes are caught
 ## before the round trip. The server checks again and returns a refused item to
 ## the Market Vault, so nothing here can lose one.
@@ -15,7 +16,8 @@ const DURATIONS := [24, 72, 168, 336]
 const DURATION_NAMES := ["1 day", "3 days", "7 days", "14 days"]
 const DEFAULT_DURATION := 168
 
-var from_slot := -1
+## The vault chest item's uid.
+var uid := ""
 var quantity := 1
 var mode := PRICE_FAME
 var unit_price := 0
@@ -25,8 +27,8 @@ var duration_hours := DEFAULT_DURATION
 var partial := false
 
 
-func _init(slot := -1) -> void:
-	from_slot = slot
+func _init(item_uid := "") -> void:
+	uid = item_uid
 
 
 ## How many of `item` can be offered: the stack, or one.
@@ -34,10 +36,10 @@ static func most(item: Dictionary) -> int:
 	return maxi(int(item.get("stackCount", 1)), 1) if bool(item.get("stackable", false)) else 1
 
 
-## Why the offer can't be sent for `item` (the bag's item at from_slot), or "".
+## Why the offer can't be sent for `item` (the vault item with uid), or "".
 func problem(item: Dictionary) -> String:
-	if not Inventory.is_backpack(from_slot) or not Inventory.holds(item):
-		return "Only items in your bag can be sold."
+	if uid == "" or not Inventory.holds(item) or String(item.get("uid", "")) != uid:
+		return "Only items in your vault chests can be sold."
 	if quantity < 1 or quantity > most(item):
 		return TranslationServer.translate("Quantity runs from 1 to %d.") % most(item)
 	if not duration_hours in DURATIONS:
@@ -73,7 +75,7 @@ func to_packet() -> Dictionary:
 		for ask in asks:
 			wanted.append({"itemId": int(ask.get("itemId", -1)), "quantity": int(ask.get("quantity", 1)),
 				"minRarity": int(ask.get("minRarity", MarketVault.ANY_RARITY))})
-	return {"action": MarketVault.Action.SELL, "ref": "", "targetSlot": MarketVault.ANY_SLOT,
-		"fromSlot": from_slot, "quantity": quantity,
+	return {"action": MarketVault.Action.SELL, "ref": uid, "targetSlot": MarketVault.ANY_SLOT,
+		"fromSlot": -1, "quantity": quantity,
 		"unitPrice": unit_price if mode == PRICE_FAME else 0, "asks": wanted,
 		"durationHours": duration_hours, "partial": partial and allows_partial()}

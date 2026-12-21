@@ -3,17 +3,20 @@ extends RefCounted
 
 ## The Market Vault chest's window (MarketVaultPacket): what the Exchange holds
 ## for you. Reserved goods wait for payment (fame and any asked items); Ready
-## goods are paid for and only need taking. The server sends the whole vault on
-## open and after every action, and `open` false shuts the window.
+## goods are paid for and only need taking. Vault holds what is in your own
+## vault chests, the only items that can be sold here. The server sends the
+## whole vault on open and after every action, and `open` false shuts the window.
 ##
 ## Its slots share the bag's index space like the potion store's, Ready from
-## READY_BASE and Reserved from RESERVED_BASE, so a drag out of the window to a
-## bag slot is one integer pair like any other.
+## READY_BASE, Reserved from RESERVED_BASE and the vault chests' items from
+## VAULT_BASE, so a drag out of the window to a bag slot is one integer pair
+## like any other.
 
 enum Action { REFRESH, TAKE, ACCEPT, DECLINE, SELL, TAKE_ALL }
 
 const READY_BASE := 2000
 const RESERVED_BASE := 3000
+const VAULT_BASE := 4000
 ## Index room per section, past any capacity the server sends.
 const SECTION_SIZE := 1000
 const DEFAULT_CAPACITY := 100
@@ -27,6 +30,8 @@ var capacity := DEFAULT_CAPACITY
 var ready: Array = []
 ## [{reservationId, sellerName, fame, items, asks: [{itemId, quantity, minRarity}], expiresAt}]
 var reservations: Array = []
+## The items in our vault chests, chest order then slot order.
+var vault: Array = []
 var version := 0
 
 
@@ -35,6 +40,7 @@ func clear() -> void:
 	capacity = DEFAULT_CAPACITY
 	ready = []
 	reservations = []
+	vault = []
 	version += 1
 
 
@@ -48,6 +54,7 @@ func apply(data: Dictionary, local_id: int) -> void:
 	ready = (data.get("ready", []) as Array).filter(func(item: Variant) -> bool: return Inventory.holds(item))
 	reservations = (data.get("reservations", []) as Array).filter(
 		func(row: Variant) -> bool: return row is Dictionary)
+	vault = (data.get("vault", []) as Array).filter(func(item: Variant) -> bool: return Inventory.holds(item))
 	is_open = true
 	version += 1
 
@@ -65,8 +72,12 @@ static func is_reserved_slot(index: int) -> bool:
 	return index >= RESERVED_BASE and index < RESERVED_BASE + SECTION_SIZE
 
 
+static func is_vault_slot(index: int) -> bool:
+	return index >= VAULT_BASE and index < VAULT_BASE + SECTION_SIZE
+
+
 static func is_slot(index: int) -> bool:
-	return is_ready_slot(index) or is_reserved_slot(index)
+	return is_ready_slot(index) or is_reserved_slot(index) or is_vault_slot(index)
 
 
 func ready_at(index: int) -> Dictionary:
@@ -79,10 +90,27 @@ func reservation_at(index: int) -> Dictionary:
 	return reservations[at] if is_reserved_slot(index) and at < reservations.size() else {}
 
 
-## The item a slot shows: a Ready item, or the first of a reservation's goods.
+func vault_at(index: int) -> Dictionary:
+	var at := index - VAULT_BASE
+	return vault[at] if is_vault_slot(index) and at < vault.size() else {}
+
+
+## The vault chest item with `uid`, or {} once it has left the vault.
+func vault_item(uid: String) -> Dictionary:
+	if uid == "":
+		return {}
+	for item in vault:
+		if String(item.get("uid", "")) == uid:
+			return item
+	return {}
+
+
+## The item a slot shows: a Ready or vault item, or the first of a reservation's goods.
 func item_in(index: int) -> Dictionary:
 	if is_ready_slot(index):
 		return ready_at(index)
+	if is_vault_slot(index):
+		return vault_at(index)
 	var goods: Array = reservation_at(index).get("items", [])
 	return goods[0] if not goods.is_empty() and Inventory.holds(goods[0]) else {}
 

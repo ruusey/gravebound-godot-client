@@ -4,7 +4,7 @@
 #   python3 tools/gen_schema.py <java-src-root>
 #
 # Source tree : C:\Users\ruuse\Documents\GitHub\gravebound\src
-# Generated   : 2026-12-21 15:10:39Z
+# Generated   : 2026-12-21 15:31:17Z
 # Packets     : 66
 # Entities    : 26
 #
@@ -355,6 +355,7 @@ const PACKETS := {
 		["ready", "NetGameItem", true],
 		["reservations", "NetMarketReservation", true],
 		["open", "bool", false],
+		["vault", "NetGameItem", true],
 	],
 	"MoveItemPacket": [
 		["targetSlotIndex", "byte", false],
