@@ -40,6 +40,8 @@ const FADE_MS := 600
 
 var state: RealmState
 var actions: ChatActions
+## Finds the items a line names, for its row to draw.
+var links: ChatItemLinks
 
 var _box: VBoxContainer
 var _scroll: ScrollContainer
@@ -70,9 +72,10 @@ var _width := float(WIDTH - MARGIN)
 var _said_at_ms := 0
 
 
-func setup(realm_state: RealmState, chat_actions: ChatActions = null) -> void:
+func setup(realm_state: RealmState, chat_actions: ChatActions = null, game_data: GameData = null) -> void:
 	state = realm_state
 	actions = chat_actions
+	links = ChatItemLinks.new(game_data) if game_data != null else null
 
 
 func _ready() -> void:
@@ -357,6 +360,7 @@ func refresh() -> void:
 	while _rows.size() < lines.size():
 		# Wrapped rather than run off the edge: a long line is the normal case.
 		var row := ChatRow.new(_width, PhoneLayout.CHAT_FONT if PhoneLayout.on else ChatRow.FONT_SIZE)
+		row.links = links
 		_list.add_child(row)
 		_rows.append(row)
 		_row_lines.append(null)

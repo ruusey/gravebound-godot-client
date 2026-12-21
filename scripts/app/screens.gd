@@ -69,7 +69,7 @@ func build(state: RealmState, game_data: GameData, client: GraveBoundClient,
 	if chat_actions != null:
 		chat_actions.commands = ClientCommands.new(state, dev, hud, client)
 	chat = ChatPanel.new()
-	chat.setup(state, chat_actions)
+	chat.setup(state, chat_actions, game_data)
 	add_child(chat)
 	inventory = InventoryPanel.new()
 	inventory.setup(state, game_data, inventory_actions)
