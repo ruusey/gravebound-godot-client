@@ -46,5 +46,14 @@ func _buy() -> void:
 		text_popup.show_text("Vault Chest", message)
 
 
+func is_open() -> bool:
+	return _confirm != null and _confirm.is_showing()
+
+
+func close() -> void:
+	if _confirm != null:
+		_confirm.dismiss()
+
+
 func captures_mouse() -> bool:
 	return _confirm != null and _confirm.captures_mouse()

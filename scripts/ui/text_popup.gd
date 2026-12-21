@@ -42,7 +42,7 @@ func _ready() -> void:
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(buttons)
-	InventoryLayout.button(buttons, "Close", _close)
+	InventoryLayout.button(buttons, "Close", close)
 	TouchFrame.adopt(self)
 
 
@@ -57,7 +57,7 @@ func show_text(title: String, body: String) -> void:
 	visible = true
 
 
-func _close() -> void:
+func close() -> void:
 	_showing = false
 	visible = false
 

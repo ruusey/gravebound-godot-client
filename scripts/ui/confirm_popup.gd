@@ -58,6 +58,15 @@ func request(message: String, confirm_label: String, on_confirm: Callable) -> vo
 	visible = true
 
 
+## Withdraws a standing prompt as if Cancel were pressed.
+func dismiss() -> void:
+	_answer(false)
+
+
+func is_showing() -> bool:
+	return _showing
+
+
 func _answer(confirmed: bool) -> void:
 	if not _showing:
 		return

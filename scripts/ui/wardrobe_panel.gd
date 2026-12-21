@@ -20,8 +20,6 @@ const LIST_WIDTH := 300.0
 const DETAIL_WIDTH := 300.0
 const LIST_HEIGHT := 380.0
 const ROW_ICON := 28
-## Walking this far (world px) from where it opened closes the wardrobe.
-const LEAVE_DISTANCE := 96.0
 const GOLD := Color("f0d890")
 const MUTED := Color("8a93a8")
 const OWNED := Color("7be39b")
@@ -54,7 +52,6 @@ var _picked_skin := -1
 var _picked_aura := -1
 var _requests := 0
 var _drawn := -1
-var _opened_at := Vector2.ZERO
 var _clock := 0.0
 
 
@@ -62,6 +59,8 @@ func setup(realm_state: RealmState, game_data: GameData, net_client: GraveBoundC
 	state = realm_state
 	content = game_data
 	client = net_client
+	if state != null:
+		state.tile_popups.add(func() -> bool: return shown, close)
 
 
 func _ready() -> void:
@@ -126,10 +125,7 @@ func _process(delta: float) -> void:
 	if progress.wardrobe_requests != _requests:
 		_requests = progress.wardrobe_requests
 		shown = true
-		_opened_at = state.local.position
 		_drawn = -1
-	if shown and state.local.position.distance_to(_opened_at) > LEAVE_DISTANCE:
-		close()
 	visible = shown
 	if not visible:
 		return

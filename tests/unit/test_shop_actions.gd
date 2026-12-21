@@ -237,3 +237,14 @@ func test_nothing_is_sent_outside_a_realm():
 	assert_false(shop.take(1000))
 	assert_false(shop.buy(200))
 	assert_eq(_sent().size(), 0)
+
+
+func test_walking_away_from_the_tile_closes_the_store_it_opened():
+	state.apply_packet("LoadMapPacket", {"realmId": 1, "tiles": [WireHelper.tile(300, 1, 6, 5)]})
+	assert_true(shop.interact_nearby())
+	_open_store([])
+	state.tile_popups.watch(state.local.centre())
+	assert_true(state.store.is_open, "still beside the tile")
+	state.local.position = Vector2(9 * 32, 5 * 32)
+	state.tile_popups.watch(state.local.centre())
+	assert_false(state.store.is_open, "more than a tile and a half from its centre")

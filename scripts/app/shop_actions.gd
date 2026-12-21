@@ -35,6 +35,7 @@ func interact_nearby() -> bool:
 	var found := candidate()
 	if found.is_empty():
 		return false
+	state.tile_popups.anchor_tile(int(found["tile_x"]), int(found["tile_y"]))
 	# "display_text" is handled entirely client-side: pop up the tile's own
 	# description, no server round-trip. F is consumed either way.
 	if str(found.get("type", "")) == "display_text":

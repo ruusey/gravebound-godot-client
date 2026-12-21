@@ -48,6 +48,8 @@ var progress := AccountProgress.new()   # masteries, quests, stars: kept across 
 var guild := GuildState.new()           # account-wide guild: roster, dialog, invite
 var social := SocialState.new()         # account-wide friends and guild directory
 var companions := CompanionState.new()  # account-wide AI party roster: kept across realms
+## Shuts whatever a tile opened once the player walks away from that tile.
+var tile_popups := TilePopups.new()
 ## The tip card the server last pushed (TutorialCardPacket): header, text, until_ms. Empty when none.
 var card := {}
 ## The frame's clock: remote entities and the frame's delta both read it (begin_frame).
@@ -94,6 +96,12 @@ func _init(content: GameData = null, clock: Callable = Callable()) -> void:
 	party = PartyState.new()
 	interactions = InteractionState.new(clock)
 	transition = RealmTransition.new(self, clock)
+	tile_popups.add(func() -> bool: return store.is_open, store.close)
+	tile_popups.add(func() -> bool: return fame.is_open, fame.close)
+	tile_popups.add(func() -> bool: return forge.is_open, forge.close)
+	tile_popups.add(func() -> bool: return market.is_open, market.close)
+	tile_popups.add(func() -> bool: return guild.create_open, guild.close_create)
+	tile_popups.add(func() -> bool: return guild.roster_open, guild.close_roster)
 
 
 ## Starts a frame on the paced clock and returns the delta everything advances by.
@@ -226,6 +234,8 @@ func advance(delta: float, input: Vector2, latency_ms: float) -> Array:
 	minimap.expire()
 	trade.expire()
 	interactions.expire()
+	if local.is_present():
+		tile_popups.watch(local.centre())
 	return to_send
 
 
@@ -249,6 +259,7 @@ func close_interactions() -> void:
 	trade.clear()
 	guild.close_create()
 	guild.close_roster()
+	tile_popups.clear()
 
 
 func begin_transition(difficulty := 0.0) -> void:

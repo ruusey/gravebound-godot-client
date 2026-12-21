@@ -139,6 +139,8 @@ func _ready() -> void:
 	shop.text_popup = text_popup
 	shop.vault_chest_shop = screens.vault_chest
 	screens.vault_chest.text_popup = text_popup
+	state.tile_popups.add(func() -> bool: return text_popup.visible, text_popup.close)
+	state.tile_popups.add(screens.vault_chest.is_open, screens.vault_chest.close)
 	screens.login.client_config = config   # lets the server picker retarget the connection
 	screens.death.dismissed.connect(screens.login.return_after_death)
 	screens.death.quit.connect(screens.login.forget_characters.bind("Signed out."))

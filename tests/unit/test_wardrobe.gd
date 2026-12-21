@@ -58,7 +58,9 @@ func test_the_open_flag_opens_the_panel_and_walking_off_closes_it():
 	_send(SNAPSHOT, true)
 	panel._process(0.0)
 	assert_true(panel.visible)
-	state.local.position = Vector2(WardrobePanel.LEAVE_DISTANCE + 1.0, 0.0)
+	state.tile_popups.anchor_tile(0, 0)
+	state.local.position = Vector2(4.0 * GameConstants.TILE_SIZE, 0.0)
+	state.tile_popups.watch(state.local.centre())
 	panel._process(0.0)
 	assert_false(panel.visible)
 
