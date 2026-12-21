@@ -58,7 +58,7 @@ func _in_game() -> void:
 
 func _open_store(items: Array) -> void:
 	var shelves: Array = []
-	shelves.resize(ItemStore.SIZE)
+	shelves.resize(ItemStore.MAX_SIZE)
 	shelves.fill({"itemId": -1})
 	for i in items.size():
 		shelves[i] = items[i]
@@ -81,9 +81,10 @@ func test_the_store_shows_when_the_server_opens_it_and_goes_when_closed():
 	_open_store([{"itemId": 105, "stackable": true, "stackCount": 4}])
 	store._process(0.0)
 	assert_true(store.visible)
-	assert_eq(store._slots.size(), 32)
+	assert_eq(store._slots.size(), ItemStore.MAX_SIZE)
 	assert_eq(store._slots[0].index, ItemStore.SLOT_BASE)
-	assert_eq(store._slots[31].index, ItemStore.SLOT_BASE + 31)
+	assert_eq(store._slots[99].index, ItemStore.SLOT_BASE + 99)
+	assert_true(store._slots[99].visible)
 	assert_not_null(store._slots[0]._icon.texture)
 	assert_eq(store._slots[0]._count.text, "x4")
 	assert_null(store._slots[1]._icon.texture)

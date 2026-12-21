@@ -89,6 +89,17 @@ func test_the_store_opens_with_its_shelves():
 	assert_eq(state.store.first_empty(), 1)
 
 
+func test_the_store_is_as_big_as_the_server_says():
+	var shelves: Array = []
+	shelves.resize(ItemStore.MAX_SIZE)
+	shelves.fill({"itemId": -1})
+	shelves[99] = {"itemId": 200, "stackable": true, "stackCount": 2}
+	_open_store(shelves)
+	assert_eq(state.store.size, ItemStore.MAX_SIZE)
+	assert_eq(int(state.store.item_at(99)["itemId"]), 200)
+	assert_true(ItemStore.is_slot(ItemStore.SLOT_BASE + 99))
+	assert_false(ItemStore.is_slot(ItemStore.SLOT_BASE + ItemStore.MAX_SIZE))
+
 func test_another_players_store_is_not_ours():
 	_open_store([{"itemId": 200}], 10)
 	assert_false(state.store.is_open)
@@ -128,8 +139,8 @@ func test_the_store_keeps_stackables_and_gems_only():
 
 func test_store_slots_live_above_the_bag_in_one_index_space():
 	assert_true(ItemStore.is_slot(1000))
-	assert_true(ItemStore.is_slot(1031))
-	assert_false(ItemStore.is_slot(1032))
+	assert_true(ItemStore.is_slot(1099))
+	assert_false(ItemStore.is_slot(1100))
 	assert_false(ItemStore.is_slot(44))
 	assert_eq(ItemStore.slot_of(1005), 5)
 

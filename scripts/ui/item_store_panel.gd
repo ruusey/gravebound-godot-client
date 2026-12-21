@@ -1,8 +1,9 @@
 class_name ItemStorePanel
 extends CanvasLayer
 
-## The potion storage a shelf opens, the vault's or the guild hall's:
-## thirty-two slots in two grids, beside the bag, until the Close button.
+## The potion storage a shelf opens, the vault's or the guild hall's: one
+## ten-wide grid that scrolls past six rows, beside the bag, until the Close
+## button. It shows as many slots as the open store has.
 ##
 ## Godot's own controls, like the bag; the slots are ItemSlots with store
 ## indices, so a drag between here and the bag is the same gesture as one
@@ -11,8 +12,11 @@ extends CanvasLayer
 ## free backpack slot, as the web client's does.
 
 const TITLES := {ItemStore.KIND_POTION: "POTION STORAGE", ItemStore.KIND_GUILD_POTION: "GUILD POTION STORAGE"}
-const COLUMNS := 4
-const HALF := ItemStore.SIZE / 2
+const COLUMNS := 10
+const VISIBLE_ROWS := 6
+const GAP := 4
+## Wheel distance per notch, about one row.
+const WHEEL_STEP := ItemSlot.SIZE_PX + GAP
 
 var state: RealmState
 var content: GameData
@@ -22,6 +26,7 @@ var shop: ShopActions
 var _root: Container
 var _title: Label
 var _slots: Array = []
+var _scroll: ScrollContainer
 var _tooltip: ItemTooltip
 var _drawn := -1
 
@@ -54,11 +59,15 @@ func _ready() -> void:
 	close.text = "Close"
 	close.pressed.connect(func() -> void: state.store.close())
 	bar.add_child(close)
-	var grids := HBoxContainer.new()
-	grids.add_theme_constant_override("separation", 12)
-	column.add_child(grids)
-	_slots = InventoryLayout.grid(grids, HALF, ItemStore.SLOT_BASE, COLUMNS)
-	_slots.append_array(InventoryLayout.grid(grids, HALF, ItemStore.SLOT_BASE + HALF, COLUMNS))
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+	column.add_child(_scroll)
+	_slots = InventoryLayout.grid(_scroll, ItemStore.MAX_SIZE, ItemStore.SLOT_BASE, COLUMNS)
+	var cells: GridContainer = _slots[0].get_parent()
+	cells.add_theme_constant_override("h_separation", GAP)
+	cells.add_theme_constant_override("v_separation", GAP)
+	_scroll.custom_minimum_size.y = VISIBLE_ROWS * (ItemSlot.SIZE_PX + GAP) - GAP
 	for slot in _slots:
 		_wire(slot)
 	_tooltip = ItemTooltip.of(state, content)
@@ -87,7 +96,22 @@ func refresh() -> void:
 	_drawn = state.store.version
 	_title.text = title(state.store.kind)
 	for i in _slots.size():
+		_slots[i].visible = i < state.store.size
 		_slots[i].show_from(state.store.item_at(i), content)
+
+
+# Scrolls the shelf from anywhere over it, slots included, which take the
+# wheel event before the ScrollContainer would see it.
+func _input(event: InputEvent) -> void:
+	if not visible or not event is InputEventMouseButton or not event.pressed:
+		return
+	if event.button_index != MOUSE_BUTTON_WHEEL_UP and event.button_index != MOUSE_BUTTON_WHEEL_DOWN:
+		return
+	if not _scroll.get_global_rect().has_point(_scroll.get_global_mouse_position()):
+		return
+	var step := -WHEEL_STEP if event.button_index == MOUSE_BUTTON_WHEEL_UP else WHEEL_STEP
+	_scroll.scroll_vertical += step
+	get_viewport().set_input_as_handled()
 
 
 func captures_mouse() -> bool:

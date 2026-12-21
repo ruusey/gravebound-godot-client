@@ -573,7 +573,7 @@ static func _potion_storage(state: RealmState) -> void:
 	_inventory(state)
 	state.apply_packet("LoadMapPacket", _map([{"tileId": 300, "layer": 1, "xIndex": -2, "yIndex": 1}]))
 	var shelves: Array = []
-	for i in ItemStore.SIZE:
+	for i in ItemStore.MAX_SIZE:
 		shelves.append({"itemId": -1})
 	shelves[0] = _item(0, {"stackable": true, "stackCount": 10})
 	shelves[1] = _item(1, {"stackable": true, "stackCount": 3})

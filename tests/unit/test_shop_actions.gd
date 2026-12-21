@@ -33,7 +33,7 @@ func before_each():
 
 func _open_store(items: Array) -> void:
 	var shelves: Array = []
-	shelves.resize(ItemStore.SIZE)
+	shelves.resize(ItemStore.MAX_SIZE)
 	shelves.fill({"itemId": -1})
 	for i in items.size():
 		shelves[i] = items[i]
