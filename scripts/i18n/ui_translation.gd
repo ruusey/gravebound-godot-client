@@ -26,10 +26,18 @@ func apply(code: String, texts: Dictionary, entries: Dictionary) -> int:
 		var english := String(texts[id])
 		var entry: Variant = entries.get("%s:%s:text" % [FILE, id])
 		if entry is Dictionary and String(entry.get("source", "")) == ContentTranslation.source_hash(english):
-			_translation.add_message(english, String(entry.get("text", english)))
+			_translation.add_message(english, _spaced_as(english, String(entry.get("text", english))))
 	TranslationServer.add_translation(_translation)
 	_refresh_interface()
 	return _translation.get_message_list().size()
+
+
+## A translation comes back trimmed; a fragment appended to a line (" at the centre")
+## needs the English's leading and trailing spaces.
+static func _spaced_as(english: String, translated: String) -> String:
+	var lead := english.substr(0, english.length() - english.lstrip(" ").length())
+	var trail := english.substr(english.rstrip(" ").length())
+	return lead + translated.lstrip(" ").rstrip(" ") + trail
 
 
 func remove() -> void:

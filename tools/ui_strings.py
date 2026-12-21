@@ -15,6 +15,9 @@ row, and not an identifier (playerId, SOME_KEY, GraveBoundClient), a path or a
 URL. Lines that only log or look things up (print, push_error, get_node, ...)
 are skipped. A sentence with values in it must go through tr() before it is
 formatted, or the formatted text will not match its translation.
+
+What tr() or translate() is given directly, a panel's TITLE, a status
+chip and the quest categories in quests.json always count, even as one lowercase or capital word.
 """
 import argparse
 import hashlib
@@ -52,6 +55,8 @@ MACHINE_KEY = re.compile(r"^\S*(?:[_@]|://|:.|\.[a-z]{2,4}$)\S*$")
 COMMAND = re.compile(r"^[a-z]+(?: %[-0-9.]*[sdf])+$")
 # Developer diagnostics: reports for us, not text a player reads.
 DIAGNOSTIC_SCRIPTS = {"hitch_recorder", "motion_trace", "pacing_probe"}
+# Text whatever it looks like: a literal handed to tr() or translate(), a panel's title or a status chip.
+TRANSLATED = re.compile(r'(?:\b(?:tr|translate)\(|\bconst TITLE := |^\t\[\d+, )"((?:[^"\\]|\\.)*)"')
 ESCAPES = {"n": "\n", "t": "\t", '"': '"', "\\": "\\"}
 
 
@@ -75,6 +80,9 @@ def collect(scripts=SCRIPTS):
         if path.stem in DIAGNOSTIC_SCRIPTS:
             continue
         for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.lstrip().startswith("#"):
+                for match in TRANSLATED.finditer(line):
+                    found.setdefault(unescape(match.group(1)), set()).add(path.stem)
             if NOT_TEXT_LINE.search(line):
                 continue
             for match in LITERAL.finditer(line):
@@ -82,6 +90,12 @@ def collect(scripts=SCRIPTS):
                 if is_text(text):
                     found.setdefault(text, set()).add(path.stem)
     return {text: sorted(found[text]) for text in sorted(found)}
+
+
+def quest_categories(data):
+    """The categories the quest log shows, which reach the client as bare words."""
+    quests = json.loads((data / "quests.json").read_text(encoding="utf-8"))
+    return {quest["category"] for quest in quests if quest.get("category")}
 
 
 def source_hash(text):
@@ -94,6 +108,9 @@ def main():
     parser.add_argument("--list", action="store_true")
     args = parser.parse_args()
     texts = collect()
+    for category in quest_categories(DEFAULT_OUTPUT.parent):
+        texts.setdefault(category, ["quests.json"])
+    texts = dict(sorted(texts.items()))
     if args.list:
         for text in texts:
             print(repr(text))
