@@ -115,13 +115,18 @@ static func _stats(stats: Dictionary) -> Array:
 static func _affix(modifiers: Array) -> Array:
 	if modifiers.is_empty():
 		return []
+	return [["Affix: " + affix_text(modifiers), GOLD]]
+
+
+## "+3 DEX - -3 SPD": an item's rolled affix.
+static func affix_text(modifiers: Array) -> String:
 	var parts := PackedStringArray()
 	for m in modifiers:
 		var delta := int(m.get("deltaValue", 0))
 		var stat := int(m.get("statId", -1))
 		parts.append("%s%d %s" % ["+" if delta > 0 else "", delta,
 			ForgeRules.STAT_LABELS[stat] if stat >= 0 and stat < ForgeRules.STAT_LABELS.size() else "?"])
-	return [["Affix: " + " - ".join(parts), GOLD]]
+	return " - ".join(parts)
 
 
 ## A gem, before it is socketed: what it does and where it can go.

@@ -67,7 +67,9 @@ var badges := {}
 ## around a player. Not status effects. Optional, like badges.
 var cosmetic_effects := {}
 ## The stores a tile opens, by storeId (the tile's interactionType): {name, wardrobe,
-## items: itemId -> fame cost}, where 0 is free and wardrobe adds the skins, Auras and badges.
+## items: itemId -> fame cost, transmute, rework, reworkBaseFame, reworkFamePerRarity},
+## where 0 is free, wardrobe adds the skins, Auras and badges, and transmute / rework add
+## those tabs.
 var stores := {}
 ## exp-levels.json as it comes: level -> "min-max". ExperienceLevels reads it.
 var exp_levels := {}
@@ -107,7 +109,10 @@ func load_from(source: ContentSource) -> bool:
 			for key in items:
 				prices[int(key)] = int(items[key])
 		stores[String(entry.get("storeId", ""))] = {"name": String(entry.get("name", "")),
-			"wardrobe": bool(entry.get("wardrobe", false)), "items": prices}
+			"wardrobe": bool(entry.get("wardrobe", false)), "items": prices,
+			"transmute": bool(entry.get("transmute", false)), "rework": bool(entry.get("rework", false)),
+			"reworkBaseFame": int(entry.get("reworkBaseFame", 0)),
+			"reworkFamePerRarity": int(entry.get("reworkFamePerRarity", 0))}
 	exp_levels = await _read_object(source, "exp-levels.json")
 	# Animations are keyed by objectId. Player class sets drive the character
 	# sprites; enemy sets drive enemy walk/attack frames (EntityQueue). Class ids

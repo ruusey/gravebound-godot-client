@@ -11,6 +11,8 @@ extends CanvasLayer
 ## Keys and Enchanting hold the rest of the store's items, cheapest first, each item with
 ## its icon, name, price ("Free" at 0) and a Buy button that is only live when the balance
 ## covers it; Other catches an item that fits neither. A tab with nothing in it is left out.
+## A store marked `transmute` or `rework` (the Alchemist) also has that tab, where bag items
+## are dropped to combine or re-roll (AlchemistBenchView).
 ## The balance is whatever the server said last, from the store or the wardrobe; a refusal
 ## arrives as a SYSTEM line in the chat.
 
@@ -31,7 +33,9 @@ const COSMETICS := "Cosmetics"
 const KEYS := "Keys"
 const ENCHANTING := "Enchanting"
 const OTHER := "Other"
-const TAB_ORDER := [COSMETICS, KEYS, ENCHANTING, OTHER]
+const TRANSMUTE := "Transmute"
+const REWORK := "Rework"
+const TAB_ORDER := [COSMETICS, KEYS, ENCHANTING, OTHER, TRANSMUTE, REWORK]
 const SKINS := "Skins"
 const DYES := "Dyes"
 const AURAS := "Auras"
@@ -56,6 +60,8 @@ var _rows: Array = []
 var _cosmetic_rows: Array = []
 var _tooltip: ItemTooltip
 var _confirm: ConfirmPopup
+## The bag slots on the Transmute and Rework tabs; let go when the store closes.
+var _bench := AlchemistBench.new()
 ## Beside the list on a tab with Auras, so it stays in view however far the list scrolls.
 var _preview_pane: VBoxContainer
 var _preview: AuraPreview
@@ -83,7 +89,7 @@ func _ready() -> void:
 	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
 	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(centre)
-	_root = PanelContainer.new()
+	_root = InventoryLayout.DropSink.new()
 	_root.custom_minimum_size = Vector2(WIDTH, 0)
 	centre.add_child(_root)
 	var column := InventoryLayout.column(_root)
@@ -145,6 +151,8 @@ func _process(_delta: float) -> void:
 	_preview.set_process(visible and _preview_pane.visible)
 	if not visible:
 		_tooltip.hide_card()
+		if not _bench.is_empty():
+			_bench.clear()
 		return
 	PanelFit.shrink(_root)
 	var wardrobe := state.progress.wardrobe_version
@@ -207,8 +215,7 @@ func _build() -> void:
 	_title.text = ServerText.of(String(store.get("name", ""))).to_upper()
 	var items := _items_by_tab()
 	var cosmetics := _cosmetics(items.get(COSMETICS, []), bool(store.get("wardrobe", false)))
-	var tabs := TAB_ORDER.filter(func(tab: String) -> bool:
-		return items.has(tab) if tab != COSMETICS else not cosmetics.is_empty())
+	var tabs := TAB_ORDER.filter(func(tab: String) -> bool: return _shows(tab, items, cosmetics, store))
 	_built = not tabs.is_empty()
 	_tab = _kept(tabs, _tab)
 	_tabs = _lay_out(_tab_bar, _tabs, tabs, _tab)
@@ -224,10 +231,25 @@ func _build() -> void:
 	_preview_pane.visible = false
 	if _tab == COSMETICS:
 		_build_cosmetic(_sub, cosmetics.get(_sub, []))
+	elif _tab == TRANSMUTE or _tab == REWORK:
+		_list.add_child(AlchemistBenchView.new(AlchemistBenchView.TRANSMUTE if _tab == TRANSMUTE
+			else AlchemistBenchView.REWORK, state, content, shop, _bench, _tooltip, _confirm))
 	else:
 		for entry in items.get(_tab, []):
 			_item_row(entry)
 	_drawn = -1
+
+
+## Whether the store has anything on a tab: its items, its cosmetics, or the service it offers.
+static func _shows(tab: String, items: Dictionary, cosmetics: Dictionary, store: Dictionary) -> bool:
+	match tab:
+		COSMETICS:
+			return not cosmetics.is_empty()
+		TRANSMUTE:
+			return AlchemistRules.offers_transmute(store)
+		REWORK:
+			return AlchemistRules.offers_rework(store)
+	return items.has(tab)
 
 
 ## The shown tab while it is still there, else the first.

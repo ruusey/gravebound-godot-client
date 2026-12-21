@@ -222,6 +222,124 @@ func test_the_alchemist_shows_his_own_store_with_free_items():
 	assert_eq(fame._rows.size(), 2)
 
 
+func _bow(rarity: int, uid: String, modifiers := []) -> Dictionary:
+	var bow := content.item_definition(100).duplicate()
+	bow["rarity"] = rarity
+	bow["uid"] = uid
+	bow["attributeModifiers"] = modifiers
+	return bow
+
+
+## Opens the Alchemist on a tab and returns that tab's bench.
+func _alchemist_tab(tab: String, fame_held: int) -> AlchemistBenchView:
+	state.apply_packet("OpenFameStorePacket", {"playerId": 9, "accountFame": fame_held, "storeId": "alchemist"})
+	fame._process(0.0)
+	fame._tab = tab
+	fame._build()
+	var view: AlchemistBenchView = fame._list.get_child(fame._list.get_child_count() - 1)
+	view.refresh()
+	return view
+
+
+func test_the_alchemist_offers_transmute_and_rework_and_the_fame_store_does_not():
+	_enter()
+	state.apply_packet("OpenFameStorePacket", {"playerId": 9, "accountFame": 0, "storeId": "alchemist"})
+	fame._process(0.0)
+	assert_true(fame._tabs.has(FameStorePanel.TRANSMUTE))
+	assert_true(fame._tabs.has(FameStorePanel.REWORK))
+	state.apply_packet("OpenFameStorePacket", {"playerId": 9, "accountFame": 0, "storeId": "fame_store"})
+	fame._process(0.0)
+	assert_false(fame._tabs.has(FameStorePanel.TRANSMUTE))
+	assert_false(fame._tabs.has(FameStorePanel.REWORK))
+
+
+func test_transmute_sends_two_of_the_same_item_after_a_confirm():
+	_in_game()
+	state.local.inventory.put(10, _bow(4, "a"))
+	state.local.inventory.put(11, _bow(4, "b"))
+	var view := _alchemist_tab(FameStorePanel.TRANSMUTE, 0)
+	assert_true(view._button.disabled, "nothing placed yet")
+	view._on_dropped(10, AlchemistBenchView.ZONE_BASE)
+	view._on_dropped(11, AlchemistBenchView.ZONE_BASE + 1)
+	view.refresh()
+	assert_false(view._button.disabled)
+	assert_string_contains(view._outcome.text, "Legendary Short Bow")
+	view._press()
+	assert_eq(_names(), [], "asks first")
+	fame._confirm._answer(true)
+	assert_eq(_names(), ["AlchemistActionPacket"])
+	var data: Dictionary = transport.sent_packets()[0]["data"]
+	assert_eq(int(data["action"]), AlchemistRules.TRANSMUTE)
+	assert_eq(str(data["storeId"]), "alchemist")
+	assert_eq([int(data["firstSlot"]), str(data["firstUid"]), int(data["secondSlot"]), str(data["secondUid"])],
+		[10, "a", 11, "b"])
+
+
+func test_transmute_says_why_it_cannot():
+	_enter()
+	state.local.inventory.put(10, _bow(3, "a"))
+	state.local.inventory.put(11, _bow(4, "b"))
+	var view := _alchemist_tab(FameStorePanel.TRANSMUTE, 0)
+	view._on_dropped(10, AlchemistBenchView.ZONE_BASE)
+	view._on_dropped(11, AlchemistBenchView.ZONE_BASE + 1)
+	view.refresh()
+	assert_true(view._button.disabled)
+	assert_eq(view._status.text, "Both items must be the same rarity.")
+	state.local.inventory.put(10, _bow(5, "a"))
+	state.local.inventory.put(11, _bow(5, "b"))
+	view.refresh()
+	assert_eq(view._status.text, "Legendary items can't be transmuted any higher.")
+	view._on_dropped(10, AlchemistBenchView.ZONE_BASE + 1)
+	assert_eq(fame._bench.index_of("first"), AlchemistBench.NONE, "one item can't be both halves")
+	state.local.inventory.put(12, content.item_definition(200).duplicate())
+	view._on_dropped(12, AlchemistBenchView.ZONE_BASE)
+	assert_eq(view._flash, "Only weapons and armor can go here.")
+
+
+func test_transmute_warns_that_enchantments_are_destroyed():
+	_enter()
+	var enchanted := _bow(2, "a")
+	enchanted["enchantments"] = [{"statId": 4, "deltaValue": 1}]
+	state.local.inventory.put(10, enchanted)
+	state.local.inventory.put(11, _bow(2, "b"))
+	var view := _alchemist_tab(FameStorePanel.TRANSMUTE, 0)
+	view._on_dropped(10, AlchemistBenchView.ZONE_BASE)
+	view._on_dropped(11, AlchemistBenchView.ZONE_BASE + 1)
+	view.refresh()
+	assert_true(view._warning.visible)
+
+
+func test_rework_costs_by_rarity_and_needs_the_fame():
+	_in_game()
+	state.local.inventory.put(10, _bow(2, "a", [{"statId": 7, "deltaValue": 2}, {"statId": 6, "deltaValue": -2}]))
+	var view := _alchemist_tab(FameStorePanel.REWORK, 2000)
+	view._on_dropped(10, AlchemistBenchView.ZONE_BASE + 2)
+	view.refresh()
+	assert_string_contains(view._outcome.text, "+2 DEX - -2 SPD")
+	assert_string_contains(view._outcome.text, "2,250", "250 + 1000 x Uncommon")
+	assert_true(view._button.disabled, "2,000 fame held")
+	state.apply_packet("OpenFameStorePacket", {"playerId": 9, "accountFame": 3000, "storeId": "alchemist"})
+	view.refresh()
+	assert_false(view._button.disabled)
+	view._press()
+	fame._confirm._answer(true)
+	assert_eq(_names(), ["AlchemistActionPacket"])
+	var data: Dictionary = transport.sent_packets()[0]["data"]
+	assert_eq(int(data["action"]), AlchemistRules.REWORK)
+	assert_eq([int(data["firstSlot"]), str(data["firstUid"])], [10, "a"])
+
+
+func test_the_bench_lets_go_when_the_store_closes():
+	_enter()
+	state.local.inventory.put(10, _bow(1, "a"))
+	var view := _alchemist_tab(FameStorePanel.REWORK, 0)
+	view._on_dropped(10, AlchemistBenchView.ZONE_BASE + 2)
+	assert_eq(fame._bench.index_of("rework"), 10)
+	state.fame.close()
+	fame._process(0.0)
+	assert_true(fame._bench.is_empty())
+
+
 func test_the_rows_wait_for_content_and_carry_a_card():
 	_enter()
 	state.apply_packet("OpenFameStorePacket", {"playerId": 9, "accountFame": 1000, "storeId": "fame_store"})

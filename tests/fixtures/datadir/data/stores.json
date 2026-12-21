@@ -14,7 +14,11 @@
    "104": 0
   },
   "name": "Alchemist",
+  "rework": true,
+  "reworkBaseFame": 250,
+  "reworkFamePerRarity": 1000,
   "storeId": "alchemist",
+  "transmute": true,
   "wardrobe": false
  }
 ]

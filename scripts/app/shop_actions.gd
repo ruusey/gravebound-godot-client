@@ -8,7 +8,9 @@ extends RefCounted
 ## ItemStoreMovePacket with its two sides recovered from the slot indices;
 ## the checks before a send are the server's own, mirrored, because it
 ## refuses with a log line and nothing the client can see. A purchase is
-## BuyFameItemPacket; the server spends and answers with the new balance.
+## BuyFameItemPacket; the server spends and answers with the new balance. A
+## transmute or rework at a store is AlchemistActionPacket naming the bag
+## slots and the items seen in them.
 
 var state: RealmState
 var client: GraveBoundClient
@@ -103,6 +105,46 @@ func buy(item_id: int) -> bool:
 	if not state.fame.can_afford(state.fame.cost_of(content, item_id)):
 		return false
 	return _send("BuyFameItemPacket", {"itemId": item_id, "storeId": state.fame.store_id})
+
+
+## A bag item dropped on a Transmute or Rework zone of the open store. Returns what to tell
+## the player, or "" when it was taken; the item stays in the bag.
+func place_on_bench(bench: AlchemistBench, zone: String, bag_index: int) -> String:
+	var item := state.local.inventory.item_at(bag_index)
+	if not state.fame.is_open or not Inventory.holds(item) or not AlchemistBench.ZONES.has(zone):
+		return "Drag an item from the bag."
+	if not ForgeRules.is_equipment(item):
+		return "Only weapons and armor can go here."
+	# The same item can't be both halves of a transmute.
+	var pair := {"first": "second", "second": "first"}
+	if pair.has(zone) and bench.index_of(pair[zone]) == bag_index:
+		bench.unassign(pair[zone])
+	bench.assign(zone, bag_index)
+	return ""
+
+
+## Transmute at the open store, as AlchemistActionPacket: the two bag items become one of
+## the next rarity. Only when the server would accept it.
+func transmute(first: int, second: int) -> bool:
+	var a := state.local.inventory.item_at(first)
+	var b := state.local.inventory.item_at(second)
+	if not state.fame.is_open or not AlchemistRules.offers_transmute(state.fame.store(content)) \
+			or first == second or AlchemistRules.transmute_problem(a, b) != "":
+		return false
+	return _send("AlchemistActionPacket", {"action": AlchemistRules.TRANSMUTE, "storeId": state.fame.store_id,
+		"firstSlot": first, "firstUid": str(a.get("uid", "")), "secondSlot": second,
+		"secondUid": str(b.get("uid", ""))})
+
+
+## Rework at the open store: the bag item's affix is rolled again, for fame.
+func rework(index: int) -> bool:
+	var item := state.local.inventory.item_at(index)
+	var store := state.fame.store(content)
+	if not state.fame.is_open or not AlchemistRules.offers_rework(store) \
+			or AlchemistRules.rework_problem(item, AlchemistRules.rework_cost(store, item), state.fame.balance) != "":
+		return false
+	return _send("AlchemistActionPacket", {"action": AlchemistRules.REWORK, "storeId": state.fame.store_id,
+		"firstSlot": index, "firstUid": str(item.get("uid", "")), "secondSlot": -1, "secondUid": ""})
 
 
 ## The exchange the panel has set up, as ExchangeItemsPacket: give
