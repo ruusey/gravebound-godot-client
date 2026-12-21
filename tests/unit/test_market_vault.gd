@@ -121,11 +121,13 @@ func test_an_offer_needs_a_price_or_a_wanted_item():
 	var offer := SellOffer.new("bow-1")
 	assert_ne(offer.problem(bow), "", "no price yet")
 	offer.unit_price = 20000
-	assert_eq(offer.problem(bow), "")
-	offer.mode = SellOffer.PRICE_ITEMS
-	assert_ne(offer.problem(bow), "", "items mode with nothing wanted")
+	assert_eq(offer.problem(bow), "", "fame only")
 	offer.asks = [{"itemId": 105, "quantity": 2, "minRarity": -1}]
-	assert_eq(offer.problem(bow), "")
+	assert_eq(offer.problem(bow), "", "fame and items")
+	offer.unit_price = 0
+	assert_eq(offer.problem(bow), "", "items only")
+	offer.asks = [{"itemId": -1, "quantity": 1, "minRarity": -1}]
+	assert_ne(offer.problem(bow), "", "a wanted row with no item")
 
 
 func test_an_offer_is_checked_like_the_exchange_checks_it():
@@ -146,7 +148,6 @@ func test_an_offer_is_checked_like_the_exchange_checks_it():
 	offer.uid = "other"
 	assert_ne(offer.problem(shards), "", "a different item")
 	offer.uid = "s"
-	offer.mode = SellOffer.PRICE_ITEMS
 	offer.asks = [{"itemId": 105, "quantity": 1001}]
 	assert_ne(offer.problem(shards), "", "too many wanted")
 	offer.asks = [{"itemId": 105, "quantity": 1}, {"itemId": 105, "quantity": 1},
@@ -154,16 +155,17 @@ func test_an_offer_is_checked_like_the_exchange_checks_it():
 	assert_ne(offer.problem(shards), "", "at most three wanted items")
 
 
-func test_partial_buys_only_for_a_fame_price_on_more_than_one():
+func test_partial_buys_only_for_a_fame_only_price_on_more_than_one():
 	var offer := SellOffer.new("s")
 	offer.partial = true
 	offer.unit_price = 10
 	assert_false(bool(offer.to_packet()["partial"]), "one item")
 	offer.quantity = 3
 	assert_true(bool(offer.to_packet()["partial"]))
-	offer.mode = SellOffer.PRICE_ITEMS
-	assert_false(bool(offer.to_packet()["partial"]), "items price")
-	assert_eq(int(offer.to_packet()["unitPrice"]), 0)
+	offer.asks = [{"itemId": 105, "quantity": 1, "minRarity": -1}]
+	assert_false(bool(offer.to_packet()["partial"]), "items asked too")
+	assert_eq(int(offer.to_packet()["unitPrice"]), 10, "the fame rides with the items")
+	assert_eq(offer.to_packet()["asks"].size(), 1)
 
 
 # --- the actions -------------------------------------------------------------
@@ -350,6 +352,23 @@ func test_the_sell_dialog_sends_a_fame_listing():
 	assert_eq(int(data["quantity"]), 4)
 	assert_eq(int(data["unitPrice"]), 250)
 	assert_eq(int(data["durationHours"]), 168)
+	assert_false(panel.sell_dialog.visible)
+
+
+func test_the_sell_dialog_sends_fame_and_wanted_items_together():
+	_open([], [_item(100, "bow-4")])
+	panel._process(0.0)
+	assert_true(panel.collect(MarketVault.VAULT_BASE))
+	assert_true(panel.sell_dialog._fame_box.visible, "both prices show at once")
+	assert_true(panel.sell_dialog._items_box.visible)
+	panel.sell_dialog._on_price_typed("5000")
+	panel.sell_dialog._add_wanted()
+	panel.sell_dialog._pick(105)
+	panel.sell_dialog.submit()
+	var data := _only()
+	assert_eq(int(data["unitPrice"]), 5000)
+	assert_eq(data["asks"].size(), 1)
+	assert_eq(int(data["asks"][0]["itemId"]), 105)
 	assert_false(panel.sell_dialog.visible)
 
 

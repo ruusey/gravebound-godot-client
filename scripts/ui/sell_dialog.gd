@@ -2,8 +2,8 @@ class_name SellDialog
 extends CanvasLayer
 
 ## Puts an item from one of our vault chests up on the Exchange from the
-## Market Vault: how many of the stack, a price in fame or one to three items wanted in exchange, and how
-## long the listing runs. SellOffer checks the choice before it is sent; the
+## Market Vault: how many of the stack, a price in fame, up to three items wanted in exchange
+## (either or both, as on the Exchange website), and how long the listing runs. SellOffer checks the choice before it is sent; the
 ## server answers with a chat line and, refused, puts the item in the vault's
 ## Ready row, so nothing is lost either way. The dialog shuts once the item is
 ## no longer in the vault the server last sent.
@@ -26,8 +26,6 @@ var _name: Label
 var _quantity_row: HBoxContainer
 var _quantity: SpinBox
 var _quantity_of: Label
-var _fame_mode: Button
-var _items_mode: Button
 var _fame_box: VBoxContainer
 var _price: LineEdit
 var _price_note: Label
@@ -93,15 +91,9 @@ func _ready() -> void:
 	_quantity_row.add_child(_quantity)
 	_quantity_of = InventoryLayout.heading(_quantity_row, "")
 
-	var mode_row := HBoxContainer.new()
-	column.add_child(mode_row)
-	InventoryLayout.heading(mode_row, "Price in")
-	var modes := ButtonGroup.new()
-	_fame_mode = _mode_button(mode_row, "Fame", modes, SellOffer.PRICE_FAME)
-	_items_mode = _mode_button(mode_row, "Items", modes, SellOffer.PRICE_ITEMS)
-
 	_fame_box = VBoxContainer.new()
 	column.add_child(_fame_box)
+	InventoryLayout.heading(_fame_box, "Fame price")
 	var price_row := HBoxContainer.new()
 	_fame_box.add_child(price_row)
 	_price = LineEdit.new()
@@ -120,6 +112,11 @@ func _ready() -> void:
 
 	_items_box = VBoxContainer.new()
 	column.add_child(_items_box)
+	InventoryLayout.heading(_items_box, "Ask for items too (optional)")
+	var ask_hint := InventoryLayout.heading(_items_box,
+		tr("The buyer must hand these over as well. Up to %d.") % SellOffer.MAX_ASKS)
+	ask_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ask_hint.custom_minimum_size.x = WIDTH - 24
 	_ask_rows = VBoxContainer.new()
 	_items_box.add_child(_ask_rows)
 	_add_ask = InventoryLayout.button(_items_box, "Add wanted item", _add_wanted)
@@ -190,8 +187,8 @@ func open(uid: String) -> void:
 	_error.visible = false
 	_picker.visible = false
 	_picking = -1
-	_fame_mode.set_pressed_no_signal(true)
-	_set_mode(SellOffer.PRICE_FAME)
+	_rebuild_asks()
+	_refresh_price()
 	visible = true
 	set_process(true)
 	_price.grab_focus()
@@ -231,26 +228,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if visible and event.is_action_pressed("ui_cancel"):
 		close()
 		get_viewport().set_input_as_handled()
-
-
-func _mode_button(into: Container, text: String, group: ButtonGroup, mode: int) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.toggle_mode = true
-	button.button_group = group
-	button.pressed.connect(func() -> void: _set_mode(mode))
-	into.add_child(button)
-	return button
-
-
-func _set_mode(mode: int) -> void:
-	_offer.mode = mode
-	_fame_box.visible = mode == SellOffer.PRICE_FAME
-	_items_box.visible = mode == SellOffer.PRICE_ITEMS
-	if mode == SellOffer.PRICE_ITEMS and _offer.asks.is_empty():
-		_add_wanted()
-	_refresh_price()
-	_root.reset_size()
 
 
 ## Digits only, so a price is always a whole number of fame.
@@ -308,6 +285,7 @@ func _rebuild_asks() -> void:
 		row.add_child(rarity)
 		InventoryLayout.button(row, "X", _remove_wanted.bind(i))
 	_add_ask.visible = _offer.asks.size() < SellOffer.MAX_ASKS
+	_refresh_price()
 	_root.reset_size()
 
 
