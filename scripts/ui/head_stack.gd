@@ -9,16 +9,22 @@ extends Control
 ## fading over its last half second. Chips are rebuilt only when the set
 ## changes, and the bubble is re-measured only when the line changes, with
 ## its label given the new width before the text, because an autowrapped
-## Label is measured at whatever width it has at that moment.
+## Label is measured at whatever width it has at that moment. A line that
+## names an item (ChatItemLinks) is drawn by a RichTextLabel instead, with
+## the item's sprite and its name in brackets, as in the chat log.
 
 const CHIP_SIZE := Vector2(40.0, 14.0)
 const CHIP_GAP := 2.0
 const BUBBLE_GAP := 4.0
 const BUBBLE_WRAP := 180.0
 const RELAYOUT_FRAMES := 3
+## Readable on the white bubble, where the chat log's gold is not.
+const ITEM_COLOUR := Color("8a5200")
 
 static var chip_style: LabelSettings = TagStyles.chip_label()
 static var bubble_style: LabelSettings = TagStyles.bubble_label()
+## Set by the entity overlay; without it every bubble is plain text.
+static var links: ChatItemLinks
 
 var _chips: VBoxContainer
 var _chips_key := ""
@@ -32,6 +38,8 @@ var _relayout_frames := 0
 var _chips_empty := true
 var _bubble: PanelContainer
 var _bubble_text: Label
+var _bubble_items: RichTextLabel
+var _bubble_line := ""
 
 
 func _ready() -> void:
@@ -48,6 +56,18 @@ func _ready() -> void:
 	_bubble_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_bubble_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_bubble.add_child(_bubble_text)
+	_bubble_items = RichTextLabel.new()
+	_bubble_items.bbcode_enabled = true
+	_bubble_items.fit_content = true
+	_bubble_items.scroll_active = false
+	_bubble_items.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_bubble_items.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bubble_items.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_bubble_items.add_theme_font_override("normal_font", bubble_style.font)
+	_bubble_items.add_theme_font_size_override("normal_font_size", bubble_style.font_size)
+	_bubble_items.add_theme_color_override("default_color", bubble_style.font_color)
+	_bubble_items.visible = false
+	_bubble.add_child(_bubble_items)
 	add_child(_bubble)
 
 
@@ -109,18 +129,56 @@ func _show_bubble(bottom_y: float, bubble: Dictionary) -> void:
 	if bubble.is_empty():
 		return
 	var text: String = bubble["message"]
-	if text != _bubble_text.text:
-		# A wrapping Label's minimum height is measured at the width it has
-		# NOW, and the container gives it its new width only on the next
-		# frame: at the last line's width a new line wraps a word a row and
-		# the box is drawn a screen tall for that one frame. So the label is
-		# given its width, in size as well as minimum, before the text.
-		var unwrapped := bubble_style.font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1,
-			bubble_style.font_size).x
-		var width := minf(unwrapped + 1.0, BUBBLE_WRAP)
-		_bubble_text.custom_minimum_size.x = width
-		_bubble_text.size = Vector2(width, 0.0)
-		_bubble_text.text = text
+	if text != _bubble_line:
+		_bubble_line = text
+		var pieces: Array = links.split(text) if links != null else []
+		if pieces.any(func(piece: Dictionary) -> bool: return piece.has("item_id")):
+			_show_items(pieces)
+		else:
+			_show_text(text)
 		_bubble.reset_size()
 	_bubble.modulate.a = bubble["alpha"]
 	_bubble.position = Vector2(-_bubble.size.x * 0.5, bottom_y - _bubble.size.y).round()
+
+
+func _show_text(text: String) -> void:
+	_bubble_items.visible = false
+	_bubble_text.visible = true
+	# A wrapping Label's minimum height is measured at the width it has
+	# NOW, and the container gives it its new width only on the next
+	# frame: at the last line's width a new line wraps a word a row and
+	# the box is drawn a screen tall for that one frame. So the label is
+	# given its width, in size as well as minimum, before the text.
+	var width := _width_of(text, 0.0)
+	_bubble_text.custom_minimum_size.x = width
+	_bubble_text.size = Vector2(width, 0.0)
+	_bubble_text.text = text
+
+
+## The line with its items: measured as the words plus one sprite an item, then given
+## that width before the text, for the same reason as a plain line.
+func _show_items(pieces: Array) -> void:
+	_bubble_text.visible = false
+	_bubble_text.text = ""
+	_bubble_items.visible = true
+	var words := ""
+	var sprites := 0
+	for piece in pieces:
+		if piece.has("item_id"):
+			words += "[%s]" % links.name_of(int(piece["item_id"]))
+			sprites += 1
+		else:
+			words += String(piece["text"])
+	var width := _width_of(words, sprites * ChatRow.icon_size(_bubble_items))
+	_bubble_items.custom_minimum_size.x = width
+	_bubble_items.size = Vector2(width, 0.0)
+	_bubble_items.text = ""
+	_bubble_items.push_paragraph(HORIZONTAL_ALIGNMENT_CENTER)
+	ChatRow.append_pieces(_bubble_items, links, pieces, ITEM_COLOUR)
+	_bubble_items.pop()
+
+
+func _width_of(text: String, extra: float) -> float:
+	var unwrapped := bubble_style.font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+		bubble_style.font_size).x
+	return minf(unwrapped + extra + 1.0, BUBBLE_WRAP)

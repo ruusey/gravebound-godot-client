@@ -84,6 +84,9 @@ var world_scale: Callable = func(_world: Vector2, _height: float) -> float: retu
 func setup(realm_state: RealmState, game_data: GameData = null) -> void:
 	state = realm_state
 	content = game_data
+	# Bubbles draw the items they name.
+	if game_data != null:
+		HeadStack.links = ChatItemLinks.new(game_data)
 
 
 func _ready() -> void:

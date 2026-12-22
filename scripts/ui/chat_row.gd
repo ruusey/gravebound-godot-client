@@ -58,18 +58,28 @@ func show_line(line: Dictionary) -> void:
 	# Emptying text clears the tag stack; clear() alone would bring the old text back on a redraw.
 	text = ""
 	append_text(around[0])
-	var icon := int(get_theme_font_size("normal_font_size") * 1.4)
+	append_pieces(self, links, pieces, ITEM_COLOUR)
+	append_text(around[1] if around.size() > 1 else "")
+	visible = true
+
+
+## Appends ChatItemLinks pieces to `label`: text escaped, each item as its sprite (at
+## 1.4x the label's font size) and its name in brackets in `colour`. Bubbles use it too.
+static func append_pieces(label: RichTextLabel, item_links: ChatItemLinks, pieces: Array, colour: Color) -> void:
+	var icon := icon_size(label)
 	for piece in pieces:
 		if piece.has("item_id"):
 			var item_id: int = piece["item_id"]
-			var texture := links.content.item_texture(item_id)
+			var texture := item_links.content.item_texture(item_id)
 			if texture != null:
-				add_image(texture, icon, icon)
-			append_text("[color=#%s][lb]%s][/color]" % [ITEM_COLOUR.to_html(false), escaped(links.name_of(item_id))])
+				label.add_image(texture, icon, icon)
+			label.append_text("[color=#%s][lb]%s][/color]" % [colour.to_html(false), escaped(item_links.name_of(item_id))])
 		else:
-			append_text(escaped(String(piece["text"])))
-	append_text(around[1] if around.size() > 1 else "")
-	visible = true
+			label.append_text(escaped(String(piece["text"])))
+
+
+static func icon_size(label: RichTextLabel) -> int:
+	return int(label.get_theme_font_size("normal_font_size") * 1.4)
 
 
 ## Hidden as well as emptied, so the log sits on the panel's bottom margin
