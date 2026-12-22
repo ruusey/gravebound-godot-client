@@ -179,7 +179,8 @@ func test_the_card_is_no_wider_than_its_content_allows():
 	bar._cells[1].hovered.emit(1, true)
 	await wait_process_frames(2)
 	var card := bar._tooltip
-	assert_lte(card.size.x, ItemTooltip.WIDTH + 2.0, "width %s, plus a 1px border each side" % card.size.x)
+	assert_gte(card.size.x, AbilityBar.CARD_WIDTH, "a fifth wider than an item card")
+	assert_lte(card.size.x, AbilityBar.CARD_WIDTH + 2.0, "width %s, plus a 1px border each side" % card.size.x)
 	assert_gt(card.size.y, 0.0)
 	assert_lt(card.size.y, 200.0, "height %s" % card.size.y)
 

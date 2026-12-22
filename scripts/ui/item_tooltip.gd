@@ -24,6 +24,11 @@ const EDGE := Color(0.45, 0.38, 0.55)
 ## Set by the panel that owns the card, for the viewer-dependent lines.
 var content: GameData
 var state: RealmState
+## How wide the card is; the ability bar's are wider than an item's.
+var width := WIDTH:
+	set(value):
+		width = value
+		custom_minimum_size.x = value
 
 var _lines: VBoxContainer
 
@@ -31,7 +36,7 @@ var _lines: VBoxContainer
 func _init() -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size.x = WIDTH
+	custom_minimum_size.x = width
 	var style := StyleBoxFlat.new()
 	style.bg_color = BACKGROUND
 	style.border_color = EDGE
@@ -84,7 +89,7 @@ func show_lines(lines: Array, at: Vector2) -> void:
 	for child in _lines.get_children():
 		_lines.remove_child(child)
 		child.free()
-	var line_width := float(WIDTH - 2 * PADDING)
+	var line_width := float(width - 2 * PADDING)
 	for line in lines:
 		var label := Label.new()
 		label.text = line[0]

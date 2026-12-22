@@ -10,6 +10,8 @@ extends CanvasLayer
 
 const MARGIN := 8
 const KEYS := ["", "1", "2", "3"]
+## A fifth wider than an item card, so the longer ability text sits in fewer lines.
+const CARD_WIDTH := 264
 
 var state: RealmState
 var content: GameData
@@ -57,6 +59,7 @@ func _ready() -> void:
 	_companion_cell = CompanionSummonCell.new()
 	row.add_child(_companion_cell)
 	_tooltip = ItemTooltip.new()
+	_tooltip.width = CARD_WIDTH
 	add_child(_tooltip)
 
 
