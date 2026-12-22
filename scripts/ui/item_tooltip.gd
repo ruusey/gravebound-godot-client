@@ -12,9 +12,9 @@ const RARITY_NAMES := ["Mundane", "Common", "Uncommon", "Rare", "Epic", "Legenda
 ## style.css `.it-rarity-N`.
 const RARITY_COLOURS := [Color("8a8a8a"), Color("b8b8b8"), Color("4fc85a"),
 	Color("3f8cff"), Color("b04fe0"), Color("ff9418")]
-const WIDTH := 220
+const WIDTH := 242
 const PADDING := 8
-const FONT_SIZE := 12
+const FONT_SIZE := 11
 const CURSOR_GAP := Vector2(16, 12)
 ## Near-black, so the coloured names and the body text read over any
 ## ground; the default theme's grey panel washed them out.

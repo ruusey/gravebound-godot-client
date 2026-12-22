@@ -10,7 +10,7 @@ extends CanvasLayer
 
 const MARGIN := 8
 const KEYS := ["", "1", "2", "3"]
-## A fifth wider than an item card, so the longer ability text sits in fewer lines.
+## Wider than an item card, so the longer ability text sits in fewer lines.
 const CARD_WIDTH := 264
 
 var state: RealmState
