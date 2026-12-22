@@ -40,7 +40,7 @@ const TALL_WALL_TILE := 593
 
 static func names() -> Array:
 	return ["terrain", "entities", "ysort", "bullets", "collision", "overlap",
-		"walk_left", "walk_right", "walk_up", "walk_down", "walls", "feather", "effects", "walldepth", "shadows", "attack_left", "attack_right", "attack_up", "spin", "portals", "transition", "transition_named", "damage", "damage_fading", "chat", "death", "wading", "inventory", "abilities", "potion_storage", "fame_store", "forge", "minimap", "trails", "login", "exchange_market", "wall_bands", "effects_cast", "effects_generic", "effects_holy", "effects_dark", "effects_arcane", "effects_knight", "effects_rogue", "effects_trapper", "effects_heavy", "trade", "player_hud", "party", "nearby", "item_card", "options", "options_controls", "options_graphics", "masteries", "dev_overlay", "blind", "dyes", "quests", "quest_stars", "login_delete", "login_stats", "terms", "how_to", "leaderboard", "loot_preview", "minimap_hop", "billboards", "chunk_seams", "tall_walls", "shores", "slime", "vault", "touch_phone", "quest_complete", "companions", "phone_play", "phone_bag", "phone_menu", "phone_chat", "phone_map", "phone_loot", "phone_loot_bag", "login_account", "wall_plus", "buy_fame", "buy_fame_waiting", "auto_fire", "grave", "side_column"]
+		"walk_left", "walk_right", "walk_up", "walk_down", "walls", "feather", "effects", "walldepth", "shadows", "attack_left", "attack_right", "attack_up", "spin", "portals", "transition", "transition_named", "damage", "damage_fading", "chat", "death", "wading", "inventory", "abilities", "potion_storage", "fame_store", "forge", "minimap", "trails", "login", "exchange_market", "wall_bands", "effects_cast", "effects_generic", "effects_holy", "effects_dark", "effects_arcane", "effects_knight", "effects_rogue", "effects_trapper", "effects_heavy", "trade", "player_hud", "party", "nearby", "item_card", "options", "options_controls", "options_graphics", "masteries", "dev_overlay", "blind", "dyes", "quests", "quest_stars", "login_delete", "login_menu", "login_stats", "terms", "how_to", "leaderboard", "loot_preview", "minimap_hop", "billboards", "chunk_seams", "tall_walls", "shores", "slime", "vault", "touch_phone", "quest_complete", "companions", "phone_play", "phone_bag", "phone_menu", "phone_chat", "phone_map", "phone_loot", "phone_loot_bag", "login_account", "wall_plus", "buy_fame", "buy_fame_waiting", "auto_fire", "grave", "side_column"]
 
 
 ## A second step, applied after the first rendered frame, for scenarios whose
@@ -133,7 +133,7 @@ static func apply(name: String, state: RealmState) -> void:
 		"slime": _slime(state)
 		"buy_fame", "buy_fame_waiting", "leaderboard": _entities(state)
 		# The login screen: no realm at all, the capture raises the screen itself.
-		"login", "login_dungeon", "login_overworld", "login_account", "login_delete", "login_stats", "terms", "how_to": pass
+		"login", "login_dungeon", "login_overworld", "login_account", "login_delete", "login_menu", "login_stats", "terms", "how_to": pass
 		_: push_error("unknown scenario '%s'" % name)
 
 

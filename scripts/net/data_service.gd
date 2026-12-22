@@ -111,6 +111,20 @@ func create_chest() -> Dictionary:
 	return {"success": true, "result": response["body"]}
 
 
+## A public build link for one of the account's characters; the service
+## replaces the character's last one. Returns {success, result}, the link's
+## URL on success, the reason on failure.
+func share_build(character_uuid: String) -> Dictionary:
+	if token == "" or account_guid == "":
+		return {"success": false, "result": "not signed in"}
+	var response := await send(HTTPClient.METHOD_POST,
+		"/data/account/%s/character/%s/share" % [account_guid, character_uuid.uri_encode()], "", true)
+	if not response["ok"]:
+		return {"success": false, "result": response["error"]}
+	var url: String = str(response["body"].get("url", "")) if response["body"] is Dictionary else ""
+	return {"success": url != "", "result": url if url != "" else "no link came back"}
+
+
 ## Adds a character of `class_id` to the account, as both references do:
 ## one POST with the class as a query parameter and no body. The reply is
 ## the whole account, so the result on success is its character list and

@@ -26,6 +26,7 @@ const STACK_BELOW_PX := 720.0
 var picker: CharacterPicker
 var play_button: Button
 var deleter: CharacterDeleter
+var menu: CharacterMenu
 var creator: CharacterCreator
 var stats_card: CharacterStatsCard
 
@@ -86,10 +87,20 @@ func _ready() -> void:
 	deleter.deleted.connect(_on_deleted)
 	deleter.failed.connect(func(reason: String) -> void:
 		status_changed.emit(tr("Could not delete the character: %s") % reason, true))
-	actions.add_child(deleter)
+	# Delete shares its row with the picked character's "..." menu.
+	var delete_row: BoxContainer = actions if PhoneLayout.on else HBoxContainer.new()
+	if delete_row != actions:
+		delete_row.add_theme_constant_override("separation", 8)
+		actions.add_child(delete_row)
+	delete_row.add_child(deleter)
+	deleter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	deleter.delete_button.pressed.connect(ask_delete)
+	menu = CharacterMenu.new()
+	menu.visible = false
+	menu.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	menu.share_requested.connect(share_build)
+	delete_row.add_child(menu)
 	if PhoneLayout.on:
-		deleter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		deleter.question.visibility_changed.connect(func() -> void:
 			play_button.visible = not deleter.is_asking() and picker.alive_count() > 0)
 	# A question asked about one character is put away when the pick moves.
@@ -224,10 +235,26 @@ func play() -> void:
 func _offer_delete() -> void:
 	deleter.cancel()
 	deleter.visible = not picker.selected().is_empty()
+	menu.visible = deleter.visible
 
 
 func ask_delete() -> void:
 	deleter.ask(picker.selected())
+
+
+## A public link to the picked character's build, put on the clipboard. Sharing
+## again makes a new link and ends the old one.
+func share_build() -> void:
+	var character := picker.selected()
+	if character.is_empty() or data_service == null:
+		return
+	status_changed.emit(tr("Making a build link ..."), false)
+	var result := await data_service.share_build(str(character.get("characterUuid", "")))
+	if not result["success"]:
+		status_changed.emit(tr("Could not share the build: %s") % result["result"], true)
+		return
+	DisplayServer.clipboard_set(result["result"])
+	status_changed.emit(tr("Build link copied: %s") % result["result"], false)
 
 
 func _on_deleted(characters: Array) -> void:
