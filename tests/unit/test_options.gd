@@ -210,6 +210,20 @@ func test_dragging_the_slider_shows_the_number_and_applies_only_on_letting_go():
 	assert_eq(settings.ui_scale, 2.5, "applied when let go")
 
 
+func test_the_ui_scale_moves_in_twentieths_and_the_world_in_quarters():
+	var settings := GameSettings.new()
+	var ui := ScaleRow.new(settings)
+	add_child_autofree(ui)
+	ui.slider.value = 1.1
+	assert_eq(settings.ui_scale, 1.1, "between 1x and 1.25x")
+	assert_eq(ui.value_label.text, "1.1x")
+	ui.slider.value = 1.05
+	assert_eq(settings.ui_scale, 1.05)
+	var world := ScaleRow.new(settings, ScaleRow.WORLD)
+	add_child_autofree(world)
+	assert_eq(world.slider.step, 0.25)
+
+
 func test_the_camera_speed_row_shows_only_in_the_25d_view_and_keeps_a_choice():
 	var settings := GameSettings.new()
 	settings.load_from(PATH)

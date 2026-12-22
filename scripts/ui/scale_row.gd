@@ -1,8 +1,8 @@
 class_name ScaleRow
 extends VBoxContainer
 
-## "UI scale" and "World zoom" in the options, one row each: a slider a
-## quarter at a time, what the screen is drawn at now beside the heading --
+## "UI scale" and "World zoom" in the options, one row each: a slider (the UI
+## a twentieth at a time, the world a quarter), what the screen is drawn at now beside the heading --
 ## "1.75x (auto)" until the player chooses, "2.25x" after -- and Auto to
 ## hand it back to DisplayScale. The two are independent: the UI scale is
 ## the canvas's, and the camera cancels it so the world keeps its own.
@@ -12,10 +12,9 @@ extends VBoxContainer
 
 const UI := "ui_scale"
 const WORLD := "world_zoom"
-const STEP := 0.25
-## Setting -> [heading, least, most]. The world stops at 1x: below it a
+## Setting -> [heading, least, most, step]. The world stops at 1x: below it a
 ## phone's screen shows more ground than the server streams around you.
-const KINDS := {UI: ["UI scale", 1.0, 3.0], WORLD: ["World zoom", 1.0, 4.0]}
+const KINDS := {UI: ["UI scale", 1.0, 3.0, 0.05], WORLD: ["World zoom", 1.0, 4.0, 0.25]}
 
 var settings: GameSettings
 var setting := UI
@@ -46,7 +45,7 @@ func _init(game_settings: GameSettings, which := UI) -> void:
 	slider = HSlider.new()
 	slider.min_value = KINDS[setting][1]
 	slider.max_value = KINDS[setting][2]
-	slider.step = STEP
+	slider.step = KINDS[setting][3]
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	# The default track is a dark hairline on a dark panel: give it a body.
