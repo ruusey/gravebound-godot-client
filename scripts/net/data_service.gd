@@ -111,13 +111,13 @@ func create_chest() -> Dictionary:
 	return {"success": true, "result": response["body"]}
 
 
-## A public build link for one of the account's characters; the service
-## replaces the character's last one. Returns {success, result}, the link's
-## URL on success, the reason on failure.
-func share_build(character_uuid: String) -> Dictionary:
+## A public build link for one of the account's characters: `fresh` makes a
+## new one in place of its last, otherwise the one it has (made if none).
+## Returns {success, result}, the link's URL on success, the reason on failure.
+func share_build(character_uuid: String, fresh := true) -> Dictionary:
 	if token == "" or account_guid == "":
 		return {"success": false, "result": "not signed in"}
-	var response := await send(HTTPClient.METHOD_POST,
+	var response := await send(HTTPClient.METHOD_POST if fresh else HTTPClient.METHOD_GET,
 		"/data/account/%s/character/%s/share" % [account_guid, character_uuid.uri_encode()], "", true)
 	if not response["ok"]:
 		return {"success": false, "result": response["error"]}

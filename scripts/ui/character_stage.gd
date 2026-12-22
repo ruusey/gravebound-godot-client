@@ -98,7 +98,8 @@ func _ready() -> void:
 	menu = CharacterMenu.new()
 	menu.visible = false
 	menu.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	menu.share_requested.connect(share_build)
+	menu.copy_requested.connect(share_build)
+	menu.open_requested.connect(open_build)
 	delete_row.add_child(menu)
 	if PhoneLayout.on:
 		deleter.question.visibility_changed.connect(func() -> void:
@@ -242,19 +243,38 @@ func ask_delete() -> void:
 	deleter.ask(picker.selected())
 
 
-## A public link to the picked character's build, put on the clipboard. Sharing
-## again makes a new link and ends the old one.
+## A new public link to the picked character's build, put on the clipboard;
+## the character's old link ends.
 func share_build() -> void:
+	var url := await _build_link(true)
+	if url == "":
+		return
+	DisplayServer.clipboard_set(url)
+	status_changed.emit(tr("Build link copied: %s") % url, false)
+
+
+## The picked character's build page in a new tab: its current link, so one
+## already given out keeps working.
+func open_build() -> void:
+	var url := await _build_link(false)
+	if url == "":
+		return
+	if FamePurchasePanel.open_external(url):
+		status_changed.emit(tr("Build page opened: %s") % url, false)
+	else:
+		status_changed.emit(tr("The browser blocked the new tab: %s") % url, true)
+
+
+func _build_link(fresh: bool) -> String:
 	var character := picker.selected()
 	if character.is_empty() or data_service == null:
-		return
-	status_changed.emit(tr("Making a build link ..."), false)
-	var result := await data_service.share_build(str(character.get("characterUuid", "")))
+		return ""
+	status_changed.emit(tr("Getting the build link ..."), false)
+	var result := await data_service.share_build(str(character.get("characterUuid", "")), fresh)
 	if not result["success"]:
 		status_changed.emit(tr("Could not share the build: %s") % result["result"], true)
-		return
-	DisplayServer.clipboard_set(result["result"])
-	status_changed.emit(tr("Build link copied: %s") % result["result"], false)
+		return ""
+	return result["result"]
 
 
 func _on_deleted(characters: Array) -> void:

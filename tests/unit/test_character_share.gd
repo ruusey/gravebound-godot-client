@@ -1,7 +1,7 @@
 extends GutTest
 
-## The character screen's "..." menu: Share character build asks the data
-## service for the picked character's link and copies it.
+## The character screen's "..." menu: Copy build link makes the picked
+## character a new link and copies it; Open build page asks for its current one.
 
 var screen: LoginScreen
 var service: DataService
@@ -41,7 +41,8 @@ func test_the_menu_is_offered_for_a_living_pick_only():
 	var stage := await _sign_in(LIVING + [
 		{"characterUuid": "c3", "characterClass": 0, "stats": {}, "deleted": "2026-01-01T00:00:00Z"}])
 	assert_true(stage.menu.visible)
-	assert_eq(stage.menu.get_popup().get_item_text(0), "Share character build")
+	assert_eq(stage.menu.get_popup().get_item_text(0), "Copy build link")
+	assert_eq(stage.menu.get_popup().get_item_text(1), "Open build page")
 	stage.picker.tabs.current_tab = CharacterPicker.GRAVEYARD
 	assert_false(stage.menu.visible, "the dead have no build to share")
 
@@ -57,6 +58,17 @@ func test_share_asks_for_the_picked_characters_link():
 	assert_eq(sent[0]["method"], HTTPClient.METHOD_POST)
 	assert_string_ends_with(sent[0]["url"], "/data/account/g/character/%s/share" % stage.picker.selected()["characterUuid"])
 	assert_eq(screen._status.text, "Build link copied: https://grave-bound.com/build/abc")
+
+
+func test_open_asks_for_the_current_link():
+	var stage := await _sign_in(LIVING)
+	var before := backend.requests.size()
+	backend.push_json(200, {"code": "abc", "url": "https://grave-bound.com/build/abc"})
+	await stage._build_link(false)
+	var sent: Array = backend.requests.slice(before)
+	assert_eq(sent.size(), 1)
+	assert_eq(sent[0]["method"], HTTPClient.METHOD_GET, "a GET leaves the character's link as it is")
+	assert_string_ends_with(sent[0]["url"], "/share")
 
 
 func test_a_refused_share_says_why():
