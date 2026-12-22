@@ -64,7 +64,8 @@ func show_line(line: Dictionary) -> void:
 
 
 ## Appends ChatItemLinks pieces to `label`: text escaped, each item as its sprite (at
-## 1.4x the label's font size) and its name in brackets in `colour`. Bubbles use it too.
+## 1.4x the label's font size), a gap, and its name in brackets in `colour`. Bubbles use
+## it too. The gap is an empty image, not a space, which the pixel font trims to nothing.
 static func append_pieces(label: RichTextLabel, item_links: ChatItemLinks, pieces: Array, colour: Color) -> void:
 	var icon := icon_size(label)
 	for piece in pieces:
@@ -73,6 +74,7 @@ static func append_pieces(label: RichTextLabel, item_links: ChatItemLinks, piece
 			var texture := item_links.content.item_texture(item_id)
 			if texture != null:
 				label.add_image(texture, icon, icon)
+				label.add_image(_gap(), gap_size(label), 1)
 			label.append_text("[color=#%s][lb]%s][/color]" % [colour.to_html(false), escaped(item_links.name_of(item_id))])
 		else:
 			label.append_text(escaped(String(piece["text"])))
@@ -80,6 +82,22 @@ static func append_pieces(label: RichTextLabel, item_links: ChatItemLinks, piece
 
 static func icon_size(label: RichTextLabel) -> int:
 	return int(label.get_theme_font_size("normal_font_size") * 1.4)
+
+
+## Between an item's sprite and its bracket: a quarter of the sprite, at least 3px.
+static func gap_size(label: RichTextLabel) -> int:
+	return maxi(3, icon_size(label) / 4)
+
+
+static var _gap_texture: ImageTexture
+
+
+static func _gap() -> ImageTexture:
+	if _gap_texture == null:
+		var blank := Image.create(1, 1, false, Image.FORMAT_RGBA8)
+		blank.fill(Color(0, 0, 0, 0))
+		_gap_texture = ImageTexture.create_from_image(blank)
+	return _gap_texture
 
 
 ## Hidden as well as emptied, so the log sits on the panel's bottom margin

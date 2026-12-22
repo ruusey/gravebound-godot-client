@@ -25,7 +25,7 @@ func test_a_line_naming_an_item_shows_its_sprite_and_name():
 	_say("wts short bow 5k")
 	assert_true(stack._bubble_items.visible)
 	assert_false(stack._bubble_text.visible)
-	assert_eq(stack._bubble_items.get_parsed_text(), "wts  [Short Bow] 5k", "one character for the sprite")
+	assert_eq(stack._bubble_items.get_parsed_text(), "wts   [Short Bow] 5k", "a character each for the sprite and the gap")
 
 
 func test_a_plain_line_stays_a_plain_label():

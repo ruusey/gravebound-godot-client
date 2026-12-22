@@ -169,7 +169,7 @@ func _show_items(pieces: Array) -> void:
 			sprites += 1
 		else:
 			words += String(piece["text"])
-	var width := _width_of(words, sprites * ChatRow.icon_size(_bubble_items))
+	var width := _width_of(words, sprites * (ChatRow.icon_size(_bubble_items) + ChatRow.gap_size(_bubble_items)))
 	_bubble_items.custom_minimum_size.x = width
 	_bubble_items.size = Vector2(width, 0.0)
 	_bubble_items.text = ""

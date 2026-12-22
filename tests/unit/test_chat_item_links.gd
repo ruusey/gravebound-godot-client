@@ -58,7 +58,7 @@ func test_a_row_draws_the_item_by_name_in_brackets():
 	add_child_autofree(row)
 	row.show_line({"from": "Mira", "to": "", "message": "wts short bow 5k"})
 	# The sprite stands in the parsed text as one character before the name.
-	assert_eq(row.get_parsed_text(), "[Mira]: wts  [Short Bow] 5k")
+	assert_eq(row.get_parsed_text(), "[Mira]: wts   [Short Bow] 5k")
 
 
 func test_a_row_without_items_is_the_plain_markup():
@@ -75,4 +75,11 @@ func test_a_typed_tag_beside_an_item_stays_text():
 	row.links = links
 	add_child_autofree(row)
 	row.show_line({"from": "Mira", "to": "", "message": "[color=red]Short Bow"})
-	assert_eq(row.get_parsed_text(), "[Mira]: [color=red] [Short Bow]")
+	assert_eq(row.get_parsed_text(), "[Mira]: [color=red]  [Short Bow]")
+
+
+func test_the_gap_after_the_sprite_scales_with_the_text():
+	var row := ChatRow.new(300.0)
+	add_child_autofree(row)
+	assert_eq(ChatRow.gap_size(row), maxi(3, ChatRow.icon_size(row) / 4))
+	assert_gte(ChatRow.gap_size(row), 3)
