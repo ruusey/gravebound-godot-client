@@ -14,6 +14,11 @@ extends CanvasLayer
 ##
 ## One row per line (ChatRow) rather than one label for all of them: a SYSTEM
 ## line and a player line are different colours, and a long line wraps.
+##
+## On a desktop the open log has a grip on its top-right corner (ResizeGrip):
+## dragging it sets the width and the open height, the tail keeping its share
+## of that height, and the size is kept in the settings (chat_size). A
+## double-click on the grip goes back to the default size.
 
 ## Tail height (rows) when collapsed, and the viewport height when expanded. The
 ## expanded viewport is also capped to a fraction of the screen so it never runs
@@ -37,6 +42,10 @@ const PHONE_MIN_WIDTH := 200.0
 ## and comes back with the next, or when opened.
 const FADE_AFTER_MS := 3000
 const FADE_MS := 600
+## How small and how big the grip can make the log on a desktop.
+const MIN_WIDTH := 240.0
+const MIN_EXPANDED_LINES := 6
+const MAX_SCREEN_FRACTION := 0.85
 
 var state: RealmState
 var actions: ChatActions
@@ -69,6 +78,10 @@ var avoid: Callable = func() -> Array: return []
 ## The log's left edge and width when nothing covers it.
 var _home_left := float(MARGIN)
 var _width := float(WIDTH - MARGIN)
+## The open log's height on a desktop; the grip changes it.
+var _expanded_height := float(EXPANDED_LINES * ROW_HEIGHT)
+var grip: ResizeGrip
+var _size_at_press := Vector2.ZERO
 ## When the log last changed, for the phone's fade.
 var _said_at_ms := 0
 
@@ -85,6 +98,10 @@ func _ready() -> void:
 	if PhoneLayout.on:
 		_home_left = PhoneLayout.MARGIN
 		_width = PhoneLayout.CHAT_WIDTH
+	elif state != null and state.settings != null:
+		var size := sized(state.settings.chat_size)
+		_width = size.x
+		_expanded_height = size.y
 	_box = VBoxContainer.new()
 	# Pinned by its bottom edge, growing upward: the log sits on the margin and
 	# the input row, when shown, lifts it by its own height.
@@ -132,6 +149,13 @@ func _ready() -> void:
 	# hides itself until there is a player to have a chat.
 	fold.chip.visible = false
 	_scroll.visible = not _folded()
+	grip = ResizeGrip.new()
+	grip.visible = false
+	grip.pressed.connect(func() -> void: _size_at_press = Vector2(_width, _expanded_height))
+	grip.dragged.connect(_on_grip_dragged)
+	grip.released.connect(_keep_size)
+	grip.reset.connect(_reset_size)
+	add_child(grip)
 	TouchFrame.adopt(self)
 
 
@@ -162,7 +186,35 @@ func is_typing() -> bool:
 ## was touched. Collapsing back to the tail the instant the mouse leaves is
 ## deliberate: the log is an overlay on the world, not a window to park open.
 func _is_expanded() -> bool:
-	return _hovering or _input.is_open() or _touch_open
+	return _hovering or _input.is_open() or _touch_open or grip.dragging or grip.hovered()
+
+
+## A dragged size (width, open height), the default for any part that is zero.
+static func sized(size: Vector2) -> Vector2:
+	return Vector2(size.x if size.x > 0.0 else float(WIDTH - MARGIN),
+		size.y if size.y > 0.0 else float(EXPANDED_LINES * ROW_HEIGHT))
+
+
+## The grip moved `moved` from where it was pressed: wider to the right, taller upward.
+func _on_grip_dragged(moved: Vector2) -> void:
+	var view := TouchScale.view_size(_box)
+	var width := clampf(_size_at_press.x + moved.x, MIN_WIDTH, maxf(MIN_WIDTH, view.x - _box.offset_left - MARGIN))
+	_expanded_height = clampf(_size_at_press.y - moved.y, MIN_EXPANDED_LINES * ROW_HEIGHT,
+		maxf(MIN_EXPANDED_LINES * ROW_HEIGHT, tallest()))
+	_set_width(width)
+
+
+func _keep_size() -> void:
+	if state != null and state.settings != null:
+		state.settings.set_chat_size(Vector2(_width, _expanded_height))
+
+
+func _reset_size() -> void:
+	var size := sized(Vector2.ZERO)
+	_expanded_height = size.y
+	_set_width(size.x)
+	if state != null and state.settings != null:
+		state.settings.set_chat_size(Vector2.ZERO)
 
 
 func _on_scroll_input(event: InputEvent) -> void:
@@ -273,14 +325,19 @@ func _process(_delta: float) -> void:
 		return
 
 	var expanded := _is_expanded()
+	grip.visible = expanded and not PhoneLayout.on and not _folded() and state.local.is_present()
+	if grip.visible:
+		grip.position = Vector2(_box.offset_left + _width - ResizeGrip.SIDE,
+			_scroll.get_global_rect().position.y - ResizeGrip.SIDE - 2.0)
 	# Height: compact tail, or expanded viewport capped to a slice of the screen.
 	var want_h := _lines() * _row_height()
-	if expanded:
-		var cap := TouchScale.view_size(_box).y * EXPANDED_SCREEN_FRACTION
+	if expanded and not PhoneLayout.on:
+		want_h = minf(_expanded_height, tallest())
+	elif expanded:
 		# Never up over a phone's vitals, however high the log has risen.
-		if PhoneLayout.on:
-			var under := TouchScale.view_size(_box).y + _box.offset_bottom - PhoneLayout.vitals_bottom
-			cap = minf(cap, under - INPUT_ROW - PhoneLayout.GAP * 2.0)
+		var under := TouchScale.view_size(_box).y + _box.offset_bottom - PhoneLayout.vitals_bottom
+		var cap := minf(TouchScale.view_size(_box).y * EXPANDED_SCREEN_FRACTION,
+			under - INPUT_ROW - PhoneLayout.GAP * 2.0)
 		want_h = minf(EXPANDED_LINES * _row_height(), cap)
 	if not is_equal_approx(_scroll.custom_minimum_size.y, want_h):
 		_scroll.custom_minimum_size.y = want_h
@@ -342,8 +399,16 @@ func _folded() -> bool:
 	return fold.folded and not PhoneLayout.on
 
 
+## The most the open log stands on a desktop, its input row included.
+func tallest() -> float:
+	return TouchScale.view_size(_box).y * MAX_SCREEN_FRACTION - INPUT_ROW
+
+
+## The tail's rows: on a desktop the default tail's share of the open height.
 func _lines() -> int:
-	return PhoneLayout.CHAT_LINES if PhoneLayout.on else COMPACT_LINES
+	if PhoneLayout.on:
+		return PhoneLayout.CHAT_LINES
+	return maxi(3, roundi(_expanded_height / ROW_HEIGHT * COMPACT_LINES / EXPANDED_LINES))
 
 
 func _row_height() -> float:

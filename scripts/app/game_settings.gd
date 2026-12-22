@@ -88,6 +88,8 @@ var sound_volume := 0.5
 ## automatic (DisplayScale); ScaleRow names them by these keys.
 var ui_scale := 0.0
 var world_zoom := 0.0
+## The desktop chat's width and open height, dragged by its corner; zero for the default.
+var chat_size := Vector2.ZERO
 ## How fast the 2.5D camera turns, as a multiple of its default rate (OrbitSpeedRow).
 var orbit_speed := 1.0
 ## The language the player picked; "" until they pick one, which follows Steam or the system.
@@ -145,6 +147,8 @@ func load_from(file_path: String) -> void:
 		world_zoom = float(file.get_value(SECTION, "world_zoom", 0.0))
 		sound_volume = float(file.get_value(SECTION, "sound_volume", sound_volume))
 		orbit_speed = float(file.get_value(SECTION, "orbit_speed", orbit_speed))
+		chat_size = Vector2(float(file.get_value(SECTION, "chat_width", 0.0)),
+			float(file.get_value(SECTION, "chat_height", 0.0)))
 		language = String(file.get_value(SECTION, "language", ""))
 		for action in file.get_section_keys(KEYS) if file.has_section(KEYS) else []:
 			keys[action] = int(file.get_value(KEYS, action, 0))
@@ -166,6 +170,8 @@ func save() -> void:
 	file.set_value(SECTION, "world_zoom", world_zoom)
 	file.set_value(SECTION, "sound_volume", sound_volume)
 	file.set_value(SECTION, "orbit_speed", orbit_speed)
+	file.set_value(SECTION, "chat_width", chat_size.x)
+	file.set_value(SECTION, "chat_height", chat_size.y)
 	file.set_value(SECTION, "language", language)
 	var keys := KeyBindings.custom()
 	for action in keys:
@@ -245,6 +251,15 @@ func set_orbit_speed(speed: float) -> void:
 	if is_equal_approx(speed, orbit_speed):
 		return
 	orbit_speed = speed
+	save()
+	changed.emit()
+
+
+## The chat's dragged size, or zero to go back to the default; kept for next time.
+func set_chat_size(size: Vector2) -> void:
+	if size.is_equal_approx(chat_size):
+		return
+	chat_size = size
 	save()
 	changed.emit()
 
