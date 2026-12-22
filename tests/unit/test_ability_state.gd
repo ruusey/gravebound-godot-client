@@ -87,6 +87,23 @@ func test_a_reset_lifts_the_lockout_between_casts():
 	assert_eq(state.abilities.global_until, now + 1000, "a refund that leaves more time keeps it")
 
 
+func test_the_passive_slot_starts_the_passives_cooldown():
+	state.apply_packet("AbilityCooldownPacket", {"slot": AbilityState.PASSIVE_SLOT, "remainingMs": 60000})
+	assert_almost_eq(state.abilities.passive_cooldown_fraction(), 1.0, 0.001)
+	now += 15000
+	assert_almost_eq(state.abilities.passive_cooldown_fraction(), 0.75, 0.001)
+	now += 45000
+	assert_eq(state.abilities.passive_cooldown_fraction(), 0.0)
+	for slot in AbilityState.SLOTS:
+		assert_false(state.abilities.on_cooldown(slot), "the hotbar is untouched")
+
+
+func test_clear_ends_the_passives_cooldown():
+	state.apply_packet("AbilityCooldownPacket", {"slot": AbilityState.PASSIVE_SLOT, "remainingMs": 60000})
+	state.abilities.clear()
+	assert_eq(state.abilities.passive_cooldown_fraction(), 0.0)
+
+
 # --- casts -------------------------------------------------------------------
 
 func test_a_cast_start_is_tracked_and_a_remote_caster_swings():

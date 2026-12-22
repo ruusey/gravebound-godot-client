@@ -69,6 +69,7 @@ func _process(_delta: float) -> void:
 	if key != _drawn:
 		refresh()
 	var silenced := LocalPlayer.SILENCED in state.local.effects
+	_cells[0].set_cooldown(state.abilities.passive_cooldown_fraction())
 	for slot in AbilityCatalog.SLOTS:
 		_cells[slot + 1].set_cooldown(state.abilities.cooldown_fraction(slot))
 		var on: bool = state.abilities.toggled[slot]

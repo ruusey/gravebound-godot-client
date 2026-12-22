@@ -114,6 +114,18 @@ func test_the_shade_follows_the_cooldown():
 	assert_almost_eq(bar._cells[1]._shade.anchor_top, 0.75, 0.001)
 
 
+func test_the_passive_cell_shades_while_the_passive_cools_down():
+	_enter()
+	bar._process(0.0)
+	assert_almost_eq(bar._cells[0]._shade.anchor_top, 1.0, 0.001, "nothing cooling")
+	state.apply_packet("AbilityCooldownPacket", {"slot": AbilityState.PASSIVE_SLOT, "remainingMs": 60000})
+	bar._process(0.0)
+	assert_almost_eq(bar._cells[0]._shade.anchor_top, 0.0, 0.001, "fully shaded")
+	now += 30000
+	bar._process(0.0)
+	assert_almost_eq(bar._cells[0]._shade.anchor_top, 0.5, 0.001)
+
+
 func test_silence_greys_and_shades_every_ability():
 	_enter()
 	state.local.effects = [LocalPlayer.SILENCED]

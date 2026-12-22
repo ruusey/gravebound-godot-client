@@ -11,6 +11,8 @@ extends RefCounted
 ## its overlay before sending.
 
 const SLOTS := 4
+## The slot an AbilityCooldownPacket gives the class passive's cooldown.
+const PASSIVE_SLOT := 4
 ## The two persistent-refresh effects (blade orbit, blade blender): the
 ## server re-sends one every ~250ms while it runs, and only the newest of
 ## each may draw, or they stack at different phases and jitter.
@@ -28,6 +30,9 @@ var invested: Array = [0, 0, 0, 0]
 var version := 0
 var cooldown_until: Array = [0, 0, 0, 0]
 var cooldown_total: Array = [0, 0, 0, 0]
+## The class passive's cooldown, started by the server when the passive fires.
+var passive_until := 0
+var passive_total := 0
 ## Which slots hold a toggle ability that is switched on, from AbilityTogglePacket.
 var toggled: Array = [false, false, false, false]
 var global_until := 0
@@ -59,6 +64,8 @@ func clear() -> void:
 	invested = [0, 0, 0, 0]
 	cooldown_until = [0, 0, 0, 0]
 	cooldown_total = [0, 0, 0, 0]
+	passive_until = 0
+	passive_total = 0
 	toggled = [false, false, false, false]
 	global_until = 0
 	shields.clear()
@@ -177,9 +184,13 @@ func start_cooldown(slot: int, duration_ms: int) -> void:
 ## The server changed a cooldown after the cast (a Duel won early, a cast
 ## refunded, a kill reset): what is left of it, keeping its full length for
 ## the shade. The lockout between casts ends no later than the slot does, so
-## a reset ability can go again at once.
+## a reset ability can go again at once. The passive's slot starts its whole cooldown.
 func apply_cooldown(data: Dictionary) -> void:
 	var slot := int(data.get("slot", -1))
+	if slot == PASSIVE_SLOT:
+		passive_total = int(data.get("remainingMs", 0))
+		passive_until = now() + passive_total
+		return
 	if slot < 0 or slot >= cooldown_until.size():
 		return
 	cooldown_until[slot] = now() + int(data.get("remainingMs", 0))
@@ -208,6 +219,12 @@ func on_cooldown(slot: int) -> bool:
 
 
 ## What is left of a cooldown, 1 at the start and 0 once it has run.
+func passive_cooldown_fraction() -> float:
+	if passive_total <= 0:
+		return 0.0
+	return clampf(float(passive_until - now()) / float(passive_total), 0.0, 1.0)
+
+
 func cooldown_fraction(slot: int) -> float:
 	if cooldown_total[slot] <= 0:
 		return 0.0
