@@ -158,3 +158,4 @@ func _on_disconnected(reason: String) -> void:
 		return
 	login_screen.visible = true
 	login_screen.set_status(tr("Disconnected: %s") % tr(reason), true)
+	login_screen.refresh_characters()

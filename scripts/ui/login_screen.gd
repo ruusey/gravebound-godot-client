@@ -430,6 +430,23 @@ func return_after_death() -> void:
 	_listed(got)
 
 
+## Back from a game to the characters already listed: lists them again, the one just
+## played now first, under the status already showing. A failure keeps the old list.
+func refresh_characters() -> void:
+	if data_service == null or not _stage.visible:
+		return
+	var session := data_service.token
+	var got: Dictionary = await AccountSignIn.characters(data_service)
+	# They may have started another game or signed out while it loaded.
+	if not got["success"] or not visible or not _stage.visible or data_service.token != session:
+		return
+	var said := _status.text
+	var colour := _status.get_theme_color("font_color")
+	_stage.show_account(got["characters"])
+	_status.text = said
+	_status.add_theme_color_override("font_color", colour)
+
+
 ## `steam_session` is the data service's answer when Steam signed in: then nothing
 ## is kept for the next launch, which signs in through Steam again.
 func _listed(got: Dictionary, steam_session := {}) -> void:

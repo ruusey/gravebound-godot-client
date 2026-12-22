@@ -132,6 +132,23 @@ func test_after_a_death_the_account_comes_back_without_signing_in_again():
 	assert_string_contains(screen._status.text, "Pick a character")
 
 
+func test_leaving_a_game_lists_the_character_just_played_first():
+	await _sign_in([
+		{"characterUuid": "c1", "characterClass": 0, "lastPlayed": "2026-12-20T10:00:00.000+00:00"},
+		{"characterUuid": "c2", "characterClass": 2, "lastPlayed": "2026-12-19T10:00:00.000+00:00"}])
+	assert_eq(screen._stage.picker.selected()["characterUuid"], "c1")
+	screen.set_status("Disconnected: left", true)
+	backend.push_json(200, {"characters": [
+		{"characterUuid": "c1", "characterClass": 0, "lastPlayed": "2026-12-20T10:00:00.000+00:00"},
+		{"characterUuid": "c2", "characterClass": 2, "lastPlayed": "2026-12-21T10:00:00.000+00:00"}]})
+	await screen.refresh_characters()
+	assert_eq(screen._stage.picker.selected()["characterUuid"], "c2")
+	assert_eq(screen._status.text, "Disconnected: left", "the reason still shows")
+	backend.push_json(500, {})
+	await screen.refresh_characters()
+	assert_eq(screen._stage.picker.alive_count(), 2, "a failed refresh keeps the list")
+
+
 func test_after_a_death_a_lost_session_falls_back_to_signing_in():
 	await _sign_in([{"characterUuid": "c1", "characterClass": 2, "stats": {"classId": 2}}])
 	backend.push_json(401, {"reason": "expired"})
