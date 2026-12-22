@@ -2,8 +2,8 @@ class_name PartyPanel
 extends CanvasLayer
 
 ## The party you are in: the web client's party section, in Godot's own
-## controls, down the left side: at the top, or under the diagnostics
-## while /debug has them up.
+## controls, at the top of the side column (`left`: beside the bag on a
+## desktop), or under the diagnostics while /debug has them up.
 ##
 ## A heading with the count out of four and a Leave button, then a row
 ## per teammate (PartyRow) -- never yourself, as neither reference lists
@@ -95,7 +95,9 @@ func _process(_delta: float) -> void:
 		_shape = ""
 		return
 	_root.offset_top = top()
-	fold.place(Vector2(PhoneLayout.chip_x(MARGIN + WIDTH, fold.chip.size.x, fold.folded), top() + 2.0))
+	_root.offset_left = left.call()
+	_root.offset_right = _root.offset_left + WIDTH
+	fold.place(Vector2(PhoneLayout.chip_x(_root.offset_right, fold.chip.size.x, fold.folded), top() + 2.0))
 	# The synthetic AI-companion party (partyId == your own id) can't be "left" —
 	# hide the button there so it doesn't read as broken.
 	_leave.visible = state.party.party_id != state.local.id
@@ -116,6 +118,18 @@ func height() -> float:
 
 ## Where the row of Bag, Menu and Chat ends; the column starts under it.
 var buttons_bottom: Callable = func() -> float: return 0.0
+## The side column's left edge, which the nearby list shares.
+var left: Callable = func() -> float: return float(MARGIN)
+
+
+## The side column's right edge.
+func right() -> float:
+	return _root.offset_right
+
+
+## The screen the open list covers, in the panels' points; empty when hidden or folded.
+func covered() -> Rect2:
+	return _root.get_global_rect() if visible and _root.visible else Rect2()
 
 
 ## Where the left column starts: under the buttons, or under the diagnostics.
@@ -206,7 +220,7 @@ func _show_inspect(player_id: int, row: Control) -> void:
 		"stats": member.get("stats", {}),
 		"equipment": member.get("equipment", []),
 	})
-	_inspect.show_at(Vector2(MARGIN + WIDTH + 8, row.global_position.y))
+	_inspect.show_at(Vector2(_root.offset_right + 8, row.global_position.y))
 
 
 func captures_mouse() -> bool:

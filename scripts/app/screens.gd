@@ -163,8 +163,7 @@ func build(state: RealmState, game_data: GameData, client: GraveBoundClient,
 	nearby = NearbyPanel.new()
 	nearby.setup(state, game_data, trade_actions, party_actions, chat_actions, guild_actions, party, social_actions)
 	add_child(nearby)
-	inventory.below = nearby.bottom
-	chat.avoid = inventory.covered
+	SideColumn.link(inventory, party, nearby, loot, chat)
 	touch = TouchControls.new()
 	touch.setup(state, caster, game_data, inventory, options, abilities)
 	add_child(touch)

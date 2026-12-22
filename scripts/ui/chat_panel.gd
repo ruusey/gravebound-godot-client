@@ -62,9 +62,10 @@ var _user_scrolled := false
 var _collapsed_at_ms := -1
 ## The chip that folds the log to its name; the input line stays.
 var fold: PanelFold
-## The screen another panel covers (empty for none): the log steps right of it
-## rather than drawing over it -- the open bag reaches this corner on a phone.
-var avoid: Callable = func() -> Rect2: return Rect2()
+## The screens other panels cover (Rect2s, empty for none): the log steps right of
+## them rather than drawing over them -- the open bag reaches this corner on a phone,
+## the bag and the side column beside it on a short desktop window.
+var avoid: Callable = func() -> Array: return []
 ## The log's left edge and width when nothing covers it.
 var _home_left := float(MARGIN)
 var _width := float(WIDTH - MARGIN)
@@ -236,13 +237,19 @@ func _set_width(width: float) -> void:
 
 ## Step the log right of `covered` when its home corner, chip included, would
 ## sit under it; back home when it is clear.
-func _clear_of(covered: Rect2) -> void:
+func _clear_of(covered: Array) -> void:
 	var box := _box.get_global_rect()
-	var home := Rect2(_home_left, box.position.y - PanelFold.CHIP_HEIGHT - 2.0,
+	var spot := Rect2(_home_left, box.position.y - PanelFold.CHIP_HEIGHT - 2.0,
 		_width, box.size.y + PanelFold.CHIP_HEIGHT + 2.0)
-	var left := _home_left
-	if covered.has_area() and covered.intersects(home):
-		left = covered.end.x + MARGIN
+	# Stepping right of one panel can land on the next one over.
+	var moved := true
+	while moved:
+		moved = false
+		for rect: Rect2 in covered:
+			if rect.has_area() and rect.intersects(spot) and rect.end.x + MARGIN > spot.position.x:
+				spot.position.x = rect.end.x + MARGIN
+				moved = true
+	var left := spot.position.x
 	if not is_equal_approx(_box.offset_left, left):
 		_box.offset_left = left
 		_box.offset_right = left + _width

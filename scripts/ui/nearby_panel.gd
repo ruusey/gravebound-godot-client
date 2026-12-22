@@ -2,7 +2,7 @@ class_name NearbyPanel
 extends CanvasLayer
 
 ## Who else is in view: the web client's nearby-players list, in Godot's
-## own controls, on the left under the party panel.
+## own controls, in the side column under the party panel.
 ##
 ## A row per player -- the class's idle frame and the name in its chat
 ## role's colour (gold for a friend, green for a guild member, who are listed
@@ -104,7 +104,9 @@ func _process(_delta: float) -> void:
 		return
 	var top := above.top() if above != null else float(PartyPanel.TOP)
 	_root.offset_top = top + (above.height() + GAP if above != null and above.visible else 0.0)
-	fold.place(Vector2(PhoneLayout.chip_x(MARGIN + WIDTH, fold.chip.size.x, fold.folded), _root.offset_top + 2.0))
+	_root.offset_left = above.left.call() if above != null else float(MARGIN)
+	_root.offset_right = _root.offset_left + WIDTH
+	fold.place(Vector2(PhoneLayout.chip_x(_root.offset_right, fold.chip.size.x, fold.folded), _root.offset_top + 2.0))
 	var players := NearbyPlayers.list(state.entities, state.local.id, state.party.member_ids(),
 		state.social.nearby_rank)
 	var listed := "%d|" % state.social.version + ",".join(players.map(func(p: Dictionary) -> String:
@@ -171,7 +173,7 @@ func _show_inspect(player: Dictionary, row: Control) -> void:
 		"stats": {},
 		"equipment": player.get("equipment", []),
 	})
-	_inspect.show_at(Vector2(MARGIN + WIDTH + GAP, row.global_position.y))
+	_inspect.show_at(Vector2(_root.offset_right + GAP, row.global_position.y))
 
 
 ## A click on a row opens the menu beside it; a click on the panel's
@@ -209,11 +211,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		menu.close()
 
 
-## Whether a point on the screen is on the list or on its open menu.
-## Where the left column ends, for the bag to sit under: the chip, folded.
+## Where the side column ends: the chip, folded.
 func bottom() -> float:
 	return _root.offset_top + (PanelFold.CHIP_HEIGHT if fold.folded else _root.size.y)
 
+
+## The side column's right edge.
+func right() -> float:
+	return _root.offset_right
+
+
+## The screen the open list covers, in the panels' points; empty when hidden or folded.
+func covered() -> Rect2:
+	return _root.get_global_rect() if visible and _root.visible else Rect2()
+
+
+## Whether a point on the screen is on the list or on its open menu.
 
 func owns(point: Vector2) -> bool:
 	return _root.get_global_rect().has_point(point) or (menu.visible and menu.get_global_rect().has_point(point))

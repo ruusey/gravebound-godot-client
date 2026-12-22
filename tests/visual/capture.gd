@@ -142,9 +142,9 @@ func _capture(scenario: String, output: String, content: GameData) -> bool:
 	# overlay is, and every other capture is unchanged.
 	var bag := InventoryPanel.new()
 	bag.setup(state, content, InventoryActions.new(state, null, content))
-	bag.shown = scenario in ["inventory", "item_card", "vault"]
+	bag.shown = scenario in ["inventory", "item_card", "vault", "side_column"]
 	stage.add_child(bag)
-	chat.avoid = bag.covered
+	chat.avoid = func() -> Array: return [bag.covered()]
 	# The chest at our feet: only for its scenario, as the bag is.
 	if scenario == "vault" or scenario.begins_with("phone_loot"):
 		var loot := LootWindow.new()
@@ -222,8 +222,10 @@ func _capture(scenario: String, output: String, content: GameData) -> bool:
 	var phone := scenario.begins_with("phone_")
 	var nearby := NearbyPanel.new()
 	nearby.setup(state, content, TradeActions.new(state, null), PartyActions.new(state, null), null, null, party)
-	nearby.shown = scenario == "nearby" or phone
+	nearby.shown = scenario in ["nearby", "side_column"] or phone
 	stage.add_child(nearby)
+	if scenario == "side_column":
+		SideColumn.link(bag, party, nearby, null, chat)
 	# Named after the map, so it would be up in every scenario that has a
 	# player; asked for by name instead, like the bag and the bar.
 	var banner := RealmBanner.new()

@@ -40,7 +40,7 @@ const TALL_WALL_TILE := 593
 
 static func names() -> Array:
 	return ["terrain", "entities", "ysort", "bullets", "collision", "overlap",
-		"walk_left", "walk_right", "walk_up", "walk_down", "walls", "feather", "effects", "walldepth", "shadows", "attack_left", "attack_right", "attack_up", "spin", "portals", "transition", "transition_named", "damage", "damage_fading", "chat", "death", "wading", "inventory", "abilities", "potion_storage", "fame_store", "forge", "minimap", "trails", "login", "exchange_market", "wall_bands", "effects_cast", "effects_generic", "effects_holy", "effects_dark", "effects_arcane", "effects_knight", "effects_rogue", "effects_trapper", "effects_heavy", "trade", "player_hud", "party", "nearby", "item_card", "options", "options_controls", "options_graphics", "masteries", "dev_overlay", "blind", "dyes", "quests", "quest_stars", "login_delete", "login_stats", "terms", "how_to", "leaderboard", "loot_preview", "minimap_hop", "billboards", "chunk_seams", "tall_walls", "shores", "slime", "vault", "touch_phone", "quest_complete", "companions", "phone_play", "phone_bag", "phone_menu", "phone_chat", "phone_map", "phone_loot", "phone_loot_bag", "login_account", "wall_plus", "buy_fame", "buy_fame_waiting", "auto_fire", "grave"]
+		"walk_left", "walk_right", "walk_up", "walk_down", "walls", "feather", "effects", "walldepth", "shadows", "attack_left", "attack_right", "attack_up", "spin", "portals", "transition", "transition_named", "damage", "damage_fading", "chat", "death", "wading", "inventory", "abilities", "potion_storage", "fame_store", "forge", "minimap", "trails", "login", "exchange_market", "wall_bands", "effects_cast", "effects_generic", "effects_holy", "effects_dark", "effects_arcane", "effects_knight", "effects_rogue", "effects_trapper", "effects_heavy", "trade", "player_hud", "party", "nearby", "item_card", "options", "options_controls", "options_graphics", "masteries", "dev_overlay", "blind", "dyes", "quests", "quest_stars", "login_delete", "login_stats", "terms", "how_to", "leaderboard", "loot_preview", "minimap_hop", "billboards", "chunk_seams", "tall_walls", "shores", "slime", "vault", "touch_phone", "quest_complete", "companions", "phone_play", "phone_bag", "phone_menu", "phone_chat", "phone_map", "phone_loot", "phone_loot_bag", "login_account", "wall_plus", "buy_fame", "buy_fame_waiting", "auto_fire", "grave", "side_column"]
 
 
 ## A second step, applied after the first rendered frame, for scenarios whose
@@ -109,6 +109,7 @@ static func apply(name: String, state: RealmState) -> void:
 		"player_hud": _player_hud(state)
 		"party": _party(state)
 		"nearby": _nearby(state)
+		"side_column": _side_column(state)
 		"item_card": _item_card(state)
 		"options", "options_controls", "options_graphics", "dev_overlay": _entities(state)
 		"masteries": _masteries(state)
@@ -927,6 +928,13 @@ static func _nearby(state: RealmState) -> void:
 	state.apply_packet("UpdatePacket", {"playerId": 2, "playerName": "Mingau",
 		"stats": {"hp": 320, "mp": 140}, "health": 250, "mana": 90, "experience": 1400,
 		"inventory": [], "hpPotions": 0, "mpPotions": 0, "dyeId": 0})
+
+
+## A desktop's left side: the bag at the top, the party and nearby lists beside it.
+static func _side_column(state: RealmState) -> void:
+	_inventory(state)
+	_party(state)
+	_nearby(state)
 
 
 ## The bag with a forged Goblin Sword in hand -- an epic with a rolled

@@ -150,6 +150,22 @@ func test_a_party_member_leaves_the_list_and_the_panel_moves_under_the_party():
 	assert_gt(panel._root.offset_top, float(PartyPanel.TOP) + NearbyPanel.GAP, "under the party panel")
 
 
+func test_the_side_column_follows_its_left_edge_and_the_party_list_moves_only_it():
+	_in_game()
+	_others(["Mingau", "Bort"])
+	party_panel.left = func() -> float: return 300.0
+	state.apply_packet("PartyUpdatePacket", {"partyId": 7, "leaderId": 9, "members": [
+		{"playerId": 9, "name": "Ruu", "classId": 0}, {"playerId": 20, "name": "Mingau", "classId": 0}]})
+	party_panel._process(0.0)
+	await wait_process_frames(1)
+	panel._process(0.0)
+	assert_eq(party_panel._root.offset_left, 300.0)
+	assert_eq(party_panel.right(), 300.0 + PartyPanel.WIDTH)
+	assert_eq(panel._root.offset_left, 300.0, "the nearby list shares the party's column")
+	assert_eq(panel.right(), 300.0 + NearbyPanel.WIDTH)
+	assert_true(panel.covered().has_area())
+
+
 func test_the_menu_opens_on_a_click_and_each_choice_is_the_chats_command():
 	_in_game()
 	_others(["Mingau"])

@@ -3,9 +3,10 @@ extends CanvasLayer
 
 ## The bag on screen: equipment, backpack and potions -- the loot at your
 ## feet is the LootWindow's -- in Godot's own controls with the sprites kept for the items. Up in
-## a realm, as both references keep theirs; Tab puts it away. On the left,
-## under the party and nearby lists (`below`) -- the same place on a desktop
-## and a phone, where it also stays under the Bag button (`floor_top`).
+## a realm, as both references keep theirs; Tab puts it away. On the left:
+## on a desktop at the top of the screen (`top_at`), the party and nearby
+## lists beside it so their coming and going never moves it; on a phone in
+## the left column, under the Bag button (`floor_top`).
 ## Every gesture goes straight to InventoryActions; the next UpdatePacket
 ## redraws the slots. `setup` comes before the panel enters the tree.
 
@@ -25,9 +26,9 @@ var _hp: Button
 var _mp: Button
 var _tooltip: ItemTooltip
 var _drawn_version := -1
-## Where the left column above it ends, and the least top a phone's Bag
-## row leaves it, both in the panels' points (TouchScale).
-var below: Callable = func() -> float: return float(PartyPanel.TOP)
+## Where its top goes on a desktop, and the least top a phone's Bag row
+## leaves it, both in the panels' points (TouchScale).
+var top_at: Callable = func() -> float: return float(PartyPanel.TOP + InventoryLayout.MARGIN)
 var floor_top := 0.0
 
 
@@ -132,7 +133,7 @@ func _on_hover(index: int, over: bool) -> void:
 func top() -> float:
 	if PhoneLayout.on:
 		return PhoneLayout.column_top()
-	return maxf(below.call() + InventoryLayout.MARGIN, floor_top)
+	return maxf(top_at.call(), floor_top)
 
 
 ## The screen the open bag covers, in the panels' points; empty when put away.
