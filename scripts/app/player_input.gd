@@ -145,5 +145,5 @@ func interval() -> float:
 		else content.archetype_for_item(int(weapon.get("itemId", -1)))
 	return AttackRate.interval(
 		int(state.local.stats.get("dex", AttackRate.DEFAULT_DEX)),
-		float(archetype.get("attackSpeedMul", 1.0)),
+		float(archetype.get("attackSpeedMul", 1.0)) * GemCatalog.attack_speed(int(weapon.get("gemstoneType", 0))),
 		state.local.effects)

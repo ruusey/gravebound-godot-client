@@ -68,8 +68,8 @@ func test_dps_in_the_viewers_hands():
 	assert_eq(_text(_item(101), "DPS", viewer), "DPS: 243 (6 shots - 3/s)")
 	# Short Bow: (7 + 25 DEX), one shot, 3 a second.
 	assert_eq(_text(_item(100), "DPS", viewer), "DPS: 96 (1 shot - 3/s)")
-	assert_eq(_text(_item(101, {"gemstoneType": 2}), "DPS", viewer), "DPS: 279 (6 shots - 3/s)", "crit: +15% expected")
-	assert_eq(_text(_item(101, {"gemstoneType": 7}), "DPS", viewer), "DPS: 279 (6 shots - 3/s)", "crushing: +15%")
+	assert_eq(_text(_item(101, {"gemstoneType": 2}), "DPS", viewer), "DPS: 340 (6 shots - 3/s)", "crit: 20% for triple, +40% expected")
+	assert_eq(_text(_item(101, {"gemstoneType": 7}), "DPS", viewer), "DPS: 340 (6 shots - 2.1/s)", "crushing: double damage at 70% speed")
 	assert_eq(_text(_item(101, {"gemstoneType": 3}), "DPS", viewer), "DPS: 243 (8 shots - 3/s)", "multishot: one more at 75%")
 	assert_eq(_text(_item(101, {"gemstoneType": 10}), "DPS", viewer), "DPS: 243 (6 shots - 3/s)",
 		"a scaling gem is already in the stats")

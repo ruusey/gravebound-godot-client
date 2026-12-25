@@ -8,12 +8,12 @@ extends RefCounted
 
 const DESCRIPTIONS := {
 	1: "Heals 1.5% of damage dealt on basic attack hits, up to 4% of max HP per second.",
-	2: "+15% chance per shot to deal double damage.",
+	2: "+20% chance per shot to deal triple damage.",
 	3: "Splits your basic attack into 2 spread projectiles at 75% damage each.",
-	4: "Basic attacks poison targets for 4s.",
-	5: "Basic attacks slow targets for 2s.",
+	4: "Each basic attack hit adds a stack of venom, up to 100, and poisons for 0.6% of its damage per stack over 1s. Stacks fade 4s after your last hit.",
+	5: "Basic attacks slow targets for 2s and add a stack of Brittle. At 10 stacks the next basic attack deals 300% damage.",
 	6: "Reflects 20% of damage taken back to enemy attackers.",
-	7: "+15% basic attack damage.",
+	7: "Basic attacks deal 200% damage at 70% attack speed.",
 	8: "+10% Wisdom while equipped.",
 	9: "+10% Speed while equipped.",
 	10: "+10% Strength while equipped.",
@@ -30,13 +30,13 @@ const SOCKET_SLOTS := {
 	8: [0, 1, 2, 3, 4], 9: [0, 1, 2, 3, 4], 10: [0, 1, 2, 3, 4], 11: [0, 1, 2, 3, 4],
 	12: [0, 1, 2, 3, 4], 13: [0, 1, 2, 3, 4], 14: [0, 1, 2, 3, 4], 15: [0, 1, 2, 3, 4],
 }
-## Gemstone.modifyShot for the gems that change a shot. The scaling gems
+## Gemstone.modifyShot and attackSpeedMul for the gems that change a shot. The scaling gems
 ## are left out on purpose: their bonus is already in the stats the server
 ## sends, and counting it here would count it twice.
 const SHOT_EFFECTS := {
-	2: {"crit_pct": 15},
+	2: {"crit_pct": 20, "crit_multiplier": 3.0},
 	3: {"extra_projectiles": 1, "damage_pct": -25},
-	7: {"damage_pct": 15},
+	7: {"damage_pct": 100, "attack_speed": 0.7},
 }
 
 
@@ -57,3 +57,8 @@ static func sockets(gem_type: int, definition: Dictionary) -> Array:
 
 static func shot_effect(gem_type: int) -> Dictionary:
 	return SHOT_EFFECTS.get(gem_type, {})
+
+
+## What a gem multiplies the weapon's fire rate by.
+static func attack_speed(gem_type: int) -> float:
+	return float(shot_effect(gem_type).get("attack_speed", 1.0))

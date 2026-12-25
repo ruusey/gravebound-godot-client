@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## A shot is the damage range's average plus the weapon's scaling stat,
 ## times the archetype's damage multiplier, times whatever a combat gem
-## adds (crushing +15% damage, crit +15% as an expected value). The shots
+## adds (crushing doubles damage at 70% speed, crit as an expected value). The shots
 ## per attack are the projectile group's count times the archetype's
 ## projectiles, plus a multishot gem's -- except a melee swing, which is one
 ## cone hit (repeated per multishot) plus the group's other projectiles as bolts
@@ -58,7 +58,7 @@ static func of(item: Dictionary, definition: Dictionary, stats: Dictionary, cont
 	var stat := int(stats.get(STAT_KEYS[scaling_stat(item, definition)], 0))
 	var per_shot := (average + stat) * damage_mul
 	per_shot *= 1.0 + float(gem.get("damage_pct", 0)) / 100.0
-	per_shot *= 1.0 + float(gem.get("crit_pct", 0)) / 100.0
+	per_shot *= 1.0 + float(gem.get("crit_pct", 0)) / 100.0 * (float(gem.get("crit_multiplier", 1.0)) - 1.0)
 	var group: Array = [] if content == null else content.projectiles_in_group(int(damage.get("projectileGroupId", -1)))
 	var volley := maxi(1, projectiles + int(gem.get("extra_projectiles", 0)))
 	var bullets := maxi(group.size(), 1) * volley
@@ -68,7 +68,8 @@ static func of(item: Dictionary, definition: Dictionary, stats: Dictionary, cont
 		for bolt in group.slice(1):
 			var flat := float(bolt.get("damage", 0))
 			per_attack += flat if flat > 0.0 else per_shot * MELEE_BURST_SCALE
-	var per_second := AttackRate.per_second(int(stats.get("dex", 0)), speed_mul, [])
+	var per_second := AttackRate.per_second(int(stats.get("dex", 0)),
+		speed_mul * float(gem.get("attack_speed", 1.0)), [])
 	return {"dps": roundi(per_attack * per_second), "per_shot": roundi(per_shot),
 		"bullets": bullets, "per_second": snappedf(per_second, 0.01)}
 
