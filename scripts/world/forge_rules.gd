@@ -26,7 +26,7 @@ const GEM_NAMES := {1: "Vampiric Gem", 2: "Crit Gem", 3: "Multishot Gem", 4: "Ve
 	5: "Frost Gem", 6: "Thorns Gem", 7: "Crushing Gem", 8: "Wisdom Scaling Gem",
 	9: "Swift Scaling Gem", 10: "Strength Scaling Gem", 11: "Defense Scaling Gem",
 	12: "Dexterity Scaling Gem", 13: "Vitality Scaling Gem", 14: "Health Scaling Gem",
-	15: "Mana Scaling Gem"}
+	15: "Mana Scaling Gem", 16: "Lightning Gem"}
 
 
 static func is_equipment(item: Dictionary) -> bool:

@@ -136,6 +136,17 @@ static func predicted_shot(local_id: int, group_id: int, position: Vector2, angl
 	return bullet
 
 
+## Speeds up everything the shot does over time, so it flies the same path sooner:
+## the server's spawnPlayerBullet under a gem's projectile speed.
+func hasten(factor: float) -> void:
+	magnitude *= factor
+	lifetime_ticks = roundi(lifetime_ticks / factor)
+	for flag in [ProjectileKind.PARAMETRIC, ProjectileKind.INVERTED_PARAMETRIC, ProjectileKind.HOMING]:
+		if flag_bits & (1 << flag):
+			frequency *= factor
+			return
+
+
 ## A bullet built from named fields, the way tests and tools describe one; the
 ## flag bitmask follows its flags.
 static func from_fields(fields: Dictionary) -> Projectile:

@@ -7,9 +7,6 @@ extends RefCounted
 ## so this advances them locally with the same integrator the server runs.
 ## Locally predicted shots live in the same table under negative ids.
 
-## Multishot Gem's gemstoneType; it adds one extra fanned bullet, which the
-## prediction must include or that bullet arrives late and looks staggered.
-const MULTISHOT_GEM := 3
 ## Hit-circle radius = size * this, for both bullet and enemy. Mirrors the
 ## server's GlobalConstants.HIT_RADIUS_FACTOR / circleHit so the client's
 ## predicted despawn lands where the server's damage does.
@@ -524,8 +521,8 @@ func fire_basic_attack(target: Vector2) -> Dictionary:
 
 	var weapon := _player.equipped_weapon()
 	var archetype := _content.archetype_for_item(int(weapon.get("itemId", -1)))
-	# Match the server's bullet count: a Multishot Gem adds one more.
-	var extra := 1 if int(weapon.get("gemstoneType", 0)) == MULTISHOT_GEM else 0
+	# Match the server's bullet count and speed: a gem can add bullets or hasten them.
+	var gem := GemCatalog.shot_effect(int(weapon.get("gemstoneType", 0)))
 	# A LINE_SEGMENT beam is a stationary, server-authoritative hazard, like an enemy
 	# beam -- never locally predicted. A predicted copy drew a SECOND beam along the
 	# client's aim angle, a quarter turn off the server's segment axis, and because a
@@ -547,7 +544,8 @@ func fire_basic_attack(target: Vector2) -> Dictionary:
 	# its top-left corner.
 	if not definitions.is_empty() and not bool(archetype.get("melee", false)) 			and not is_beam and not is_speed_curve:
 		var predicted := ShotPredictor.build(shot, group_id, definitions,
-			base_angle, centre, archetype, _clock.call(), extra)
+			base_angle, centre, archetype, _clock.call(),
+			int(gem.get("extra_projectiles", 0)), float(gem.get("projectile_speed", 1.0)))
 		bullets.merge(predicted)
 		_predictions.merge(predicted)
 

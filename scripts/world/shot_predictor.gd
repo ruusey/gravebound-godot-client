@@ -21,9 +21,11 @@ const ANGLE_TOLERANCE := 0.40
 ## Returns the predicted bullets for one shot, keyed by their local (negative)
 ## id. `extra_projectiles` is the count a socketed gem adds on top of the
 ## archetype's (a Multishot Gem is +1) -- it MUST match the server's total or
-## the extra server bullet arrives late and the fan looks staggered.
+## the extra server bullet arrives late and the fan looks staggered. `speed` is
+## what a gem multiplies projectile speed by.
 static func build(shot_number: int, group_id: int, definitions: Array, base_angle: float,
-		origin: Vector2, archetype: Dictionary, now_ms: int, extra_projectiles := 0) -> Dictionary:
+		origin: Vector2, archetype: Dictionary, now_ms: int, extra_projectiles := 0,
+		speed := 1.0) -> Dictionary:
 	var count := maxi(int(archetype.get("projectileCount", 1)), 1) + maxi(extra_projectiles, 0)
 	var spread := float(archetype.get("spreadRad", 0.0))
 	if spread <= 0.0:
@@ -48,8 +50,10 @@ static func build(shot_number: int, group_id: int, definitions: Array, base_angl
 			# Negative ids keep predictions out of the server id space.
 			var local_id := -(shot_number * 100 + index)
 			index += 1
-			built[local_id] = Projectile.predicted_shot(local_id, group_id, spawn,
+			var shot := Projectile.predicted_shot(local_id, group_id, spawn,
 				definition_angle + offset, definition, now_ms, range_multiplier, extra_flags)
+			shot.hasten(speed)
+			built[local_id] = shot
 	return built
 
 

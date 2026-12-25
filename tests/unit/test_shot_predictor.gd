@@ -175,3 +175,16 @@ func test_a_claimed_homing_shot_adopts_the_servers_target():
 	assert_true(ShotPredictor.claim(bullets, wire, 1, OWNER))
 	assert_eq((bullets[-1] as Projectile).target_entity_id, 4242, "homes at the enemy the server locked")
 	assert_almost_eq((bullets[-1] as Projectile).frequency, 5.0, 0.0001, "adopts the server steer rate")
+
+func test_a_hastened_shot_flies_the_same_path_sooner():
+	var wavy := {"size": 8, "magnitude": 4.0, "range": 200.0, "amplitude": 20, "frequency": 10.0,
+		"flags": [ProjectileKind.PARAMETRIC]}
+	var plain: Projectile = ShotPredictor.build(1, 7, [wavy], 0.0, Vector2.ZERO, {}, 0).values()[0]
+	var fast: Projectile = ShotPredictor.build(1, 7, [wavy], 0.0, Vector2.ZERO, {}, 0, 0, 1.25).values()[0]
+	assert_almost_eq(fast.magnitude, 5.0, 0.001)
+	assert_eq(fast.range, plain.range, "no further, only faster")
+	for i in 10:
+		ProjectileMotion.step(plain, 1.0)
+	for i in 8:
+		ProjectileMotion.step(fast, 1.0)
+	assert_almost_eq(fast.pos, plain.pos, Vector2(0.01, 0.01))
