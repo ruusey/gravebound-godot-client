@@ -266,9 +266,12 @@ lights_and_shadows/directional_shadow/size.mobile=2048
 ; 8). The 3D floor/walls are big single meshes, so 8 meant most torches/candles
 ; never reached them however bright -- raised so the nearby emitters all land.
 ; Native lights the whole viewport, so the big floor/wall meshes must accept many
-; lights; web keeps a tighter cap (a .web feature override) for GL-compat perf:
-; its 12 tile + 16 bullet + 6 enemy lights.
-limits/opengl/max_lights_per_object=64
-limits/opengl/max_lights_per_object.web=34
+; lights; web keeps a tighter cap (a .web feature override) for GL-compat perf.
+; Each cap is every light the 2.5D view can show at once, so none is ever dropped:
+; native 48 tile + 16 bullet + 6 enemy + 6 Aura, web 12 tile + 16 + 6 + 6. Below
+; that, which lights a mesh drops changes with the camera, and an Aura's light came
+; and went as the camera moved or the lights in view changed.
+limits/opengl/max_lights_per_object=76
+limits/opengl/max_lights_per_object.web=40
 limits/opengl/max_renderable_lights=256
 limits/opengl/max_renderable_lights.web=64
