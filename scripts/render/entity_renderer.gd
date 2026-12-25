@@ -120,11 +120,12 @@ func draw_ground(canvas: CanvasItem, items: Array, walls: WallCovers = null,
 ## case wrong and the weapon sticks out of the character's back.
 ## `grow` is how much wider than its cell the body is drawn (a skin's renderSize): the
 ## frame spreads evenly to both sides of the cell, and up from its bottom.
+## `margin` is a clear border under the art (AfflictedArt), let hang below the cell.
 static func frame_rect(origin: Vector2, cell: float, draw: Vector2,
-		flip: bool, grow := 0.0) -> Rect2:
+		flip: bool, grow := 0.0, margin := 0.0) -> Rect2:
 	return Rect2(
 		origin.x + (cell - draw.x + grow * 0.5 if flip else -grow * 0.5),
-		origin.y + cell - draw.y,
+		origin.y + cell - draw.y + margin,
 		draw.x, draw.y)
 
 
@@ -144,7 +145,8 @@ static func frame_rect(origin: Vector2, cell: float, draw: Vector2,
 ## to the rect and the slice rather than with a mask, because an
 ## immediate-mode layer has no per-command mask to do it with.
 static func body_draw(item: Dictionary) -> Dictionary:
-	var rect := frame_rect(item["pos"], float(item["size"]), item["draw"], item["flip"], item.get("grow", 0.0))
+	var rect := frame_rect(item["pos"], float(item["size"]), item["draw"], item["flip"], item.get("grow", 0.0),
+		item.get("margin", 0.0))
 	var texture: Texture2D = item["texture"]
 	if not item.get("wading", false) or texture == null:
 		return {"rect": rect, "slice": Rect2()}
@@ -168,7 +170,8 @@ func _draw_entity(canvas: CanvasItem, item: Dictionary, outlines: bool) -> void:
 		rect = body["rect"]
 		slice = body["slice"]
 	else:
-		rect = frame_rect(item["pos"], float(item["size"]), item["draw"], flip, item.get("grow", 0.0))
+		rect = frame_rect(item["pos"], float(item["size"]), item["draw"], flip, item.get("grow", 0.0),
+			item.get("margin", 0.0))
 	if downed or rotation != 0.0:
 		# Turn the whole frame about its centre: a quarter-turn lays a downed
 		# sprite on its side; a heading points a turning body along its travel.

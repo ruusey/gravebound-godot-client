@@ -11,7 +11,7 @@ const DESCRIPTIONS := {
 	2: "+20% chance per shot to deal triple damage.",
 	3: "Splits your basic attack into 2 spread projectiles at 75% damage each.",
 	4: "Each basic attack hit adds a stack of venom, up to 100, and poisons for 0.6% of its damage per stack over 1s. Stacks fade 4s after your last hit.",
-	5: "Basic attacks slow targets for 2s and add a stack of Brittle. At 10 stacks the next basic attack deals 300% damage.",
+	5: "Basic attacks slow targets for 2s and add a stack of Freeze. At 10 stacks the next basic attack shatters them for 300% damage.",
 	6: "Reflects 20% of damage taken back to enemy attackers.",
 	7: "Basic attacks deal 200% damage at 70% attack speed.",
 	8: "+10% Wisdom while equipped.",

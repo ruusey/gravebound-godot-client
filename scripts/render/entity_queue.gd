@@ -25,6 +25,7 @@ const NO_EFFECTS: Array = []
 ## World directions to screen directions, which pick the clips: the 2.5D view
 ## sets its orbit here each frame; the flat view leaves it the identity.
 var screen := Transform2D.IDENTITY
+var _afflicted := AfflictedArt.new()
 
 
 ## Everything the ground pass would draw this frame, in draw order.
@@ -128,7 +129,7 @@ func _queue_players(queue: Array, state: RealmState, content: GameData,
 		# built: ours from prediction, another's stepped from where it is drawn.
 		var exposure: ExposureMeter = state.movement.exposure() if is_local else player.get("exposure")
 		var sink := state.tiles.submersion(position, PLAYER_RENDER_SIZE, exposure)
-		queue.append({
+		var item := {
 			"kind": "players",
 			"local": is_local,
 			"pos": position,
@@ -156,7 +157,10 @@ func _queue_players(queue: Array, state: RealmState, content: GameData,
 			# so only remote bodies need this. Their name/bars skip the snap too
 			# (entity_overlay) so the two still glide together.
 			"smooth": not is_local,
-		})
+		}
+		_afflicted.dress(item, effects, state.local.effect_stacks if is_local else player.get("effect_stacks", NO_EFFECTS),
+			Time.get_ticks_msec())
+		queue.append(item)
 
 
 func _queue_enemies(queue: Array, state: RealmState, content: GameData, view: Rect2) -> void:
@@ -204,6 +208,7 @@ func _queue_enemies(queue: Array, state: RealmState, content: GameData, view: Re
 			"flip": flip,
 			"lock": id == state.entities.lock_on,
 		}
+		_afflicted.dress(item, enemy.get("effects", NO_EFFECTS), enemy.get("effect_stacks", NO_EFFECTS), Time.get_ticks_msec())
 		var look: Variant = content.enemy_looks.get(enemy_id)
 		if look == null:
 			look = content.enemy_look(enemy_id)
