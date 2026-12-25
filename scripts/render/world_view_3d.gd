@@ -1932,7 +1932,7 @@ func _place_aura_lights() -> void:
 				light.position = Vector3(at.x, ENEMY_LIGHT_HEIGHT, at.y)
 				light.light_color = Color.html(String(layer.get("color", "#ffffff")))
 				light.omni_range = float(layer.get("radius", 2.0)) * float(TILE) * LIGHT_REACH_MUL
-				var energy := ENEMY_LIGHT_ENERGY * _glow_mul * state.settings.level("enemy_glow_25d") \
+				var energy := ENEMY_LIGHT_ENERGY * _glow_mul * state.settings.level("player_glow_25d") \
 					* float(layer.get("energy", 0.7)) * AURA_GLOW_GAIN_3D
 				if bool(layer.get("flicker", false)):
 					energy *= 1.0 + 0.12 * sin(_light_time * 9.0 + shown * 1.7) + 0.06 * sin(_light_time * 23.0 + shown)

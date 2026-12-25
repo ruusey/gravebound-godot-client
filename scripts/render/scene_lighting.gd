@@ -462,7 +462,7 @@ func _place_aura_lights() -> void:
 				light.position = at
 				light.color = Color.html(String(layer.get("color", "#ffffff")))
 				light.texture_scale = _scale_for(float(layer.get("radius", 2.0)))
-				var energy := _enemy_energy * float(layer.get("energy", 0.7))
+				var energy := _enemy_energy * _state.settings.level("player_glow") * float(layer.get("energy", 0.7))
 				if bool(layer.get("flicker", false)):
 					energy *= 1.0 + 0.12 * sin(_time * 9.0 + shown * 1.7) + 0.06 * sin(_time * 23.0 + shown)
 				light.energy = energy

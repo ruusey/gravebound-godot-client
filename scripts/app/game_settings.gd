@@ -54,21 +54,24 @@ const LEVELS := {
 	"scene_brightness": ["Scene brightness", 1.0, 0.5, 1.5, SCENE_HINT],
 	"tile_glow": ["Tile glow", 1.0, 0.0, 2.0, TILE_HINT],
 	"enemy_glow": ["Enemy glow", 1.0, 0.0, 2.0, ENEMY_HINT],
+	"player_glow": ["Player glow", 1.0, 0.0, 2.0, PLAYER_HINT],
 	"projectile_glow": ["Projectile glow", 1.0, 0.0, 2.0, PROJECTILE_HINT],
 	"bloom_intensity": ["Bloom intensity", 1.0, 0.0, 2.0,
 		"How far bright lights halo out (with Light bloom on)."],
 	"scene_brightness_25d": ["Scene brightness", 1.0, 0.5, 1.5, SCENE_HINT],
 	"tile_glow_25d": ["Tile glow", 1.0, 0.0, 2.0, TILE_HINT],
 	"enemy_glow_25d": ["Enemy glow", 1.0, 0.0, 2.0, ENEMY_HINT],
+	"player_glow_25d": ["Player glow", 1.0, 0.0, 2.0, PLAYER_HINT],
 	"projectile_glow_25d": ["Projectile glow", 1.0, 0.0, 2.0, PROJECTILE_HINT],
 }
 const SCENE_HINT := "The light over the whole world; dungeons stay darker than the overworld."
 const TILE_HINT := "Light thrown by glowing tiles: lava, candles, crystals."
 const ENEMY_HINT := "Light thrown by glowing enemies."
+const PLAYER_HINT := "Light thrown by players' Auras."
 const PROJECTILE_HINT := "Light thrown by glowing shots (with Projectile lighting on)."
 ## Which levels each view reads, as the Graphics tab groups them.
-const FLAT_LEVELS := ["scene_brightness", "tile_glow", "enemy_glow", "projectile_glow", "bloom_intensity"]
-const LEVELS_25D := ["scene_brightness_25d", "tile_glow_25d", "enemy_glow_25d", "projectile_glow_25d"]
+const FLAT_LEVELS := ["scene_brightness", "tile_glow", "enemy_glow", "player_glow", "projectile_glow", "bloom_intensity"]
+const LEVELS_25D := ["scene_brightness_25d", "tile_glow_25d", "enemy_glow_25d", "player_glow_25d", "projectile_glow_25d"]
 ## Where the sliders are kept, beside the switches.
 const LEVELS_SECTION := "levels"
 ## The sound switches, each flipping one gate in Sfx. Volume is a float, kept
