@@ -983,7 +983,7 @@ func _place_entities(centre: Vector2) -> int:
 		elif item["kind"] == "enemies":
 			sink = state.tiles.submersion(pos, int(size))
 		used = _place(used, texture, ground,
-			draw.y, draw.x, size, bool(item["flip"]), item.get("modulate", Color.WHITE),
+			draw.y, draw.x, size + float(item.get("margin", 0.0)) * 2.0, bool(item["flip"]), item.get("modulate", Color.WHITE),
 			item.get("rotation", NAN), pad, on_hitbox, sink)
 		_set_glow(_entities[used - 1], item.get("glow", LootArt.NO_GLOW), size, ground)
 	return used
@@ -1547,7 +1547,8 @@ func _place_effect_slots(centre: Vector2) -> void:
 		# What stands goes on a billboard, and only its ground half stays here.
 		var parts := FxStanding.parts_for(fx)
 		slot.part = Callable()
-		if not parts.is_empty() and standing < _max_standing:
+		var allowed := _max_standing / 2 if fx["type"] in FxStanding.ON_BODY else _max_standing
+		if not parts.is_empty() and standing < allowed:
 			_stand(standing, fx, now, parts)
 			standing += 1
 			slot.part = parts[0]
@@ -1572,7 +1573,9 @@ func _stand(index: int, fx: Dictionary, now: int, parts: Array) -> void:
 		_standing.append(_new_standing())
 	var standing := _standing[index]
 	var reach: Vector2 = parts[2].call(fx)
-	var span := Vector2(reach.x * 2.0, reach.y + STANDING_SINK)
+	var on_body: bool = fx["type"] in FxStanding.ON_BODY
+	var below := reach.y if on_body else STANDING_SINK
+	var span := Vector2(reach.x * 2.0, reach.y + below)
 	var scale := float(_fx_px) / FX_REGION
 	scale = minf(scale, STANDING_MAX_PX / maxf(span.x, span.y))
 	var px := Vector2i(maxi(1, ceili(span.x * scale)), maxi(1, ceili(span.y * scale)))
@@ -1591,8 +1594,12 @@ func _stand(index: int, fx: Dictionary, now: int, parts: Array) -> void:
 	standing.slot.queue_redraw()
 	standing.viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	standing.sprite.pixel_size = 1.0 / scale
-	standing.sprite.offset = Vector2(0.0, px.y * 0.5 - STANDING_SINK * scale)
+	standing.sprite.offset = Vector2(0.0, px.y * 0.5 - below * scale)
 	standing.sprite.position = Vector3(at.x, 0.0, at.y)
+	if on_body:
+		var held := _aura_stand(standing.sprite.position, span.y)
+		standing.sprite.position = held[0]
+		standing.sprite.pixel_size *= float(held[1])
 	standing.sprite.visible = true
 
 

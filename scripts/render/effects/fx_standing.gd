@@ -23,7 +23,13 @@ extends RefCounted
 ## static `ground`, `raised` and `standing_size` (and optionally `anchor`)
 ## stands, so a new standing effect is its own file and nothing here.
 
+## A burst on a body (ON_BODY) is centred on it instead: its `standing_size` height runs
+## as far below the spot as above, and its billboard is held clear of the floor. These come
+## with every few hits, so they may take only half the billboards: the rest are kept for
+## beams and pillars.
+
 const NONE := []
+const ON_BODY := [EffectType.ICE_SHATTER, EffectType.LUCKY_CRIT, EffectType.CRUSHING_BLOW, EffectType.THORN_LASH]
 ## How much higher `raised` draws a mark the flat view puts round a body's
 ## middle or over its head. None: the 2.5D view stands each body on the
 ## camera's ray through its spot (WorldView3D._hitbox_stand), so on screen

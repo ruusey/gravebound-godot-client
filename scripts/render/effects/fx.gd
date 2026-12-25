@@ -157,6 +157,12 @@ static func _resolve_type(kind: int) -> Callable:
 		EffectType.SUN_HEX: return FxSunHex.draw
 		EffectType.SOLAR_FLARE: return FxSolarFlare.draw
 		EffectType.ALTAR_SHATTER: return FxAltarShatter.draw
+		EffectType.ICE_SHATTER: return FxIceShatter.draw
+		EffectType.LUCKY_CRIT: return FxLuckyCrit.draw
+		EffectType.CRUSHING_BLOW: return FxCrushingBlow.draw
+		EffectType.STORM_ARC: return FxStormArc.draw
+		EffectType.BLOOD_SIPHON: return FxBloodSiphon.draw
+		EffectType.THORN_LASH: return FxThornLash.draw
 	return Callable()
 
 
