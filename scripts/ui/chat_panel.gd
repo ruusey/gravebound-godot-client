@@ -45,6 +45,7 @@ const FADE_MS := 600
 ## How small and how big the grip can make the log on a desktop.
 const MIN_WIDTH := 240.0
 const MIN_EXPANDED_LINES := 6
+const MIN_LINES := 3
 const MAX_SCREEN_FRACTION := 0.85
 
 var state: RealmState
@@ -73,7 +74,8 @@ var _collapsed_at_ms := -1
 var fold: PanelFold
 ## The screens other panels cover (Rect2s, empty for none): the log steps right of
 ## them rather than drawing over them -- the open bag reaches this corner on a phone,
-## the bag and the side column beside it on a short desktop window.
+## the bag and the side column beside it on a short desktop window. One that
+## leaves MIN_LINES under it only makes the log shorter.
 var avoid: Callable = func() -> Array: return []
 ## The log's left edge and width when nothing covers it.
 var _home_left := float(MARGIN)
@@ -318,7 +320,8 @@ func _process(_delta: float) -> void:
 		_lift_over(PhoneLayout.thumbs)
 	else:
 		fold.chip.visible = state != null and state.local.is_present()
-	_clear_of(avoid.call())
+	var covered: Array = avoid.call()
+	_clear_of(covered if PhoneLayout.on else covered.filter(func(rect: Rect2) -> bool: return not _fits_under(rect)))
 	fold.place(Vector2(_box.offset_left, _box.get_global_rect().position.y - PanelFold.CHIP_HEIGHT - 2.0))
 	if state == null:
 		blank()
@@ -339,6 +342,8 @@ func _process(_delta: float) -> void:
 		var cap := minf(TouchScale.view_size(_box).y * EXPANDED_SCREEN_FRACTION,
 			under - INPUT_ROW - PhoneLayout.GAP * 2.0)
 		want_h = minf(EXPANDED_LINES * _row_height(), cap)
+	if not PhoneLayout.on:
+		want_h = minf(want_h, _room_under(covered))
 	if not is_equal_approx(_scroll.custom_minimum_size.y, want_h):
 		_scroll.custom_minimum_size.y = want_h
 	# Capture scroll only when expanded; otherwise let clicks fall through to the
@@ -404,11 +409,31 @@ func tallest() -> float:
 	return TouchScale.view_size(_box).y * MAX_SCREEN_FRACTION - INPUT_ROW
 
 
+## The height the log has under the panels over its corner that it fits under.
+func _room_under(covered: Array) -> float:
+	var room := INF
+	for rect: Rect2 in covered:
+		if rect.has_area() and rect.position.x < _home_left + _width and rect.end.x > _home_left and _fits_under(rect):
+			room = minf(room, _foot() - rect.end.y)
+	return room
+
+
+## Whether a panel leaves MIN_LINES of the log under it; if not, the log steps past it.
+func _fits_under(rect: Rect2) -> bool:
+	return _foot() - rect.end.y >= MIN_LINES * ROW_HEIGHT
+
+
+## Where the log's lines end on a desktop, less the chip that sits over them.
+func _foot() -> float:
+	var foot := TouchScale.view_size(_box).y - MARGIN - PanelFold.CHIP_HEIGHT - 2.0
+	return foot - INPUT_ROW - _box.get_theme_constant("separation") if _input.is_open() else foot
+
+
 ## The tail's rows: on a desktop the default tail's share of the open height.
 func _lines() -> int:
 	if PhoneLayout.on:
 		return PhoneLayout.CHAT_LINES
-	return maxi(3, roundi(_expanded_height / ROW_HEIGHT * COMPACT_LINES / EXPANDED_LINES))
+	return maxi(MIN_LINES, roundi(_expanded_height / ROW_HEIGHT * COMPACT_LINES / EXPANDED_LINES))
 
 
 func _row_height() -> float:

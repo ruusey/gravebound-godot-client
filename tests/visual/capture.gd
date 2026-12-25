@@ -142,12 +142,13 @@ func _capture(scenario: String, output: String, content: GameData) -> bool:
 	# overlay is, and every other capture is unchanged.
 	var bag := InventoryPanel.new()
 	bag.setup(state, content, InventoryActions.new(state, null, content))
-	bag.shown = scenario in ["inventory", "item_card", "vault", "side_column"]
+	bag.shown = scenario in ["inventory", "item_card", "vault", "side_column", "side_loot"]
 	stage.add_child(bag)
 	chat.avoid = func() -> Array: return [bag.covered()]
 	# The chest at our feet: only for its scenario, as the bag is.
-	if scenario == "vault" or scenario.begins_with("phone_loot"):
-		var loot := LootWindow.new()
+	var loot: LootWindow = null
+	if scenario in ["vault", "side_loot", "side_loot_no_bag"] or scenario.begins_with("phone_loot"):
+		loot = LootWindow.new()
 		loot.setup(state, content, InventoryActions.new(state, null, content), bag.beside)
 		stage.add_child(loot)
 	# A phone's buttons, Nexus on the potions' row: built as a phone, since a
@@ -222,10 +223,12 @@ func _capture(scenario: String, output: String, content: GameData) -> bool:
 	var phone := scenario.begins_with("phone_")
 	var nearby := NearbyPanel.new()
 	nearby.setup(state, content, TradeActions.new(state, null), PartyActions.new(state, null), null, null, party)
-	nearby.shown = scenario in ["nearby", "side_column"] or phone
+	nearby.shown = scenario == "nearby" or scenario.begins_with("side_") or phone
 	stage.add_child(nearby)
-	if scenario == "side_column":
-		SideColumn.link(bag, party, nearby, null, chat)
+	if scenario.begins_with("side_") or scenario == "vault":
+		SideColumn.link(bag, party, nearby, loot, chat)
+		# Under the row of menu buttons, as in the client.
+		party.buttons_bottom = func() -> float: return 48.0
 	# Named after the map, so it would be up in every scenario that has a
 	# player; asked for by name instead, like the bag and the bar.
 	var banner := RealmBanner.new()

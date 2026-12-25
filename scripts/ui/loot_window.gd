@@ -1,14 +1,21 @@
 class_name LootWindow
 extends CanvasLayer
 
-## The bag at our feet, WoW's way: beside the backpack (`at`), by the left
-## thumb, a thumb-high row an item and Loot all / Close under them; Close
-## puts it away until the next bag. Takes are pick_ups. A vault chest opens
-## even empty, as a grid of its slots that a backpack item drags onto, with
+## The bag at our feet, WoW's way: a row an item and Loot all / Close under
+## them; Close puts it away until the next bag. On a desktop it hangs under the
+## backpack (`at`), as wide, the bag's ten slots as two rows of five. On a phone
+## it is beside the backpack, by the left thumb, its rows thumb-high. Takes are
+## pick_ups. A vault chest opens even empty, as a grid of its slots that a backpack item drags onto, with
 ## a hint how until the vault quest is done.
 
 const WIDTH := 300.0
 const BUTTON_HEIGHT := 56.0
+## On a desktop: the backpack's width, slots and gaps.
+const SLIM_WIDTH := 5.0 * ItemSlot.SIZE_PX + 4.0 * SLIM_GAP + 2.0 * InventoryLayout.PADDING
+const SLIM_GAP := 4
+const SLIM_BUTTON_HEIGHT := 32.0
+## The height the slots, title and buttons take on a desktop.
+const SLIM_ROOM := 210.0
 ## The server drops into the container this close (top-left to top-left);
 ## further off a drop makes a new bag, so a chest's slots show only inside it.
 const CHEST_REACH := 32.0
@@ -27,13 +34,14 @@ var at: Callable = func() -> Vector2: return Vector2(InventoryLayout.MARGIN, Par
 
 var _root: PanelContainer
 var _title: Label
-var _rows_box: VBoxContainer
+var _rows_box: GridContainer
 var _chest_slots: GridContainer
 var _slots: Array[ItemSlot] = []
 var _hint: Label
 var _chest := false
 var _full: Label
 var _loot_all: Button
+var _buttons: HBoxContainer
 var _tooltip: ItemTooltip
 var _drawn := ""
 var _closed_on := -1   # the bag Close put away, until we step off it
@@ -63,18 +71,14 @@ func _ready() -> void:
 	var column := InventoryLayout.column(_root)
 	_title = HudWidgets.label("Loot", 20, Color("c8a86e"))
 	column.add_child(_title)
-	_rows_box = VBoxContainer.new()
-	_rows_box.add_theme_constant_override("separation", 6)
+	_rows_box = GridContainer.new()
 	column.add_child(_rows_box)
 	_chest_slots = GridContainer.new()
 	_chest_slots.columns = CHEST_COLUMNS
-	_chest_slots.add_theme_constant_override("h_separation", 6)
-	_chest_slots.add_theme_constant_override("v_separation", 6)
 	_chest_slots.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(_chest_slots)
 	for i in Inventory.LOOT_SIZE:
 		var slot := ItemSlot.new(Inventory.GROUND_LOOT_START + i)
-		slot.custom_minimum_size = Vector2.ONE * BUTTON_HEIGHT
 		slot.dropped.connect(func(from: int, to: int) -> void:
 			if not Inventory.is_ground_loot(from):
 				actions.move(from, to))
@@ -85,22 +89,36 @@ func _ready() -> void:
 		_slots.append(slot)
 	_hint = HudWidgets.label("Drag items from your bag onto a slot to store them here.", 14, Color("b8b0a0"))
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint.custom_minimum_size.x = WIDTH - 24.0
 	column.add_child(_hint)
 	_full = HudWidgets.label("Your backpack is full.", 14, Color("e85050"))
 	column.add_child(_full)
-	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 8)
-	column.add_child(buttons)
-	_loot_all = InventoryLayout.button(buttons, "Loot all", loot_all)
-	InventoryLayout.button(buttons, "Close", close)
-	for button in buttons.get_children():
-		button.custom_minimum_size.y = BUTTON_HEIGHT
+	_buttons = HBoxContainer.new()
+	_buttons.add_theme_constant_override("separation", 8)
+	column.add_child(_buttons)
+	_loot_all = InventoryLayout.button(_buttons, "Loot all", loot_all)
+	InventoryLayout.button(_buttons, "Close", close)
+	for button in _buttons.get_children():
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.add_theme_font_size_override("font_size", 20)
 	_tooltip = ItemTooltip.of(state, content)
 	add_child(_tooltip)
 	TouchFrame.adopt(self)
+	_size_for(PhoneLayout.on)
+
+
+## Thumb-sized on a phone; on a desktop the backpack's width and slot size.
+func _size_for(phone: bool) -> void:
+	var gap := 6 if phone else SLIM_GAP
+	_root.custom_minimum_size.x = WIDTH if phone else SLIM_WIDTH
+	_hint.custom_minimum_size.x = _root.custom_minimum_size.x - 24.0
+	_title.add_theme_font_size_override("font_size", 20 if phone else 14)
+	for grid in [_rows_box, _chest_slots]:
+		grid.add_theme_constant_override("h_separation", gap)
+		grid.add_theme_constant_override("v_separation", gap)
+	for slot in _slots:
+		slot.custom_minimum_size = Vector2.ONE * (BUTTON_HEIGHT if phone else float(ItemSlot.SIZE_PX))
+	for button in _buttons.get_children():
+		button.custom_minimum_size.y = BUTTON_HEIGHT if phone else SLIM_BUTTON_HEIGHT
+		button.add_theme_font_size_override("font_size", 20 if phone else 14)
 
 
 func _process(delta: float) -> void:
@@ -118,6 +136,9 @@ func _process(delta: float) -> void:
 ## Pinned by its top-left and shrunk to the screen left of and below that
 ## corner, not to the whole screen: a phone's bag leaves little room beside it.
 func _place() -> void:
+	# The wrapped hint asks for a tall column until it has been given its width.
+	if _root.size != _root.get_combined_minimum_size():
+		_root.reset_size()
 	var view := TouchScale.view_size(_root)
 	var corner: Vector2 = at.call()
 	var room := view - corner - Vector2.ONE * PanelFit.MARGIN
@@ -144,8 +165,8 @@ func _rescan() -> void:
 		_tooltip.hide_card()
 		_drawn = ""
 		return
-	var key := "%d:%s:%d:%d" % [bag_id, str(bag.get("items", [])), state.local.inventory.version,
-		state.progress.version]
+	var key := "%d:%s:%d:%d:%s" % [bag_id, str(bag.get("items", [])), state.local.inventory.version,
+		state.progress.version, PhoneLayout.on]
 	if key != _drawn:
 		_drawn = key
 		refresh()
@@ -154,6 +175,7 @@ func _rescan() -> void:
 ## The rows, one an item the bag holds, in the bag's own slot order; for a
 ## chest its slots instead.
 func refresh() -> void:
+	_size_for(PhoneLayout.on)
 	for row in _rows_box.get_children():
 		row.free()
 	var items := actions.loot_items()
@@ -163,17 +185,31 @@ func refresh() -> void:
 	_hint.visible = _chest and not state.progress.objective_complete(VAULT_OBJECTIVE)
 	for i in _slots.size():
 		_slots[i].show_from(items[i] if _chest and i < items.size() and items[i] is Dictionary else {}, content)
-	for i in 0 if _chest else items.size():
-		if not Inventory.holds(items[i]):
-			continue
-		var row := LootRow.new()
-		row.show_item(i, items[i], content)
-		row.pressed.connect(take.bind(i))
-		row.hovered.connect(_on_hover)
-		_rows_box.add_child(row)
 	_full.visible = state.local.inventory.first_empty_backpack() == -1
 	_loot_all.disabled = _full.visible or _count({"items": items}) == 0
+	if not _chest:
+		_fill(items, not PhoneLayout.on)
 	_root.reset_size()
+
+
+## A row an item, or on a desktop a cell for every slot, empty ones too.
+func _fill(items: Array, cells: bool) -> void:
+	_rows_box.columns = CHEST_COLUMNS if cells else 1
+	for i in Inventory.LOOT_SIZE if cells else items.size():
+		var held: bool = i < items.size() and Inventory.holds(items[i])
+		if not held and not cells:
+			continue
+		var row := LootRow.new(cells)
+		_rows_box.add_child(row)
+		# An empty cell too, so the taken item's card goes.
+		row.hovered.connect(_on_hover)
+		if not held:
+			row.show_empty(i)
+			continue
+		if not cells:
+			row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.show_item(i, items[i], content)
+		row.pressed.connect(take.bind(i))
 
 
 func take(index: int) -> bool:
@@ -195,8 +231,9 @@ func close() -> void:
 	_closed_on = int(bag.get("id", -1))
 
 
+## How many items it offers.
 func row_count() -> int:
-	return _rows_box.get_child_count()
+	return _rows_box.get_children().filter(func(row: LootRow) -> bool: return not row.disabled).size()
 
 
 func is_chest() -> bool:
@@ -209,6 +246,11 @@ func chest_slot(index: int) -> ItemSlot:
 
 func in_chest_reach(bag: Dictionary) -> bool:
 	return state.entities.render_position(bag).distance_to(state.local.position) <= CHEST_REACH
+
+
+## The screen it covers, in the panels' points; empty when closed.
+func covered() -> Rect2:
+	return _root.get_global_rect() if visible else Rect2()
 
 
 func captures_mouse() -> bool:

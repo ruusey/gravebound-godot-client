@@ -156,7 +156,7 @@ func test_the_potion_buttons_show_the_pools():
 	assert_string_contains(panel._mp.text, "1")
 
 
-## The loot at your feet is the LootWindow's, beside the bag.
+## The loot at your feet is the LootWindow's, under the bag.
 func _loot_window() -> LootWindow:
 	var window := LootWindow.new()
 	window.setup(state, content, actions)
@@ -177,7 +177,9 @@ func test_the_loot_window_opens_on_a_bag_and_closes_without_one():
 	_bag_at_feet([{"itemId": 100}, {"itemId": -1}])
 	_scan(window)
 	assert_true(window.visible)
-	assert_eq(window.row_count(), 1, "a row for the item, none for the empty slot")
+	assert_eq(window.row_count(), 1, "one item on offer")
+	assert_eq(window._rows_box.columns, 5)
+	assert_eq(window._rows_box.get_child_count(), Inventory.LOOT_SIZE, "two rows of five, empty cells too")
 	var row: LootRow = window._rows_box.get_child(0)
 	assert_eq(row.index, 0)
 	assert_not_null(row._icon.texture)
@@ -195,6 +197,37 @@ func test_a_pickup_redraws_the_loot_window_without_a_version():
 	_bag_at_feet([{"itemId": 102}])
 	_scan(window)
 	assert_eq(window.row_count(), 1, "the taken item's row is gone")
+
+
+func test_a_phone_lists_the_loot_by_name():
+	PhoneLayout.on = true
+	_enter()
+	var window := _loot_window()
+	_bag_at_feet([{"itemId": 100}, {"itemId": -1}])
+	_scan(window)
+	PhoneLayout.on = false
+	assert_eq(window._rows_box.columns, 1)
+	assert_eq(window._rows_box.get_child_count(), 1, "no row for the empty slot")
+
+
+func test_the_loot_window_hangs_under_the_bag_as_wide():
+	_enter()
+	var window := _loot_window()
+	var party := PartyPanel.new()
+	party.setup(state, content, null)
+	add_child_autofree(party)
+	var nearby := NearbyPanel.new()
+	nearby.setup(state, content, null, null, null, null, party)
+	add_child_autofree(nearby)
+	SideColumn.link(panel, party, nearby, window)
+	_bag_at_feet([{"itemId": 100}])
+	_frame()
+	_scan(window)
+	var bag := panel.covered()
+	assert_eq(window.at.call(), Vector2(InventoryLayout.MARGIN, bag.end.y + InventoryLayout.MARGIN))
+	assert_almost_eq(window._root.size.x, panel._root.size.x, 3.0)
+	nearby._process(0.0)
+	assert_gt(nearby._root.offset_left, bag.end.x, "the lists stay right of the bag")
 
 
 func test_captures_nothing_while_hidden():
