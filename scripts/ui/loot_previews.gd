@@ -77,9 +77,6 @@ func _show(id: int, state: RealmState, content: GameData, to_screen: Transform2D
 		if not placed is Vector2:
 			return
 		at = placed
-	# A grave's name hangs right under it; its items go under the name.
-	if not (container.get("grave", {}) as Dictionary).is_empty():
-		at += Vector2(0.0, FloatingLabels.caption_room())
 	if not on_screen.has_point(at):
 		return
 	var grid: LootPreview = _pool.acquire(id)

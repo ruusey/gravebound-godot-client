@@ -59,24 +59,39 @@ func test_a_bag_gets_its_grid_centred_under_it_with_each_items_icon():
 	assert_eq(grid._icons[0].mouse_filter, Control.MOUSE_FILTER_IGNORE)
 
 
-func test_a_graves_name_hangs_under_its_art_and_its_items_under_the_name():
+func test_a_graves_name_sits_over_its_art_and_its_items_under_the_art():
 	content.library.loot_containers[5] = {"spriteKey": "gravebound-misc.png", "row": 4, "col": 6,
 		"fullSize": false, "drawSize": 48}
 	state.apply_packet("LoadPacket", {"containers": [{"lootContainerId": 7, "tier": 5, "isChest": false,
 		"items": _items([100]), "pos": {"x": 64.0, "y": 64.0},
 		"grave": [{"name": "Ruu", "classId": 0, "level": 17}]}]})
 	overlay.refresh()
-	# The 48 px grave is centred on the tile's middle (80, 80), so it ends at y 104.
+	# The 48 px grave is centred on the tile's middle (80, 80), so it spans y 56 to 104.
 	var caption: Label = overlay._labels._graves._live[7]
 	assert_eq(caption.text, "Ruu lvl 17")
-	assert_eq(caption.position.y, 104.0 + FloatingLabels.CAPTION_GAP, "just under the grave, not inside it")
+	assert_eq(caption.position.y + caption.size.y, roundf(56.0 - FloatingLabels.CAPTION_GAP),
+		"just over the grave, not inside it")
 	var grid := overlay._loot.preview(7)
-	assert_eq(grid.position.y, roundf(104.0 + FloatingLabels.caption_room() + LootPreview.DROP),
-		"the items under the name")
-	assert_gte(grid.position.y, caption.position.y + caption.size.y - 1.0, "clear of the caption")
+	assert_eq(grid.position.y, roundf(104.0 + LootPreview.DROP), "the items right under the grave")
 
 
-func test_in_the_3d_view_a_graves_name_hangs_its_art_s_half_height_under_its_middle():
+func test_a_graves_whole_card_grows_up_away_from_its_items():
+	content.library.loot_containers[5] = {"spriteKey": "gravebound-misc.png", "row": 4, "col": 6,
+		"fullSize": false, "drawSize": 48}
+	state.local.id = 1
+	state.local.position = Vector2(64, 64)
+	state.apply_packet("LoadPacket", {"containers": [{"lootContainerId": 7, "tier": 5, "isChest": false,
+		"items": _items([100]), "pos": {"x": 64.0, "y": 64.0},
+		"grave": [{"name": "Ruu", "classId": 0, "level": 17, "killedBy": "a wolf", "killingBlow": 90}]}]})
+	overlay.refresh()
+	var caption: Label = overlay._labels._graves._live[7]
+	assert_gt(caption.text.count("\n"), 1, "standing on it shows the whole card")
+	assert_eq(caption.position.y + caption.size.y, roundf(56.0 - FloatingLabels.CAPTION_GAP),
+		"its bottom stays over the grave")
+	assert_gte(overlay._loot.preview(7).position.y, 104.0, "the items stay under the grave, clear of it")
+
+
+func test_in_the_3d_view_a_graves_name_sits_its_art_s_half_height_over_its_middle():
 	content.library.loot_containers[5] = {"spriteKey": "gravebound-misc.png", "row": 4, "col": 6,
 		"fullSize": false, "drawSize": 48}
 	state.apply_packet("LoadPacket", {"containers": [{"lootContainerId": 7, "tier": 5, "isChest": false,
@@ -87,9 +102,9 @@ func test_in_the_3d_view_a_graves_name_hangs_its_art_s_half_height_under_its_mid
 		return Vector2(world.x, world.y + drop * 2.0)
 	overlay._labels.show_all(state, content, Transform2D.IDENTITY, Rect2(-1000, -1000, 2000, 2000),
 		Callable(), Callable(), hang)
-	assert_eq(asked, [[Vector2(80, 80), 24.0]], "from the tile's middle, half the 48 px art down")
+	assert_eq(asked, [[Vector2(80, 80), -24.0]], "from the tile's middle, half the 48 px art up")
 	var caption: Label = overlay._labels._graves._live[7]
-	assert_eq(caption.position.y, 80.0 + 48.0 + FloatingLabels.CAPTION_GAP)
+	assert_eq(caption.position.y + caption.size.y, roundf(80.0 - 48.0 - FloatingLabels.CAPTION_GAP))
 
 
 func test_every_bag_on_screen_gets_one_not_only_the_one_underfoot():

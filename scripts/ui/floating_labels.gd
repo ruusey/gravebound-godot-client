@@ -27,12 +27,6 @@ var _numbers: ControlPool
 ## Screen pixels between a caption and what it names.
 const CAPTION_GAP := 4.0
 
-
-## Screen pixels a one-line caption takes under what it names, gap included:
-## what a grave's item grid steps down to clear its name.
-static func caption_room() -> float:
-	return CAPTION_GAP + ThemeDB.fallback_font.get_height(CAPTION_SIZE)
-
 func _init(root: Control) -> void:
 	var captions_layer := EntityOverlay.screen_layer()
 	root.add_child(captions_layer)
@@ -46,8 +40,8 @@ func _init(root: Control) -> void:
 
 ## `over` places a number (its text entry -> screen point, or null behind the
 ## camera), `ground` the captions under portals and tiles (world point -> screen
-## point) and `hang` a grave's caption under its art (world point, drop -> screen
-## point), each in place of to_screen when given (the 2.5D view). `clear` moves a
+## point) and `hang` a grave's caption over its art (world point, drop -> screen
+## point, a negative drop going up), each in place of to_screen when given (the 2.5D view). `clear` moves a
 ## number's screen centre (its text entry, centre, half width -> centre) off what
 ## it would cover, in either view.
 func show_all(state: RealmState, content: GameData, to_screen: Transform2D, view: Rect2,
@@ -103,8 +97,9 @@ func _show_captions(state: RealmState, to_screen: Transform2D, view: Rect2, grou
 		captions += 1
 
 
-## Under a grave's art (however large the table draws it), who fell there;
-## standing on it, the whole card, boxed as a portal's is.
+## Over a grave's art (however large the table draws it), who fell there;
+## standing on it, the whole card, boxed as a portal's is. Its loot preview
+## hangs under the art, so the card grows up and away from it.
 func _show_graves(state: RealmState, content: GameData, to_screen: Transform2D, view: Rect2,
 		hang: Callable) -> void:
 	var now := GraveCard.now_ms()
@@ -117,13 +112,12 @@ func _show_graves(state: RealmState, content: GameData, to_screen: Transform2D, 
 		if not view.has_point(position):
 			continue
 		var drop := LootArt.drop(content, bag)
-		var under: Variant = LootPreviews.anchor(to_screen, position, drop) + Vector2(0.0, CAPTION_GAP)
+		var over: Variant = LootPreviews.anchor(to_screen, position, -drop)
 		if hang.is_valid():
 			var half := float(GameConstants.TILE_SIZE) / 2.0
-			under = hang.call(position + Vector2(half, half), drop)
-			if not under is Vector2:
+			over = hang.call(position + Vector2(half, half), -drop)
+			if not over is Vector2:
 				continue
-			under += Vector2(0.0, CAPTION_GAP)
 		var focused := state.local.is_present() and PortalCard.focused(position, state.local.render_centre())
 		var text := GraveCard.card(grave, content, now) if focused else GraveCard.caption(grave)
 		var label: Label = _graves.acquire(id)
@@ -138,7 +132,7 @@ func _show_graves(state: RealmState, content: GameData, to_screen: Transform2D, 
 			else:
 				label.remove_theme_stylebox_override("normal")
 		label.reset_size()
-		label.position = Vector2(under.x - label.size.x * 0.5, under.y).round()
+		label.position = Vector2(over.x - label.size.x * 0.5, over.y - CAPTION_GAP - label.size.y).round()
 		captions += 1
 
 
