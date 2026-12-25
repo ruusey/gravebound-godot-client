@@ -139,3 +139,12 @@ func test_the_banner_unfurls_and_the_aura_flickers():
 	assert_almost_eq(FxRampageAura.ignite(0.14), 1.0, 0.0001, "peaking at 40% of its 35%")
 	assert_almost_eq(FxRampageAura.ignite(0.35), 0.0, 0.0001, "gone by 35%")
 	assert_eq(FxRampageAura.ignite(0.5), 0.0)
+
+
+func test_a_shield_bash_goes_out_from_the_knight():
+	var fx := {"pos": Vector2(-70, 0), "origin": Vector2.ZERO, "radius": 80.0}
+	var dir := Fx.facing(fx)
+	assert_almost_eq(FxKnightShieldBash._thrust_from(fx, dir, 80.0), dir * FxKnightShieldBash.ARM, Vector2.ONE * 0.01)
+	var nose := Vector2(-100, 0)
+	for corner: Vector2 in FxKnightShieldBash._crescent(nose, dir, 30.0, 10.0):
+		assert_true((corner - nose).dot(dir) <= 0.01, "the wave bulges away from the knight")
