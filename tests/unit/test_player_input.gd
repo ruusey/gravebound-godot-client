@@ -251,6 +251,21 @@ func test_a_quicker_character_shoots_sooner():
 	assert_lt(input.interval(), slow)
 
 
+func test_a_crushing_gem_slows_the_trigger_to_seventy_percent():
+	state.local.stats = {"dex": 50}      # five a second
+	assert_almost_eq(input.interval(), 0.210, 0.0001)
+	state.local.inventory.put(0, {"itemId": 100, "gemstoneType": 7, "damage": {"projectileGroupId": 10}})
+	assert_almost_eq(input.interval(), 1.0 / 3.5 + 0.010, 0.0001)
+	_press_mouse()
+	input.tick(RealmState.TICK_DELTA)
+	now += 250
+	input.tick(RealmState.TICK_DELTA)
+	assert_eq(_shots_sent(), 1, "the ungemmed rate is too soon")
+	now += 50
+	input.tick(RealmState.TICK_DELTA)
+	assert_eq(_shots_sent(), 2)
+
+
 func test_berserk_shortens_it_and_dazed_lengthens_it():
 	state.local.stats = {"dex": 50}
 	var plain := input.interval()
