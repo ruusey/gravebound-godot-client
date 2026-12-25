@@ -13,10 +13,8 @@ extends RefCounted
 ## client tests them in, and its else-if chain makes the first match win, so
 ## a poisoned-and-invincible player reads as invincible.
 ##
-## Ids are the server's StatusEffectType. Effects reach us only through
-## PlayerStatePacket, which is keyed by player id -- NetEnemy carries none in
-## v0.9.0, so enemy tints are wired but cannot fire until the server sends
-## them.
+## Ids are the server's StatusEffectType. Players' and enemies' effects both reach
+## us through PlayerStatePacket, keyed by entity id; NetEnemy itself carries none.
 
 const CLEAR := Color.WHITE
 
