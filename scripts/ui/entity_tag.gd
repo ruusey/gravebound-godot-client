@@ -40,7 +40,7 @@ const SHIELD := Color("c4ccd8", 0.95)
 ## Damage a Vampiric Gem banked: grey, at the end of the health it will take, throbbing
 ## faster as it nears landing.
 const BANKED := Color("9e94a0", 0.95)
-## The time left to siphon the bank: a crimson line draining along the bottom of the HP bar.
+## The time left to siphon the bank: a crimson bar of its own under the MP bar, draining.
 const BANK_FUSE := Color("d2003c")
 const ENEMY_HP := Color(0.85, 0.2, 0.2)
 
@@ -56,6 +56,7 @@ var _hp_back: ColorRect
 var _hp: ColorRect
 var _shield: ColorRect
 var _banked: ColorRect
+var _fuse_back: ColorRect
 var _fuse: ColorRect
 var _fuse_top := 0.0
 var _mp_back: ColorRect
@@ -97,6 +98,8 @@ func _ready() -> void:
 	_shield.visible = false
 	_banked = _rect(BANKED)
 	_banked.visible = false
+	_fuse_back = _rect(BACK)
+	_fuse_back.visible = false
 	_fuse = _rect(BANK_FUSE)
 	_fuse.visible = false
 	_mp_back = _rect(BACK)
@@ -185,8 +188,14 @@ func show_player(at: Vector2, size: float, label: String, colour: Color, health:
 		if _banked.visible:
 			_banked.position = Vector2(size * split.x - grey, top)
 			_banked.size = Vector2(grey, BAR_HEIGHT)
-		_fuse_top = top + BAR_HEIGHT - 1.0
 		_bar(_mp_back, _mp, BACK, MP, top + BAR_HEIGHT + BAR_GAP, size, fraction(mana, max_mana))
+		# The blood bar takes a row of its own under the MP bar while anything is banked.
+		_fuse_top = top + 2.0 * (BAR_HEIGHT + BAR_GAP)
+		_fuse_back.visible = _banked.visible
+		_fuse.visible = _banked.visible
+		if _fuse_back.visible:
+			_fuse_back.position = Vector2(0.0, _fuse_top)
+			_fuse_back.size = Vector2(size, BAR_HEIGHT)
 		# Under the bars, not over them as the web's line lands: its top meets the
 		# name's baseline and covers the HP and MP bars.
 		_show_stars(stars > 0)
@@ -194,6 +203,8 @@ func show_player(at: Vector2, size: float, label: String, colour: Color, health:
 			_stars.text = str(stars)
 			_stars.reset_size()
 			var row := top + 2.0 * BAR_HEIGHT + BAR_GAP + 1.0
+			if _fuse_back.visible:
+				row += BAR_HEIGHT + BAR_GAP
 			var left := size * 0.5 - (STAR_ICON + STAR_GAP + _stars.size.x) * 0.5
 			_stars.position = Vector2(left + STAR_ICON + STAR_GAP, row).round()
 			_star.position = Vector2(left, row + (_stars.size.y - STAR_ICON) * 0.5).round()
@@ -206,14 +217,12 @@ func show_player(at: Vector2, size: float, label: String, colour: Color, health:
 
 ## Every frame while banked: the fuse drains and the grey throbs faster.
 func _show_fuse(banked_until: int, width: float) -> void:
-	if not _banked.visible and not _fuse.visible:
+	if not _banked.visible:
 		return
-	var left := bank_left(banked_until) if _banked.visible else 0.0
-	_fuse.visible = left > 0.0
-	_banked.modulate.a = bank_pulse(left) if _fuse.visible else 1.0
-	if _fuse.visible:
-		_fuse.position = Vector2(0.0, _fuse_top)
-		_fuse.size = Vector2(width * left, 1.0)
+	var left := bank_left(banked_until)
+	_banked.modulate.a = bank_pulse(left)
+	_fuse.position = Vector2(0.0, _fuse_top)
+	_fuse.size = Vector2(width * left, BAR_HEIGHT)
 
 
 ## The name style in `colour`. Its own LabelSettings, because a
@@ -261,6 +270,7 @@ func show_enemy(at: Vector2, width: float, health: int, max_health: int, effects
 		_badge.visible = false
 		_shield.visible = false
 		_banked.visible = false
+		_fuse_back.visible = false
 		_fuse.visible = false
 		_mp_back.visible = false
 		_mp.visible = false

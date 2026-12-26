@@ -28,6 +28,7 @@ const DEFS := [
 	[44, "Sick", Color("8aa83a")], [45, "Guard", Color("f0d890")], [46, "Duel", Color("e04848")],
 	[47, "Half", Color("a07050")], [48, "Luck", Color("4cc85a")], [49, "Barrier", Color("f2e6a0")],
 	[50, "Silence", Color("6a7fd8")], [51, "Freeze", Color("8fdcff")],
+	[52, "Thirst", Color("d2003c")],
 ]
 
 ## The standout violet shared with the "X Immune" floating text (DamageText.IMMUNE_COLOUR).
