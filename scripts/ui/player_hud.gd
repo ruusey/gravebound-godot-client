@@ -211,6 +211,8 @@ func _fill_bank(health: int, maximum: int, barrier: int, banked: int) -> void:
 	_bank_seconds = -1
 	_banked.visible = share > 0.0
 	if _banked.visible:
+		# The red health stops where the bank starts, so the grey is never laid over it.
+		_bars["hp"][0].value = split.x - share
 		_place(_banked, split.x - share, split.x, 0.0)
 	_tick_bank()
 
@@ -220,7 +222,8 @@ func _fill_bank(health: int, maximum: int, barrier: int, banked: int) -> void:
 func _tick_bank() -> void:
 	var left := EntityTag.bank_left(state.local.banked_until) if _banked.visible else 0.0
 	_fuse.visible = left > 0.0
-	_banked.modulate.a = EntityTag.bank_pulse(left) if _fuse.visible else 1.0
+	_banked.color = EntityTag.BANKED.darkened(1.0 - EntityTag.bank_pulse(left)) if _fuse.visible \
+		else EntityTag.BANKED
 	if not _banked.visible:
 		return
 	if _fuse.visible:

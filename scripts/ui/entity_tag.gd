@@ -11,7 +11,7 @@ extends Control
 ## one bar over it only while hurt. The tag is placed at the sprite's screen
 ## top-left and sized to the sprite, so every child is an offset from it.
 
-const BAR_HEIGHT := 4.0
+const BAR_HEIGHT := 7.0
 const BAR_GAP := 2.0
 const BAR_DROP := 28.0
 const NAME_GAP := 5.0
@@ -37,8 +37,8 @@ const HP := Color("40c040", 0.9)
 const MP := Color("4080e0", 0.9)
 ## A shield (barrier) on the HP bar: steel, after the health it protects.
 const SHIELD := Color("c4ccd8", 0.95)
-## Damage a Vampiric Gem banked: grey, at the end of the health it will take, throbbing
-## faster as it nears landing.
+## Damage a Vampiric Gem banked: grey, opaque, in place of the end of the health it will
+## take (the green stops where it starts), darkening in a throb that quickens as it nears landing.
 const BANKED := Color("9e94a0", 0.95)
 ## The time left to siphon the bank: a crimson bar of its own under the MP bar, draining.
 const BANK_FUSE := Color("d2003c")
@@ -178,12 +178,13 @@ func show_player(at: Vector2, size: float, label: String, colour: Color, health:
 			_guild.position = Vector2(size * 0.5 - _guild.size.x * 0.5, top - NAME_GAP - GUILD_TUCK).round()
 			top = _guild.position.y + _guild.size.y - 1.0
 		var split := shield_split(health, max_health, barrier)
-		_bar(_hp_back, _hp, BACK, HP, top, size, split.x)
+		var share := banked_share(health, banked, split.x)
+		var grey := size * share
+		_bar(_hp_back, _hp, BACK, HP, top, size, split.x - share)
 		_shield.visible = split.y > 0.0
 		if _shield.visible:
 			_shield.position = Vector2(size * split.x, top)
 			_shield.size = Vector2(size * split.y, BAR_HEIGHT)
-		var grey := size * banked_share(health, banked, split.x)
 		_banked.visible = grey > 0.0
 		if _banked.visible:
 			_banked.position = Vector2(size * split.x - grey, top)
@@ -220,7 +221,7 @@ func _show_fuse(banked_until: int, width: float) -> void:
 	if not _banked.visible:
 		return
 	var left := bank_left(banked_until)
-	_banked.modulate.a = bank_pulse(left)
+	_banked.color = BANKED.darkened(1.0 - bank_pulse(left))
 	_fuse.position = Vector2(0.0, _fuse_top)
 	_fuse.size = Vector2(width * left, BAR_HEIGHT)
 
