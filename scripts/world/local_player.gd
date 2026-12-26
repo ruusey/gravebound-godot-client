@@ -44,6 +44,9 @@ var tick_alpha := 0.0
 var health := 0
 ## Shield hit points (the BARRIER status) taken before health.
 var barrier := 0
+## Damage a Vampiric Gem banked, still to land unless siphoned, and when it lands (ticks msec).
+var banked := 0
+var banked_until := 0
 var mana := 0
 var stats := {}
 ## The server's isStatMaxed per stat as bits, in MAXED_BITS order.
@@ -144,6 +147,8 @@ func apply_player_state(data: Dictionary) -> void:
 		return
 	health = int(data.get("health", 0))
 	barrier = int(data.get("barrier", 0))
+	banked = int(data.get("banked", 0))
+	banked_until = Time.get_ticks_msec() + int(data.get("bankedMs", 0))
 	mana = int(data.get("mana", 0))
 	effects = data.get("effectIds", [])
 	effect_stacks = data.get("effectStacks", [])

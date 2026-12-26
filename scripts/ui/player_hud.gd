@@ -40,6 +40,11 @@ var _root: PanelContainer
 var _identity: Label
 var _chip_room: Control
 var _shield: ColorRect   # the HP bar's barrier segment
+var _banked: ColorRect   # the Vampiric Gem's banked damage, at the end of the health
+var _fuse: ColorRect     # the time left before the bank lands
+## The HP text before the bank's part, and the whole seconds it last showed.
+var _hp_text := ""
+var _bank_seconds := -1
 var _bars := {}   # "hp" / "mp" / "xp" -> [ProgressBar, Label]
 var _cells := {}  # stat -> [value Label, bonus Label]
 var _grid: GridContainer
@@ -81,6 +86,8 @@ func _ready() -> void:
 	_shield.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_shield.visible = false
 	_bars["hp"][0].add_child(_shield)
+	_banked = _segment(EntityTag.BANKED)
+	_fuse = _segment(EntityTag.BANK_FUSE)
 	# Under the "HP/max" text.
 	_bars["hp"][0].move_child(_shield, 0)
 	_bars["mp"] = HudWidgets.bar(column, MP_FILL)
@@ -123,12 +130,14 @@ func _process(_delta: float) -> void:
 		_root.offset_top = below.call() + MARGIN
 		_root.offset_bottom = _root.offset_top + (_root.get_combined_minimum_size().y if fold.folded else float(HEIGHT))
 		fold.place_right(_root.offset_top + 2.0, TouchScale.view_size(_root).x - MinimapPanel.MARGIN - 2.0)
-	var key := "%s|%d|%d|%d|%d|%d|%d|%d" % [state.local.stats, state.local.health, state.local.barrier, state.local.mana,
+	var key := "%s|%d|%d|%d|%d|%d|%d|%d|%d" % [state.local.stats, state.local.health, state.local.barrier,
+		state.local.banked, state.local.mana,
 		state.local.inventory.experience, state.local.inventory.version, state.local.class_id,
 		state.local.maxed_stats]
 	if key != _drawn:
 		_drawn = key
 		refresh()
+	_tick_bank()
 
 
 func captures_mouse() -> bool:
@@ -142,6 +151,7 @@ func refresh() -> void:
 	_identity.text = "%s  %s" % [local.name, content.classes_art.display_name(local.class_id)]
 	_fill("hp", local.health, int(computed.get("hp", 0)), flagged(local.maxed_stats, "hp"))
 	_fill_shield(local.health, int(computed.get("hp", 0)), local.barrier)
+	_fill_bank(local.health, int(computed.get("hp", 0)), local.barrier, local.banked)
 	_fill("mp", local.mana, int(computed.get("mp", 0)), flagged(local.maxed_stats, "mp"))
 	var xp := xp_line(content.levels, local.inventory.experience)
 	_bars["xp"][0].value = xp[1]
@@ -180,6 +190,58 @@ func _fill_shield(health: int, maximum: int, barrier: int) -> void:
 	_shield.offset_top = 0.0
 	_shield.offset_bottom = 0.0
 	_bars["hp"][1].text = "%d/%d +%d" % [health, maximum, barrier]
+
+
+## A segment on the HP bar, under its text, hidden until filled.
+func _segment(colour: Color) -> ColorRect:
+	var rect := ColorRect.new()
+	rect.color = colour
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.visible = false
+	_bars["hp"][0].add_child(rect)
+	_bars["hp"][0].move_child(rect, 0)
+	return rect
+
+
+## The banked damage as grey at the end of the health it will take.
+func _fill_bank(health: int, maximum: int, barrier: int, banked: int) -> void:
+	var split := EntityTag.shield_split(health, maximum, barrier)
+	var share := EntityTag.banked_share(health, banked, split.x)
+	_hp_text = _bars["hp"][1].text
+	_bank_seconds = -1
+	_banked.visible = share > 0.0
+	if _banked.visible:
+		_place(_banked, split.x - share, split.x, 0.0)
+	_tick_bank()
+
+
+## Every frame while banked: the fuse drains along the bar's foot, the grey throbs faster,
+## and the text counts the seconds down.
+func _tick_bank() -> void:
+	var left := EntityTag.bank_left(state.local.banked_until) if _banked.visible else 0.0
+	_fuse.visible = left > 0.0
+	_banked.modulate.a = EntityTag.bank_pulse(left) if _fuse.visible else 1.0
+	if not _banked.visible:
+		return
+	if _fuse.visible:
+		_place(_fuse, 0.0, left, -2.0)
+	var seconds := ceili(left * GemCatalog.BANK_HOLD_MS / 1000.0)
+	if seconds != _bank_seconds:
+		_bank_seconds = seconds
+		_bars["hp"][1].text = "%s -%d %s" % [_hp_text, state.local.banked, tr("%ds") % seconds]
+
+
+## Anchors `rect` across the HP bar from `from` to `to`; a negative `height` keeps only
+## that many pixels at the bottom.
+static func _place(rect: ColorRect, from: float, to: float, height: float) -> void:
+	rect.anchor_left = from
+	rect.anchor_right = to
+	rect.anchor_top = 1.0 if height < 0.0 else 0.0
+	rect.anchor_bottom = 1.0
+	rect.offset_left = 0.0
+	rect.offset_right = 0.0
+	rect.offset_top = height if height < 0.0 else 0.0
+	rect.offset_bottom = 0.0
 
 
 static func xp_line(levels: ExperienceLevels, experience: int) -> Array:

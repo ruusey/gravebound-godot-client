@@ -43,14 +43,17 @@ const RISE_PX_PER_SEC := 19.8
 ## electric violet that reads nothing like a hit, heal or debuff, so "X Immune"
 ## pops as clearly "nothing happened, on purpose" when a boss shrugs off CC.
 ## SHIELD (6) is damage a barrier took instead of health: a cool steel grey, the
-## hit registered but blocked.
+## hit registered but blocked. BANKED (7) is damage a Vampiric Gem held back to
+## land later: the grey of the banked segment on the HP bar.
 const COLORS := [
 	Color(1.0, 0.25, 0.25), Color(0.25, 1.0, 0.25), Color(0.30, 0.55, 1.0),
 	Color(0.25, 0.50, 1.0), Color(1.0, 0.50, 0.25), Color(0.80, 0.30, 1.0),
-	Color(0.74, 0.78, 0.85),
+	Color(0.74, 0.78, 0.85), Color(0.62, 0.58, 0.63),
 ]
 ## textEffectId for SHIELD: what a barrier absorbed.
 const SHIELD_EFFECT := 6
+## textEffectId for BANKED: what a Vampiric Gem held back.
+const BANKED_EFFECT := 7
 ## textEffectId for IMMUNE -- also the colour the overhead immune pills use.
 const IMMUNE_EFFECT := 5
 const IMMUNE_COLOUR := Color(0.80, 0.30, 1.0)

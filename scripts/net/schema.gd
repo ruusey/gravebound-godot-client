@@ -4,7 +4,7 @@
 #   python3 tools/gen_schema.py <java-src-root>
 #
 # Source tree : C:\Users\ruuse\Documents\GitHub\gravebound\src
-# Generated   : 2026-12-21 22:30:49Z
+# Generated   : 2026-12-26 20:42:18Z
 # Packets     : 67
 # Entities    : 25
 #
@@ -445,6 +445,8 @@ const PACKETS := {
 		["effectStacks", "short", true],
 		["immuneEffectIds", "short", true],
 		["barrier", "int", false],
+		["banked", "int", false],
+		["bankedMs", "int", false],
 	],
 	"QuestStatePacket": [
 		["playerId", "long", false],

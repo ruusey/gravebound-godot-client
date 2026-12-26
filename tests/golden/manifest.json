@@ -178,10 +178,10 @@
   "packet": "PlayerStatePacket",
   "id": 24,
   "offset": 295,
-  "frame_size": 71,
-  "payload_size": 66,
+  "frame_size": 79,
+  "payload_size": 74,
   "compressed": false,
-  "payload_hex": "000000000000002a000004b00000012c0000000300040007000c0000000300000000000003e800000000000007d00000000000000bb80000000000000000000000fa",
+  "payload_hex": "000000000000002a000004b00000012c0000000300040007000c0000000300000000000003e800000000000007d00000000000000bb80000000000000000000000fa0000000000000000",
   "expected": {
    "playerId": 42,
    "health": 1200,
@@ -198,13 +198,15 @@
    ],
    "effectStacks": [],
    "immuneEffectIds": [],
-   "barrier": 250
+   "barrier": 250,
+   "banked": 0,
+   "bankedMs": 0
   }
  },
  {
   "packet": "ObjectMovePacket",
   "id": 3,
-  "offset": 366,
+  "offset": 374,
   "frame_size": 61,
   "payload_size": 56,
   "compressed": false,
@@ -235,7 +237,7 @@
  {
   "packet": "CompactMovePacket",
   "id": 25,
-  "offset": 427,
+  "offset": 435,
   "frame_size": 24,
   "payload_size": 19,
   "compressed": false,
@@ -256,7 +258,7 @@
  {
   "packet": "CommandPacket",
   "id": 7,
-  "offset": 451,
+  "offset": 459,
   "frame_size": 96,
   "payload_size": 91,
   "compressed": false,
@@ -270,7 +272,7 @@
  {
   "packet": "LoadPacket",
   "id": 9,
-  "offset": 547,
+  "offset": 555,
   "frame_size": 195,
   "payload_size": 605,
   "compressed": true,
@@ -460,7 +462,7 @@
  {
   "packet": "LoadPacket",
   "id": 9,
-  "offset": 742,
+  "offset": 750,
   "frame_size": 369,
   "payload_size": 1023,
   "compressed": true,

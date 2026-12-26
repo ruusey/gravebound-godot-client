@@ -295,7 +295,9 @@ func _show_players(view: Rect2) -> void:
 			state.bubbles.over(label) if bubbles_on else NO_BUBBLE, int(player.get("stars", 0)),
 			String(player.get("guild", "")),
 			content.worn_badge_texture(player) if content != null else null,
-			local.barrier if is_local else int(player.get("barrier", 0)))
+			local.barrier if is_local else int(player.get("barrier", 0)),
+			local.banked if is_local else int(player.get("banked", 0)),
+			local.banked_until if is_local else int(player.get("banked_until", 0)))
 		chips += tag.chip_count()
 		var column := tag.chip_column()
 		if column.has_area():

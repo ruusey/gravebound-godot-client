@@ -7,7 +7,7 @@ extends RefCounted
 ## names are ForgeRules.GEM_NAMES. Keyed by gemstoneType; 0 is no gem.
 
 const DESCRIPTIONS := {
-	1: "Heals 1.5% of damage dealt on basic attack hits, up to 4% of max HP per second.",
+	1: "A hit taken from full health deals only half; the rest is banked. Further hits bank half too and restart the 10s timer. Basic attacks siphon 3% of damage dealt off the bank; what is left when the timer runs out lands. With nothing banked, heals 0.1% of damage dealt.",
 	2: "+20% chance per shot to deal triple damage.",
 	3: "Splits your basic attack into 2 spread projectiles at 75% damage each.",
 	4: "Each basic attack hit adds a stack of venom, up to 100, and poisons for 0.6% of its damage per stack over 1s. Stacks fade 4s after your last hit.",
@@ -24,6 +24,8 @@ const DESCRIPTIONS := {
 	15: "+10% Max MP while equipped.",
 	16: "Projectiles fly 30% faster. Basic attack hits arc to up to 5 nearby enemies for 10% damage each.",
 }
+## How long the Vampiric Gem holds banked damage before it lands: the server's BloodBank.HOLD_MS.
+const BANK_HOLD_MS := 10000
 ## Gemstone.canSocketInto: equipment slots 0 weapon .. 4 ring. On-hit gems
 ## are weapon-only; scaling ones fit anywhere; thorns fits the armour.
 const SOCKET_SLOTS := {

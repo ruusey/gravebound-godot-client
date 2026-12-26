@@ -37,6 +37,11 @@ const HP := Color("40c040", 0.9)
 const MP := Color("4080e0", 0.9)
 ## A shield (barrier) on the HP bar: steel, after the health it protects.
 const SHIELD := Color("c4ccd8", 0.95)
+## Damage a Vampiric Gem banked: grey, at the end of the health it will take, throbbing
+## faster as it nears landing.
+const BANKED := Color("9e94a0", 0.95)
+## The time left to siphon the bank: a crimson line draining along the bottom of the HP bar.
+const BANK_FUSE := Color("d2003c")
 const ENEMY_HP := Color(0.85, 0.2, 0.2)
 
 static var name_style: LabelSettings = TagStyles.name_label()
@@ -50,6 +55,9 @@ static var _letter_middle := -1.0
 var _hp_back: ColorRect
 var _hp: ColorRect
 var _shield: ColorRect
+var _banked: ColorRect
+var _fuse: ColorRect
+var _fuse_top := 0.0
 var _mp_back: ColorRect
 var _mp: ColorRect
 var _name: Label
@@ -73,6 +81,7 @@ var _drawn_colour := Color.BLACK
 var _drawn_health := -1
 var _drawn_max_health := -1
 var _drawn_barrier := -1
+var _drawn_banked := -1
 var _drawn_mana := -1
 var _drawn_max_mana := -1
 var _drawn_stars := -1
@@ -86,6 +95,10 @@ func _ready() -> void:
 	_hp = _rect(HP)
 	_shield = _rect(SHIELD)
 	_shield.visible = false
+	_banked = _rect(BANKED)
+	_banked.visible = false
+	_fuse = _rect(BANK_FUSE)
+	_fuse.visible = false
 	_mp_back = _rect(BACK)
 	_mp = _rect(MP)
 	_name = Label.new()
@@ -116,10 +129,12 @@ func _ready() -> void:
 ## A player at `at` (the sprite's screen top-left), `size` pixels square.
 func show_player(at: Vector2, size: float, label: String, colour: Color, health: int,
 		max_health: int, mana: int, max_mana: int, effects: Array, stacks: Array,
-		bubble: Dictionary, stars := 0, guild := "", badge: Texture2D = null, barrier := 0) -> void:
+		bubble: Dictionary, stars := 0, guild := "", badge: Texture2D = null, barrier := 0,
+		banked := 0, banked_until := 0) -> void:
 	position = at
 	if not _drawn or size != _drawn_size or label != _drawn_label or colour != _drawn_colour \
 			or health != _drawn_health or max_health != _drawn_max_health or barrier != _drawn_barrier \
+			or banked != _drawn_banked \
 			or mana != _drawn_mana or max_mana != _drawn_max_mana or stars != _drawn_stars \
 			or guild != _drawn_guild or badge != _drawn_badge:
 		_drawn = true
@@ -129,6 +144,7 @@ func show_player(at: Vector2, size: float, label: String, colour: Color, health:
 		_drawn_health = health
 		_drawn_max_health = max_health
 		_drawn_barrier = barrier
+		_drawn_banked = banked
 		_drawn_mana = mana
 		_drawn_max_mana = max_mana
 		_drawn_stars = stars
@@ -164,6 +180,12 @@ func show_player(at: Vector2, size: float, label: String, colour: Color, health:
 		if _shield.visible:
 			_shield.position = Vector2(size * split.x, top)
 			_shield.size = Vector2(size * split.y, BAR_HEIGHT)
+		var grey := size * banked_share(health, banked, split.x)
+		_banked.visible = grey > 0.0
+		if _banked.visible:
+			_banked.position = Vector2(size * split.x - grey, top)
+			_banked.size = Vector2(grey, BAR_HEIGHT)
+		_fuse_top = top + BAR_HEIGHT - 1.0
 		_bar(_mp_back, _mp, BACK, MP, top + BAR_HEIGHT + BAR_GAP, size, fraction(mana, max_mana))
 		# Under the bars, not over them as the web's line lands: its top meets the
 		# name's baseline and covers the HP and MP bars.
@@ -177,8 +199,21 @@ func show_player(at: Vector2, size: float, label: String, colour: Color, health:
 			_star.position = Vector2(left, row + (_stars.size.y - STAR_ICON) * 0.5).round()
 			_star_back.position = _star.position - Vector2.ONE * (STAR_OUTLINE - STAR_ICON) * 0.5
 		_head.position = Vector2(size * 0.5, -CHIP_LIFT).round()
+	_show_fuse(banked_until, size)
 	# The head stack self-gates on its own content, so it is forwarded every frame.
 	_head.show_stack(effects, stacks, bubble)
+
+
+## Every frame while banked: the fuse drains and the grey throbs faster.
+func _show_fuse(banked_until: int, width: float) -> void:
+	if not _banked.visible and not _fuse.visible:
+		return
+	var left := bank_left(banked_until) if _banked.visible else 0.0
+	_fuse.visible = left > 0.0
+	_banked.modulate.a = bank_pulse(left) if _fuse.visible else 1.0
+	if _fuse.visible:
+		_fuse.position = Vector2(0.0, _fuse_top)
+		_fuse.size = Vector2(width * left, 1.0)
 
 
 ## The name style in `colour`. Its own LabelSettings, because a
@@ -225,6 +260,8 @@ func show_enemy(at: Vector2, width: float, health: int, max_health: int, effects
 		_show_stars(false)
 		_badge.visible = false
 		_shield.visible = false
+		_banked.visible = false
+		_fuse.visible = false
 		_mp_back.visible = false
 		_mp.visible = false
 		var hurt := health < max_health
@@ -263,6 +300,28 @@ static func fraction(current: int, maximum: int) -> float:
 ## How much of an HP bar is health and how much shield, as (health, shield) shares of its
 ## width. The bar stretches to fit health plus shield when together they pass the
 ## maximum, so the shield always shows in full after the health it protects.
+## The share of an HP bar's width that banked damage will take when it lands, given the
+## health's own share: drawn at the end of the health, never more than all of it.
+static func banked_share(health: int, banked: int, hp_share: float) -> float:
+	if health <= 0 or banked <= 0:
+		return 0.0
+	return hp_share * float(mini(banked, health)) / float(health)
+
+
+## How much of the bank's hold is still to run: 1 just banked, 0 landing.
+static func bank_left(banked_until: int, now := -1) -> float:
+	var at := Time.get_ticks_msec() if now < 0 else now
+	return clampf(float(banked_until - at) / float(GemCatalog.BANK_HOLD_MS), 0.0, 1.0)
+
+
+## The banked grey's alpha: a throb once a second just after banking, quickening to five
+## a second as it lands. The phase is the integral of that rising rate, so it never jumps.
+static func bank_pulse(left: float) -> float:
+	var hold := GemCatalog.BANK_HOLD_MS / 1000.0
+	var elapsed := (1.0 - clampf(left, 0.0, 1.0)) * hold
+	return 0.6 + 0.4 * cos(TAU * (elapsed + 2.0 * elapsed * elapsed / hold))
+
+
 static func shield_split(health: int, maximum: int, barrier: int) -> Vector2:
 	var shield := maxi(0, barrier)
 	if maximum <= 0:
