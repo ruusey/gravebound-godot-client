@@ -3,8 +3,8 @@
 # Regenerate with:
 #   python3 tools/gen_schema.py <java-src-root>
 #
-# Source tree : C:\Users\ruuse\Documents\GitHub\gravebound\src
-# Generated   : 2026-12-26 20:42:18Z
+# Source tree : C:\Users\ruuse\Documents\GitHub\gravebound\src\main\java
+# Generated   : 2026-12-27 14:02:02Z
 # Packets     : 67
 # Entities    : 25
 #
@@ -17,7 +17,7 @@
 # sections is [[bit, [field tuples]], ...].
 class_name NetSchema
 
-const SOURCE_TREE := "C:\\Users\\ruuse\\Documents\\GitHub\\gravebound\\src"
+const SOURCE_TREE := "C:\\Users\\ruuse\\Documents\\GitHub\\gravebound\\src\\main\\java"
 
 # packet id -> class name
 const PACKET_NAMES := {
@@ -446,7 +446,7 @@ const PACKETS := {
 		["immuneEffectIds", "short", true],
 		["barrier", "int", false],
 		["banked", "int", false],
-		["bankedMs", "int", false],
+		["bankedSoon", "int", false],
 	],
 	"QuestStatePacket": [
 		["playerId", "long", false],

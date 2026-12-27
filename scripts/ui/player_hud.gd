@@ -40,11 +40,8 @@ var _root: PanelContainer
 var _identity: Label
 var _chip_room: Control
 var _shield: ColorRect   # the HP bar's barrier segment
-var _banked: ColorRect   # the Vampiric Gem's banked damage, at the end of the health
-var _fuse: ColorRect     # the time left before the bank lands
-## The HP text before the bank's part, and the whole seconds it last showed.
-var _hp_text := ""
-var _bank_seconds := -1
+var _banked: ColorRect   # the Vampiric Gem's delayed damage, at the end of the health
+var _banked_soon: ColorRect   # the part of it about to land
 var _bars := {}   # "hp" / "mp" / "xp" -> [ProgressBar, Label]
 var _cells := {}  # stat -> [value Label, bonus Label]
 var _grid: GridContainer
@@ -86,8 +83,8 @@ func _ready() -> void:
 	_shield.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_shield.visible = false
 	_bars["hp"][0].add_child(_shield)
+	_banked_soon = _segment(EntityTag.BANKED)
 	_banked = _segment(EntityTag.BANKED)
-	_fuse = _segment(EntityTag.BANK_FUSE)
 	# Under the "HP/max" text.
 	_bars["hp"][0].move_child(_shield, 0)
 	_bars["mp"] = HudWidgets.bar(column, MP_FILL)
@@ -130,14 +127,15 @@ func _process(_delta: float) -> void:
 		_root.offset_top = below.call() + MARGIN
 		_root.offset_bottom = _root.offset_top + (_root.get_combined_minimum_size().y if fold.folded else float(HEIGHT))
 		fold.place_right(_root.offset_top + 2.0, TouchScale.view_size(_root).x - MinimapPanel.MARGIN - 2.0)
-	var key := "%s|%d|%d|%d|%d|%d|%d|%d|%d" % [state.local.stats, state.local.health, state.local.barrier,
-		state.local.banked, state.local.mana,
+	var key := "%s|%d|%d|%d|%d|%d|%d|%d|%d|%d" % [state.local.stats, state.local.health, state.local.barrier,
+		state.local.banked, state.local.banked_soon, state.local.mana,
 		state.local.inventory.experience, state.local.inventory.version, state.local.class_id,
 		state.local.maxed_stats]
 	if key != _drawn:
 		_drawn = key
 		refresh()
-	_tick_bank()
+	if _banked_soon.visible:
+		_banked_soon.color = EntityTag.bank_flash()
 
 
 func captures_mouse() -> bool:
@@ -151,7 +149,7 @@ func refresh() -> void:
 	_identity.text = "%s  %s" % [local.name, content.classes_art.display_name(local.class_id)]
 	_fill("hp", local.health, int(computed.get("hp", 0)), flagged(local.maxed_stats, "hp"))
 	_fill_shield(local.health, int(computed.get("hp", 0)), local.barrier)
-	_fill_bank(local.health, int(computed.get("hp", 0)), local.barrier, local.banked)
+	_fill_bank(local.health, int(computed.get("hp", 0)), local.barrier, local.banked, local.banked_soon)
 	_fill("mp", local.mana, int(computed.get("mp", 0)), flagged(local.maxed_stats, "mp"))
 	var xp := xp_line(content.levels, local.inventory.experience)
 	_bars["xp"][0].value = xp[1]
@@ -203,47 +201,30 @@ func _segment(colour: Color) -> ColorRect:
 	return rect
 
 
-## The banked damage as grey at the end of the health it will take.
-func _fill_bank(health: int, maximum: int, barrier: int, banked: int) -> void:
+## The delayed damage at the end of the health it will take, the part about to land outermost.
+func _fill_bank(health: int, maximum: int, barrier: int, banked: int, soon: int) -> void:
 	var split := EntityTag.shield_split(health, maximum, barrier)
 	var share := EntityTag.banked_share(health, banked, split.x)
-	_hp_text = _bars["hp"][1].text
-	_bank_seconds = -1
+	var soon_share := minf(EntityTag.banked_share(health, soon, split.x), share)
 	_banked.visible = share > 0.0
+	_banked_soon.visible = soon_share > 0.0
 	if _banked.visible:
-		# The red health stops where the bank starts, so the grey is never laid over it.
+		# The health fill stops where the delayed damage starts.
 		_bars["hp"][0].value = split.x - share
-		_place(_banked, split.x - share, split.x, 0.0)
-	_tick_bank()
+		_place(_banked, split.x - share, split.x)
+	if _banked_soon.visible:
+		_place(_banked_soon, split.x - soon_share, split.x)
 
 
-## Every frame while banked: the fuse drains along the bar's foot, the grey throbs faster,
-## and the text counts the seconds down.
-func _tick_bank() -> void:
-	var left := EntityTag.bank_left(state.local.banked_until) if _banked.visible else 0.0
-	_fuse.visible = left > 0.0
-	_banked.color = EntityTag.BANKED.darkened(1.0 - EntityTag.bank_pulse(left)) if _fuse.visible \
-		else EntityTag.BANKED
-	if not _banked.visible:
-		return
-	if _fuse.visible:
-		_place(_fuse, 0.0, left, -2.0)
-	var seconds := ceili(left * GemCatalog.BANK_HOLD_MS / 1000.0)
-	if seconds != _bank_seconds:
-		_bank_seconds = seconds
-		_bars["hp"][1].text = "%s -%d %s" % [_hp_text, state.local.banked, tr("%ds") % seconds]
-
-
-## Anchors `rect` across the HP bar from `from` to `to`; a negative `height` keeps only
-## that many pixels at the bottom.
-static func _place(rect: ColorRect, from: float, to: float, height: float) -> void:
+## Anchors `rect` across the HP bar from `from` to `to`.
+static func _place(rect: ColorRect, from: float, to: float) -> void:
 	rect.anchor_left = from
 	rect.anchor_right = to
-	rect.anchor_top = 1.0 if height < 0.0 else 0.0
+	rect.anchor_top = 0.0
 	rect.anchor_bottom = 1.0
 	rect.offset_left = 0.0
 	rect.offset_right = 0.0
-	rect.offset_top = height if height < 0.0 else 0.0
+	rect.offset_top = 0.0
 	rect.offset_bottom = 0.0
 
 

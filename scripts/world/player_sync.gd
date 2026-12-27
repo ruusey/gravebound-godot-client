@@ -92,7 +92,7 @@ static func player_state(state: RealmState, data: Dictionary) -> void:
 	entity["health"] = int(data.get("health", 0))
 	entity["barrier"] = int(data.get("barrier", 0))
 	entity["banked"] = int(data.get("banked", 0))
-	entity["banked_until"] = Time.get_ticks_msec() + int(data.get("bankedMs", 0))
+	entity["banked_soon"] = int(data.get("bankedSoon", 0))
 	entity["mana"] = int(data.get("mana", 0))
 	entity["effects"] = data.get("effectIds", [])
 	entity["effect_stacks"] = data.get("effectStacks", [])
