@@ -7,7 +7,7 @@ extends RefCounted
 ## names are ForgeRules.GEM_NAMES. Keyed by gemstoneType; 0 is no gem.
 
 const DESCRIPTIONS := {
-	1: "Half of every hit you take lands 10s later. Basic attacks heal that delayed damage by 3% of damage dealt.",
+	1: "Half of every hit you take lands 10s later. Basic attacks heal that delayed damage by 3% of damage dealt, or your health by 0.3% when there is none.",
 	2: "+20% chance per shot to deal triple damage.",
 	3: "Splits your basic attack into 2 spread projectiles at 75% damage each.",
 	4: "Each basic attack hit adds a stack of venom, up to 100, and poisons for 0.6% of its damage per stack over 1s. Stacks fade 4s after your last hit.",
