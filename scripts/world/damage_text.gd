@@ -44,11 +44,12 @@ const RISE_PX_PER_SEC := 19.8
 ## pops as clearly "nothing happened, on purpose" when a boss shrugs off CC.
 ## SHIELD (6) is damage a barrier took instead of health: a cool steel grey, the
 ## hit registered but blocked. DELAYED_DAMAGE (7) is a Vampiric Gem's
-## delayed damage landing: the gem's crimson.
+## delayed damage landing: the gem's crimson. MANA (8) is mana given back, in sky blue.
 const COLORS := [
 	Color(1.0, 0.25, 0.25), Color(0.25, 1.0, 0.25), Color(0.30, 0.55, 1.0),
 	Color(0.25, 0.50, 1.0), Color(1.0, 0.50, 0.25), Color(0.80, 0.30, 1.0),
 	Color(0.74, 0.78, 0.85), Color(0.82, 0.0, 0.24),
+	Color(0.36, 0.80, 1.0),
 ]
 ## textEffectId for SHIELD: what a barrier absorbed.
 const SHIELD_EFFECT := 6

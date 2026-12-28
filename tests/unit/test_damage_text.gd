@@ -25,6 +25,7 @@ func test_each_effect_has_the_colour_both_references_give_it():
 	assert_eq(DamageText.colour_of(1), Color(0.25, 1.0, 0.25), "heal is green")
 	assert_eq(DamageText.colour_of(2), Color(0.30, 0.55, 1.0), "armor pierce is blue")
 	assert_eq(DamageText.colour_of(4), Color(1.0, 0.50, 0.25), "player info is orange")
+	assert_eq(DamageText.colour_of(8), Color(0.36, 0.80, 1.0), "mana back is sky blue, not a heal's green")
 
 
 func test_an_effect_id_we_do_not_know_still_shows():
