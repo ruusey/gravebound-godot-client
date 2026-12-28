@@ -18,6 +18,13 @@ func test_a_dash_names_its_kill_refund():
 		"Dash up to 3.0 tiles, 50% cooldown back on a kill")
 
 
+func test_a_kill_can_return_mana():
+	assert_eq(_line({"type": "DASH", "baseMagnitude": 96, "killRefund": 1.0, "killManaRefund": 0.5}),
+		"Dash up to 3.0 tiles, a kill resets the cooldown, 50% of the mana cost back on a kill")
+	assert_eq(_line({"type": "PROJECTILE_GROUP", "killManaRefund": 0.5}),
+		"Fires a projectile volley, 50% of the mana cost back on a kill")
+
+
 func test_an_absorb_names_its_burst_multiplier():
 	assert_eq(_line({"type": "ABSORB", "baseMagnitude": 10}), "Armored guard: burst for 10x the damage you take")
 

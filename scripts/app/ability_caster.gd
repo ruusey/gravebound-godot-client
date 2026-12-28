@@ -125,7 +125,7 @@ func cast(slot: int, target: Vector2) -> bool:
 	state.local.face_toward(target - centre)
 	state.local.attack.begin(target - centre)
 	abilities.global_until = now + GLOBAL_COOLDOWN_MS
-	abilities.start_cooldown(slot, content.abilities.cooldown_ms(id, abilities.invested[slot],
+	abilities.start_cooldown(slot, content.abilities.reuse_ms(id, abilities.invested[slot],
 		EquipmentBonus.cooldown_reduction(state.local.inventory.equipment(), content)))
 	if not abilities.toggled[slot]:
 		state.local.mana = maxi(0, state.local.mana - cost)

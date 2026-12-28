@@ -45,6 +45,13 @@ func test_points_shorten_the_cooldown_down_to_the_floor():
 	assert_eq(content.abilities.cooldown_ms(1, 0), 0)
 
 
+func test_a_cast_time_comes_before_the_cooldown():
+	assert_eq(content.abilities.reuse_ms(13007, 0), 5200, "1.2s to cast, then 4s")
+	assert_eq(content.abilities.reuse_ms(13007, 0, 5), 5000, "gear shortens the cooldown, not the cast")
+	assert_eq(content.abilities.reuse_ms(13006, 0), 2500, "an instant is only its cooldown")
+	assert_eq(content.abilities.reuse_ms(1, 0), 0)
+
+
 func test_worn_gear_takes_a_percentage_off_what_points_leave():
 	assert_eq(content.abilities.cooldown_ms(13006, 0, 5), 2375)
 	assert_eq(content.abilities.cooldown_ms(13006, 3, 35), 1235, "five gems and the ring")

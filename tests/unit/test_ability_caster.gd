@@ -167,7 +167,7 @@ func test_an_ability_that_fires_nothing_predicts_nothing():
 	assert_eq(state.projectiles.bullets.size(), 0)
 	# A group with no projectiles in it, which the content does ship.
 	content.library.abilities[13007]["effects"] = [{"type": "PROJECTILE_GROUP", "projectileGroupId": 14}]
-	now += 4000   # Frost Spike's own cooldown, not just the global second
+	now += 5200   # Frost Spike's cast and cooldown, not just the global second
 	assert_true(caster.cast(1, _centre() + Vector2(50, 0)))
 	assert_eq(state.projectiles.bullets.size(), 0)
 
@@ -197,3 +197,11 @@ func test_a_worn_cooldown_gem_shortens_the_cooldown_a_cast_starts():
 	state.local.inventory.put(1, {"itemId": 103, "gemstoneType": 17})
 	assert_true(caster.cast(0, _centre() + Vector2(50, 0)))
 	assert_eq(state.abilities.cooldown_until[0] - now, 2375, "5% off Fire Breath's 2.5 seconds")
+
+
+func test_a_timed_cast_keeps_its_slot_shut_through_the_cast_and_the_cooldown():
+	assert_true(caster.cast(1, _centre() + Vector2(50, 0)))
+	now += 4100
+	assert_false(caster.cast(1, _centre() + Vector2(50, 0)), "the server is still refusing it")
+	now += 1100
+	assert_true(caster.cast(1, _centre() + Vector2(50, 0)))

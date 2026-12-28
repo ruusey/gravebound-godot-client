@@ -90,6 +90,13 @@ func cast_ms(ability_id: int, invested: int) -> int:
 	return maxi(MIN_CAST_MS, base + invested * per_point)
 
 
+## How long from one use to the next: the server starts the cooldown once the cast
+## time is over.
+func reuse_ms(ability_id: int, invested: int, reduction_pct := 0) -> int:
+	var cooldown := cooldown_ms(ability_id, invested, reduction_pct)
+	return cooldown + cast_ms(ability_id, invested) if cooldown > 0 else 0
+
+
 ## The projectile group an ability fires, or 0 for one that fires nothing.
 func projectile_group(ability_id: int) -> int:
 	for effect in ability(ability_id).get("effects", []):

@@ -183,7 +183,7 @@ static func _facts_text(abilities: AbilityCatalog, definition: Dictionary, id: i
 	var mp := int(definition.get("mpCost", 0))
 	if mp > 0:
 		facts.append(TranslationServer.translate("MP %d") % mp)
-	facts.append(TranslationServer.translate("Cooldown %.1fs") % (abilities.cooldown_ms(id, invested, cooldown_reduction) / 1000.0))
+	facts.append(TranslationServer.translate("Cooldown %.1fs") % (abilities.reuse_ms(id, invested, cooldown_reduction) / 1000.0))
 	var cast := abilities.cast_ms(id, invested)
 	facts.append(TranslationServer.translate("Instant") if cast <= 0 else TranslationServer.translate("Cast %.1fs") % (cast / 1000.0))
 	var reach := int(definition.get("maxCastRange", -1))
@@ -244,11 +244,11 @@ static func _effect_text(effect: Dictionary, definition: Dictionary, invested: i
 		"SPAWN_POTIONS":
 			return TranslationServer.translate("Drop %d potions") % int(effect.get("baseMagnitude", 0))
 		"PROJECTILE_GROUP":
-			return TranslationServer.translate("Fires a projectile volley%s") % target
+			return TranslationServer.translate("Fires a projectile volley%s") % target + _kill_mana_text(effect)
 		"DASH":
 			var invincible := float(effect.get("baseDurationMs", 0)) / 1000.0
 			return TranslationServer.translate("Dash up to %.1f tiles%s%s") % [float(effect.get("baseMagnitude", 0)) / GameConstants.TILE_SIZE,
-				(TranslationServer.translate(", invincible %.1fs") % invincible) if invincible > 0.0 else "", _kill_refund_text(effect)]
+				(TranslationServer.translate(", invincible %.1fs") % invincible) if invincible > 0.0 else "", _kill_refund_text(effect)] + _kill_mana_text(effect)
 		"ABSORB":
 			return TranslationServer.translate("Armored guard: burst for %dx the damage you take") % int(effect.get("baseMagnitude", 0))
 		"LIFESTEAL":
@@ -313,6 +313,11 @@ static func _kill_refund_text(effect: Dictionary) -> String:
 	if refund <= 0.0:
 		return ""
 	return TranslationServer.translate(", a kill resets the cooldown") if refund >= 1.0 else TranslationServer.translate(", %d%% cooldown back on a kill") % roundi(refund * 100.0)
+
+
+static func _kill_mana_text(effect: Dictionary) -> String:
+	var refund := float(effect.get("killManaRefund", 0))
+	return TranslationServer.translate(", %d%% of the mana cost back on a kill") % roundi(refund * 100.0) if refund > 0.0 else ""
 
 
 ## An effect's magnitude at the current rank: its base plus every scaling that
