@@ -172,6 +172,21 @@ func test_the_card_describes_a_cell():
 	assert_eq(bar.describe(2), [], "an empty slot")
 
 
+func test_the_card_shows_the_cooldown_worn_gear_leaves():
+	_enter()
+	var facts := func() -> String:
+		return "\n".join(bar.describe(1).map(func(line: Array) -> String: return line[0]))
+	assert_string_contains(facts.call(), "Cooldown 2.5s")
+	state.local.inventory.put(1, {"itemId": 103, "gemstoneType": 17})
+	assert_string_contains(facts.call(), "Cooldown 2.4s")
+	content.library.items[104]["cooldownReductionPct"] = 10
+	state.local.inventory.put(4, {"itemId": 104, "gemstoneType": 17})
+	assert_string_contains(facts.call(), "Cooldown 2.0s", "two gems and a 10% ring")
+	state.local.inventory.put(1, {})
+	state.local.inventory.put(4, {})
+	assert_string_contains(facts.call(), "Cooldown 2.5s", "back to full once the gear is off")
+
+
 func test_the_card_is_no_wider_than_its_content_allows():
 	# Seen live: the card ran the whole width of the window.
 	_enter()
