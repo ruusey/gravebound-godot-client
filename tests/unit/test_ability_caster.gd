@@ -191,3 +191,9 @@ func test_switching_a_toggle_off_needs_no_mana_and_takes_none():
 	state.abilities.toggled[1] = true
 	assert_true(caster.cast(1, _centre() + Vector2(50, 0)), "Frost Spike costs 70, but switching off is free")
 	assert_eq(state.local.mana, 10)
+
+
+func test_a_worn_cooldown_gem_shortens_the_cooldown_a_cast_starts():
+	state.local.inventory.put(1, {"itemId": 103, "gemstoneType": 17})
+	assert_true(caster.cast(0, _centre() + Vector2(50, 0)))
+	assert_eq(state.abilities.cooldown_until[0] - now, 2375, "5% off Fire Breath's 2.5 seconds")

@@ -48,6 +48,11 @@ static func lines(item: Dictionary, content: GameData = null, viewer := {}) -> A
 			out.append([TranslationServer.translate("DPS: %d (%s - %s/s)") % [dps["dps"], TranslationServer.translate("1 shot") if dps["bullets"] == 1 else TranslationServer.translate("%d shots") % dps["bullets"],
 				WeaponDps.rate_text(dps["per_second"])], DPS])
 	out.append_array(_stats(item.get("stats", {})))
+	# Percentages live on the catalog template, like lootFind below.
+	out.append_array(_stats(definition.get("statPercents", {}), "%"))
+	var cooldown_reduction := int(definition.get("cooldownReductionPct", 0))
+	if cooldown_reduction > 0:
+		out.append([TranslationServer.translate("Ability Cooldowns -%d%%") % cooldown_reduction, GAIN])
 	# Magic find rides on the catalog template (lootFind), not the wire item, so read
 	# it by itemId like itemClass/scalingStat above. Shown as a whole-percent bonus.
 	var loot_find := float(item.get("lootFind", definition.get("lootFind", 0.0)))
@@ -94,15 +99,15 @@ static func _subtitle(item: Dictionary, rarity: int, content: GameData) -> Array
 	return bits
 
 
-static func _stats(stats: Dictionary) -> Array:
+static func _stats(stats: Dictionary, unit := "") -> Array:
 	var gains := PackedStringArray()
 	var losses := PackedStringArray()
 	for stat in EquipmentBonus.STATS:
 		var value := int(stats.get(stat, 0))
 		if value > 0:
-			gains.append("+%d %s" % [value, stat.to_upper()])
+			gains.append("+%d%s %s" % [value, unit, stat.to_upper()])
 		elif value < 0:
-			losses.append("%d %s" % [value, stat.to_upper()])
+			losses.append("%d%s %s" % [value, unit, stat.to_upper()])
 	var out: Array = []
 	if not gains.is_empty():
 		out.append(["  ".join(gains), GAIN])

@@ -127,7 +127,8 @@ func describe(index: int) -> Array:
 	for xp in state.progress.mastery_xp:
 		mastery_levels.append(Mastery.level_for_xp(int(xp)))
 	return AbilityDescriber.ability_lines(content.abilities, content.abilities.hotbar_id(class_id, slot),
-		state.abilities.invested[slot], state.local.stats, tr("Active - Key %s") % KEYS[index], mastery_levels)
+		state.abilities.invested[slot], state.local.stats, tr("Active - Key %s") % KEYS[index], mastery_levels,
+		EquipmentBonus.cooldown_reduction(state.local.inventory.equipment(), content))
 
 
 func _on_pressed(index: int) -> void:

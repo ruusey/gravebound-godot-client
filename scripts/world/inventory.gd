@@ -88,6 +88,11 @@ func put(index: int, item: Dictionary) -> void:
 	version += 1
 
 
+## The worn items, empty slots included.
+func equipment() -> Array:
+	return slots.slice(0, EQUIPMENT_SLOTS)
+
+
 static func is_equipment(index: int) -> bool:
 	return index >= 0 and index < EQUIPMENT_SLOTS
 

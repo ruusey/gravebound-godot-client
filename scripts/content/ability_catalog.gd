@@ -65,13 +65,15 @@ func cap(ability_id: int) -> int:
 	return result
 
 
-## The cooldown after `invested` points, as the server computes it.
-func cooldown_ms(ability_id: int, invested: int) -> int:
+## The cooldown after `invested` points and the worn gear's percent off, as the
+## server computes it.
+func cooldown_ms(ability_id: int, invested: int, reduction_pct := 0) -> int:
 	var definition := ability(ability_id)
 	var base := int(definition.get("baseCooldownMs", 0))
 	if base <= 0:
 		return 0
-	return maxi(MIN_COOLDOWN_MS, base - invested * int(definition.get("cdReductionPerPointMs", 0)))
+	var cooldown := base - invested * int(definition.get("cdReductionPerPointMs", 0))
+	return maxi(MIN_COOLDOWN_MS, cooldown * (100 - reduction_pct) / 100)
 
 
 ## Each point changes a cast by castMsPerPointMs when the ability sets it,

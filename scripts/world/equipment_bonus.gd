@@ -27,6 +27,20 @@ static func of(inventory: Inventory) -> Dictionary:
 	return bonus
 
 
+## Percent off ability cooldowns from the worn `equipment`, gems and items summed
+## (Player.getCooldownReductionPct).
+static func cooldown_reduction(equipment: Array, content: GameData) -> int:
+	var percent := 0
+	for item in equipment:
+		if not Inventory.holds(item):
+			continue
+		# A companion's saved item can carry a null here.
+		var gem: Variant = item.get("gemstoneType")
+		percent += int(GemCatalog.COOLDOWN_REDUCTION.get(int(gem) if gem != null else 0, 0))
+		percent += int(content.item_definition(int(item["itemId"])).get("cooldownReductionPct", 0))
+	return percent
+
+
 static func empty() -> Dictionary:
 	var out := {}
 	for stat in STATS:

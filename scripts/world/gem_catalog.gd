@@ -23,6 +23,7 @@ const DESCRIPTIONS := {
 	14: "+10% Max HP while equipped.",
 	15: "+10% Max MP while equipped.",
 	16: "Projectiles fly 30% faster. Basic attack hits arc to up to 5 nearby enemies for 10% damage each.",
+	17: "Ability cooldowns are 5% shorter. Stacks with each Cooldown Gem you wear.",
 }
 ## Gemstone.canSocketInto: equipment slots 0 weapon .. 4 ring. On-hit gems
 ## are weapon-only; scaling ones fit anywhere; thorns fits the armour.
@@ -30,7 +31,7 @@ const SOCKET_SLOTS := {
 	1: [0], 2: [0], 3: [0], 4: [0], 5: [0], 6: [1, 2, 3], 7: [0],
 	8: [0, 1, 2, 3, 4], 9: [0, 1, 2, 3, 4], 10: [0, 1, 2, 3, 4], 11: [0, 1, 2, 3, 4],
 	12: [0, 1, 2, 3, 4], 13: [0, 1, 2, 3, 4], 14: [0, 1, 2, 3, 4], 15: [0, 1, 2, 3, 4],
-	16: [0],
+	16: [0], 17: [0, 1, 2, 3, 4],
 }
 ## Gemstone.modifyShot and attackSpeedMul for the gems that change a shot. The scaling gems
 ## are left out on purpose: their bonus is already in the stats the server
@@ -41,6 +42,8 @@ const SHOT_EFFECTS := {
 	7: {"damage_pct": 100, "attack_speed": 0.7},
 	16: {"projectile_speed": 1.3},
 }
+## Gemstone.cooldownReductionPct: percent off the wearer's ability cooldowns.
+const COOLDOWN_REDUCTION := {17: 5}
 
 
 static func name_of(gem_type: int) -> String:

@@ -60,7 +60,7 @@ const IMPAIRMENT_CASTER := 7
 ## `mastery_levels` are the caster's mastery levels by the server's ordinal
 ## (Mastery.SKILLS); empty when unknown, as for a companion.
 static func ability_lines(abilities: AbilityCatalog, id: int, invested: int, stats: Dictionary,
-		subtitle: String, mastery_levels: Array = []) -> Array:
+		subtitle: String, mastery_levels: Array = [], cooldown_reduction := 0) -> Array:
 	var definition := abilities.ability(id)
 	if definition.is_empty():
 		return []
@@ -75,7 +75,7 @@ static func ability_lines(abilities: AbilityCatalog, id: int, invested: int, sta
 	if description != "":
 		lines.append([description, BODY])
 	lines.append_array(_damage_lines(definition, invested, stats))
-	lines.append([_facts_text(abilities, definition, id, invested), MUTED])
+	lines.append([_facts_text(abilities, definition, id, invested, cooldown_reduction), MUTED])
 	var upkeep := _upkeep_text(definition, invested)
 	if upkeep != "":
 		lines.append([upkeep, MANA_COLOUR])
@@ -177,12 +177,13 @@ static func _missing_hp_text(definition: Dictionary, invested: int) -> String:
 
 
 ## MP, cooldown, cast time and reach on one line, all point-adjusted.
-static func _facts_text(abilities: AbilityCatalog, definition: Dictionary, id: int, invested: int) -> String:
+static func _facts_text(abilities: AbilityCatalog, definition: Dictionary, id: int, invested: int,
+		cooldown_reduction: int) -> String:
 	var facts := PackedStringArray()
 	var mp := int(definition.get("mpCost", 0))
 	if mp > 0:
 		facts.append(TranslationServer.translate("MP %d") % mp)
-	facts.append(TranslationServer.translate("Cooldown %.1fs") % (abilities.cooldown_ms(id, invested) / 1000.0))
+	facts.append(TranslationServer.translate("Cooldown %.1fs") % (abilities.cooldown_ms(id, invested, cooldown_reduction) / 1000.0))
 	var cast := abilities.cast_ms(id, invested)
 	facts.append(TranslationServer.translate("Instant") if cast <= 0 else TranslationServer.translate("Cast %.1fs") % (cast / 1000.0))
 	var reach := int(definition.get("maxCastRange", -1))

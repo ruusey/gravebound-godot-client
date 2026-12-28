@@ -38,3 +38,14 @@ func test_the_backpack_does_not_count():
 func test_an_unknown_stat_id_is_ignored():
 	_wear(1, {"attributeModifiers": [{"statId": 8, "deltaValue": 9}, {"statId": -1, "deltaValue": 9}]})
 	assert_eq(EquipmentBonus.of(inventory), EquipmentBonus.empty())
+
+
+func test_cooldown_gems_and_items_sum_across_the_worn_slots():
+	var content := GameData.new()
+	content.library.items[104] = {"itemId": 104, "cooldownReductionPct": 10}
+	_wear(0, {"gemstoneType": 17})
+	_wear(1, {"gemstoneType": 9})
+	_wear(2, {"gemstoneType": null})
+	_wear(4, {"gemstoneType": 17})
+	inventory.slots[5] = {"itemId": 104, "gemstoneType": 17}
+	assert_eq(EquipmentBonus.cooldown_reduction(inventory.equipment(), content), 20, "two gems and the ring, not the bag")

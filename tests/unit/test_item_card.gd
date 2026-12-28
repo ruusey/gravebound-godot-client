@@ -132,3 +132,12 @@ func test_the_tooltip_knows_its_viewer_once_there_is_a_player():
 	assert_eq(card.viewer(), {"class_id": WIZARD, "stats": {"wis": 30}})
 	assert_eq(ItemCard.requirement(1, 99), "Heavy Weapon", "an archetype it has no name for is left off")
 	assert_eq(ItemCard.requirement(50, 0), "Unknown")
+
+
+func test_percentages_and_the_cooldown_reduction_come_off_the_catalog():
+	content.library.items[104]["statPercents"] = {"spd": -5, "vit": -5}
+	content.library.items[104]["cooldownReductionPct"] = 10
+	var texts := _texts({"itemId": 104, "name": "Plain Ring", "targetSlot": 4, "stats": {"str": 5}})
+	assert_has(texts, "+5 STR")
+	assert_has(texts, "-5% SPD  -5% VIT")
+	assert_has(texts, "Ability Cooldowns -10%")

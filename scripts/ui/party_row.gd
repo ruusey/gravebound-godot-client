@@ -96,10 +96,11 @@ func patch(member: Dictionary, party: PartyState, content: GameData, realm_id: i
 	_mp.value = fraction(int(member.get("mana", 0)), int(member.get("maxMana", 0)))
 	var bindings: Array = member.get("hotbarBindings", [])
 	var invested: Array = member.get("hotbarInvested", [])
+	var reduction := EquipmentBonus.cooldown_reduction(member.get("equipment", []), content)
 	for i in 4:
 		var id := int(bindings[i]) if i < bindings.size() else 0
 		var level := int(invested[i]) if i < invested.size() else 0
-		var total := content.abilities.cooldown_ms(id, level) if id > 0 else 0
+		var total := content.abilities.cooldown_ms(id, level, reduction) if id > 0 else 0
 		_cells[i][1].size = Vector2(CELL, CELL * party.cooldown_fraction(member, i, total))
 	var member_realm := int(member.get("realmId", 0))
 	modulate.a = 1.0 if realm_id == 0 or member_realm == 0 or member_realm == realm_id else OTHER_REALM_ALPHA

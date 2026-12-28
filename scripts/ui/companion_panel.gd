@@ -476,6 +476,9 @@ func _skills(into: Container, companion: Dictionary, uuid: String, class_id: int
 	var stats: Dictionary = companion.get("stats", {})
 	var points := int(stats.get("availableSkillPoints", 0))
 	var invested: Dictionary = stats.get("abilitySkillPoints", {})
+	var worn: Array = companion.get("items", []).filter(
+		func(item: Dictionary) -> bool: return Inventory.is_equipment(int(item.get("slotIdx", -1))))
+	var reduction := EquipmentBonus.cooldown_reduction(worn, content)
 	_line(into, tr("Skill points: %d") % points, 12, Color.WHITE)
 	for slot in AbilityCatalog.SLOTS:
 		var ability_id := content.abilities.hotbar_id(class_id, slot)
@@ -496,7 +499,7 @@ func _skills(into: Container, companion: Dictionary, uuid: String, class_id: int
 		var name_label := _line(row, str(definition.get("name", "")), 12, Color.WHITE)
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_hover_card(name_label, AbilityDescriber.ability_lines(content.abilities, ability_id, level, stats,
-			tr("Ability %d") % (slot + 1)))
+			tr("Ability %d") % (slot + 1), [], reduction))
 		_line(row, "%d/%d" % [level, cap], 12, MUTED)
 		var invest := InventoryLayout.button(row, "+", func() -> void: actions.invest(uuid, ability_id))
 		invest.disabled = not (points > 0 and level < cap)
