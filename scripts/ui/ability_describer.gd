@@ -76,6 +76,9 @@ static func ability_lines(abilities: AbilityCatalog, id: int, invested: int, sta
 		lines.append([description, BODY])
 	lines.append_array(_damage_lines(definition, invested, stats))
 	lines.append([_facts_text(abilities, definition, id, invested, cooldown_reduction), MUTED])
+	var shots := abilities.shots(id, invested)
+	if shots > 1:
+		lines.append([TranslationServer.translate("%d shots before the cooldown starts") % shots, EFFECT_COLOUR])
 	var upkeep := _upkeep_text(definition, invested)
 	if upkeep != "":
 		lines.append([upkeep, MANA_COLOUR])

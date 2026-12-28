@@ -78,6 +78,8 @@ func _process(_delta: float) -> void:
 		var on: bool = state.abilities.toggled[slot]
 		_cells[slot + 1].set_toggled(on, state.abilities.now() if on else 0)
 		_cells[slot + 1].set_silenced(silenced)
+		var shots := content.abilities.shots(content.abilities.hotbar_id(state.local.class_id, slot), state.abilities.invested[slot])
+		_cells[slot + 1].set_shots(state.abilities.shots_left(slot, shots), shots)
 	_companion_cell.update_from(state.companions)
 	if _tooltip.visible:
 		_tooltip.follow(_root.get_global_mouse_position())

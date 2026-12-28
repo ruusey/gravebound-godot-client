@@ -73,7 +73,19 @@ func cooldown_ms(ability_id: int, invested: int, reduction_pct := 0) -> int:
 	if base <= 0:
 		return 0
 	var cooldown := base - invested * int(definition.get("cdReductionPerPointMs", 0))
+	cooldown = cooldown * (100 + int(definition.get("volleyCooldownPctPerShot", 0)) * (shots(ability_id, invested) - 1)) / 100
 	return maxi(MIN_COOLDOWN_MS, cooldown * (100 - reduction_pct) / 100)
+
+
+## How many shots go off before the cooldown starts: one per point for a volley
+## (the server's Ability.shots), 1 for everything else.
+func shots(ability_id: int, invested: int) -> int:
+	return maxi(1, invested) if volley_gap_ms(ability_id) > 0 else 1
+
+
+## The shortest time between two shots of a volley, or 0 for an ability without one.
+func volley_gap_ms(ability_id: int) -> int:
+	return int(ability(ability_id).get("volleyGapMs", 0))
 
 
 ## Each point changes a cast by castMsPerPointMs when the ability sets it,

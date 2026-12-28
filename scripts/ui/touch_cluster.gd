@@ -41,6 +41,8 @@ var attacking := false
 var _attack: Button
 var _abilities: Array[Button] = []
 var _sweeps: Array[CooldownSweep] = []
+## Each ability button's volley shots left.
+var _shots: Array[Label] = []
 var _hp: Button
 var _mp: Button
 ## The phone's escape to the nexus, on the bottom row; null elsewhere, where
@@ -78,6 +80,15 @@ func _init(mobile := PhoneLayout.on) -> void:
 		var sweep := CooldownSweep.new()
 		button.add_child(sweep)
 		_sweeps.append(sweep)
+		var shots := Label.new()
+		shots.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		shots.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		shots.add_theme_color_override("font_color", AbilityCell.TOGGLED_BORDER)
+		shots.add_theme_color_override("font_outline_color", Color.BLACK)
+		shots.add_theme_constant_override("outline_size", 3)
+		shots.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(shots)
+		_shots.append(shots)
 	_hp = _potion(HP_COLOUR, true)
 	_mp = _potion(MP_COLOUR, false)
 	if _mobile:
@@ -159,6 +170,9 @@ func refresh(content: GameData, state: RealmState) -> void:
 			_show_companion(state.companions)
 	if content == null or content.abilities == null or state == null:
 		return
+	for slot in _shots.size():
+		var shots := content.abilities.shots(content.abilities.hotbar_id(state.local.class_id, slot), state.abilities.invested[slot])
+		_shots[slot].text = AbilityCell.shots_text(state.abilities.shots_left(slot, shots), shots)
 	var key := "%d:%d" % [state.local.class_id, state.abilities.version]
 	if key == _drawn:
 		return

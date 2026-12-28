@@ -366,3 +366,15 @@ func test_a_toggled_cell_pulses_and_gets_a_gold_border():
 	cell.set_toggled(false, 0)
 	assert_eq(cell._icon.modulate, Color.WHITE)
 	assert_eq(cell._style.border_color, AbilityCell.BORDER)
+
+
+func test_a_volley_shows_the_shots_it_has_left():
+	assert_eq(AbilityCell.shots_text(1, 1), "", "a single shot needs no count")
+	assert_eq(AbilityCell.shots_text(2, 3), "x2")
+	_enter()
+	content.abilities.ability(content.abilities.hotbar_id(2, 0))["volleyGapMs"] = 250
+	_points(0, [2, 0, 0, 0])
+	bar._process(0.0)
+	assert_eq(bar._cells[1]._shots.text, "x2")
+	assert_true(bar.describe(1).any(func(line: Array) -> bool: return line[0] == "2 shots before the cooldown starts"))
+	assert_eq(bar._cells[2]._shots.text, "", "only volleys count shots")

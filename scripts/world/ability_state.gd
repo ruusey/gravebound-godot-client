@@ -30,6 +30,10 @@ var invested: Array = [0, 0, 0, 0]
 var version := 0
 var cooldown_until: Array = [0, 0, 0, 0]
 var cooldown_total: Array = [0, 0, 0, 0]
+## Shots already fired from each slot's volley, and when an unfinished one refills
+## (the server's AbilityVolleyState).
+var volley_fired: Array = [0, 0, 0, 0]
+var volley_refill_at: Array = [0, 0, 0, 0]
 ## The class passive's cooldown, started by the server when the passive fires.
 var passive_until := 0
 var passive_total := 0
@@ -64,6 +68,8 @@ func clear() -> void:
 	invested = [0, 0, 0, 0]
 	cooldown_until = [0, 0, 0, 0]
 	cooldown_total = [0, 0, 0, 0]
+	volley_fired = [0, 0, 0, 0]
+	volley_refill_at = [0, 0, 0, 0]
 	passive_until = 0
 	passive_total = 0
 	toggled = [false, false, false, false]
@@ -179,6 +185,20 @@ func cast_progress(player_id: int) -> float:
 func start_cooldown(slot: int, duration_ms: int) -> void:
 	cooldown_until[slot] = now() + duration_ms
 	cooldown_total[slot] = duration_ms
+
+
+## A shot from a volley of `shots`: a short gap until the last one, then the
+## cooldown. Shots left unused for a full cooldown refill.
+func fire_volley(slot: int, shots: int, gap_ms: int, duration_ms: int) -> void:
+	var left := shots_left(slot, shots) - 1
+	volley_fired[slot] = shots - left if left > 0 else 0
+	volley_refill_at[slot] = now() + duration_ms
+	start_cooldown(slot, gap_ms if left > 0 else duration_ms)
+
+
+## How many of a volley's `shots` are still to fire.
+func shots_left(slot: int, shots: int) -> int:
+	return shots if now() >= volley_refill_at[slot] else maxi(1, shots - volley_fired[slot])
 
 
 ## The server changed a cooldown after the cast (a Duel won early, a cast

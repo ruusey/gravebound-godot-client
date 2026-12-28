@@ -205,3 +205,41 @@ func test_a_timed_cast_keeps_its_slot_shut_through_the_cast_and_the_cooldown():
 	assert_false(caster.cast(1, _centre() + Vector2(50, 0)), "the server is still refusing it")
 	now += 1100
 	assert_true(caster.cast(1, _centre() + Vector2(50, 0)))
+
+
+## Fire Breath as a volley: one shot per point, 25% more cooldown per extra shot.
+func _volley(points: int) -> void:
+	var definition := content.abilities.ability(content.abilities.hotbar_id(2, 0))
+	definition.merge({"volleyGapMs": 250, "volleyCooldownPctPerShot": 25, "cdReductionPerPointMs": 0}, true)
+	state.abilities.invested[0] = points
+
+
+func test_a_volley_fires_one_shot_per_point_and_then_cools_down():
+	_volley(3)
+	var at := _centre() + Vector2(50, 0)
+	for shot in 3:
+		assert_eq(state.abilities.shots_left(0, 3), 3 - shot)
+		assert_true(caster.cast(0, at), "shot %d" % shot)
+		assert_false(caster.cast(0, at), "not inside the gap")
+		now += 250
+	assert_false(caster.cast(0, at), "the volley is spent")
+	assert_eq(state.abilities.cooldown_until[0] - now + 250, 3750, "2.5s and half again for two extra shots")
+	now += 3500
+	assert_eq(state.abilities.shots_left(0, 3), 3)
+	assert_true(caster.cast(0, at))
+
+
+func test_one_point_is_one_shot_at_the_plain_cooldown():
+	_volley(1)
+	assert_true(caster.cast(0, _centre() + Vector2(50, 0)))
+	assert_eq(state.abilities.cooldown_until[0] - now, 2500)
+
+
+func test_an_unfinished_volley_refills_after_a_full_cooldown():
+	_volley(2)
+	var at := _centre() + Vector2(50, 0)
+	assert_true(caster.cast(0, at))
+	now += 3000
+	assert_eq(state.abilities.shots_left(0, 2), 1, "the second shot waits")
+	now += 125
+	assert_eq(state.abilities.shots_left(0, 2), 2, "refilled")

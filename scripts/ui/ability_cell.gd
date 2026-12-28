@@ -36,6 +36,7 @@ var _fallback: Label
 var _key: Label
 var _cost: Label
 var _pips: PipColumn
+var _shots: Label
 var _shade: ColorRect
 var _style: StyleBoxFlat
 
@@ -80,6 +81,9 @@ func _init(cell_index: int, key_text: String) -> void:
 	_cost.add_theme_color_override("font_color", Color(0.5, 0.75, 1.0))
 	_pips = PipColumn.new(SIZE_PX)
 	body.add_child(_pips)
+	_shots = _label(body, Control.PRESET_CENTER_TOP, 14)
+	_shots.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_shots.add_theme_color_override("font_color", TOGGLED_BORDER)
 
 	mouse_entered.connect(func() -> void: hovered.emit(index, true))
 	mouse_exited.connect(func() -> void: hovered.emit(index, false))
@@ -108,6 +112,15 @@ func pips() -> Array:
 func set_cooldown(fraction: float) -> void:
 	_shade.anchor_top = 1.0 - clampf(fraction, 0.0, 1.0)
 	_shade.offset_top = 0.0
+
+
+## The shots left in a volley of `shots`; a single shot shows none.
+func set_shots(left: int, shots: int) -> void:
+	_shots.text = shots_text(left, shots)
+
+
+static func shots_text(left: int, shots: int) -> String:
+	return "x%d" % left if shots > 1 else ""
 
 
 ## Pulses the icon while a toggle ability is on; `now_ms` drives the pulse.

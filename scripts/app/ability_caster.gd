@@ -125,8 +125,11 @@ func cast(slot: int, target: Vector2) -> bool:
 	state.local.face_toward(target - centre)
 	state.local.attack.begin(target - centre)
 	abilities.global_until = now + GLOBAL_COOLDOWN_MS
-	abilities.start_cooldown(slot, content.abilities.reuse_ms(id, abilities.invested[slot],
-		EquipmentBonus.cooldown_reduction(state.local.inventory.equipment(), content)))
+	var invested: int = abilities.invested[slot]
+	abilities.fire_volley(slot, content.abilities.shots(id, invested),
+		content.abilities.volley_gap_ms(id) + content.abilities.cast_ms(id, invested),
+		content.abilities.reuse_ms(id, invested,
+			EquipmentBonus.cooldown_reduction(state.local.inventory.equipment(), content)))
 	if not abilities.toggled[slot]:
 		state.local.mana = maxi(0, state.local.mana - cost)
 	var reach := int(definition.get("maxCastRange", 0))
