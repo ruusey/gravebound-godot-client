@@ -439,3 +439,20 @@ func test_projectile_fx_colours_are_read_as_the_content_writes_them():
 	assert_eq(ProjectileArt.colour("purple", Color.WHITE), Color.WHITE, "anything unreadable is the fallback")
 	assert_eq(ProjectileArt.colour(null, Color.BLACK), Color.BLACK)
 	assert_eq(ProjectileArt.colour("0x12", Color.BLACK), Color.BLACK, "too short")
+
+
+func test_an_animated_tile_steps_through_the_columns_from_its_own():
+	await data.load_from(FileContentSource.new(_fixture_root()))
+	data.library.tiles[1]["animation"] = {"frames": 3, "frameMs": 120}
+	var columns := data.tile_frames(1).map(func(frame: AtlasTexture) -> float: return frame.region.position.x)
+	assert_eq(columns, [24.0, 32.0, 40.0])
+	assert_almost_eq(data.tile_frame_seconds(1), 0.12, 0.001)
+	assert_ne(data.tile_look(1)[GameData.LOOK_FLAGS] & GameData.LOOK_ANIMATED, 0)
+	assert_eq(data.tile_frames(2), [], "a tile without one stands still")
+
+
+func test_idle_frames_advance_on_the_clock_apart_from_each_other():
+	assert_eq(EntityQueue.idle_frame(0, 0), 0)
+	assert_eq(EntityQueue.idle_frame(0, EntityQueue.IDLE_FRAME_MS), 1)
+	assert_ne(EntityQueue.idle_frame(4, 0), EntityQueue.idle_frame(0, 0))
+	assert_gte(EntityQueue.idle_frame(-7, 0), 0, "ids are often negative")

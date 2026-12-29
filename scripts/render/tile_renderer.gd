@@ -141,6 +141,8 @@ func paint_cells(canvas: CanvasItem, own: Rect2i) -> Dictionary:
 					billboards.ring(canvas, texture, draw_rect, own)
 				if texture == null:
 					_draw_tile(canvas, content, tile_id, rect)
+				elif flags & GameData.LOOK_ANIMATED:
+					_draw_frames(canvas, content, tile_id, key, draw_rect)
 				elif draw_rect != rect:
 					canvas.draw_texture_rect(texture, draw_rect, false)
 				else:
@@ -178,6 +180,19 @@ func _paint_flat_props(canvas: CanvasItem, cells: Dictionary, first: Vector2i, l
 			if texture != null:
 				var rect := Rect2(tile_x * TILE_SIZE, tile_y * TILE_SIZE, TILE_SIZE, TILE_SIZE)
 				canvas.draw_texture_rect(texture, content.tile_render_rect(tile_id, rect), false)
+
+
+## A moving tile, recorded once as every frame in its own time slice: the engine then shows
+## the one whose turn it is, so the chunk is never repainted. Copies start apart in the loop.
+func _draw_frames(canvas: CanvasItem, content: GameData, tile_id: int, cell: Vector2i, rect: Rect2) -> void:
+	var frames := content.tile_frames(tile_id)
+	var held := content.tile_frame_seconds(tile_id)
+	var length := held * frames.size()
+	var offset := posmod(cell.x * 7 + cell.y * 13, frames.size() * 2) * held * 0.5
+	for i in frames.size():
+		canvas.draw_animation_slice(length, i * held, (i + 1) * held, offset)
+		canvas.draw_texture_rect(frames[i], rect, false)
+	canvas.draw_end_animation()
 
 
 func _draw_tile(canvas: CanvasItem, content: GameData, tile_id: int, rect: Rect2) -> void:

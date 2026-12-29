@@ -21,6 +21,8 @@ const FEET_BIAS := 1 << 24
 ## One draw layer outweighs any feet depth (which, biased, stays under 1 << 25).
 const LAYER_STEP := 1 << 25
 const NO_EFFECTS: Array = []
+## How long an enemy standing still holds each of its idle frames.
+const IDLE_FRAME_MS := 480
 
 ## World directions to screen directions, which pick the clips: the 2.5D view
 ## sets its orbit here each frame; the flat view leaves it the identity.
@@ -183,9 +185,10 @@ func _queue_enemies(queue: Array, state: RealmState, content: GameData, view: Re
 		if content.library.animations.has(enemy_id):
 			var pose: AttackPose = enemy["attack"]
 			var action := "idle"
-			var frame: int = enemy["walk"].frame
+			var frame := idle_frame(id, Time.get_ticks_msec())
 			if _enemy_moving(enemy):
 				action = "walk"
+				frame = enemy["walk"].frame
 			if pose.is_active():
 				action = "attack"
 				frame = pose.frame
@@ -224,6 +227,12 @@ static func _pose(item: Dictionary, enemy: Dictionary, look: Dictionary) -> void
 		item["rotation"] = MotionHeading.advance(enemy, item["pos"], Time.get_ticks_msec() / 1000.0)
 		item["flip"] = false
 	item["layer"] = look.get("layer", 0)
+
+
+## Which idle frame an enemy shows at a moment (ClassSprites wraps it): each starts
+## at its own point in the loop, so a crowd doesn't breathe in step.
+static func idle_frame(id: int, now_ms: int) -> int:
+	return (now_ms + posmod(id, 8) * (IDLE_FRAME_MS / 4)) / IDLE_FRAME_MS
 
 
 func _enemy_moving(enemy: Dictionary) -> bool:

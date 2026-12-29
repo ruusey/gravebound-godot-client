@@ -24,6 +24,7 @@ const LOOK_COLLISION := 2
 const LOOK_SLOWS := 4
 const LOOK_LIQUID := 8
 const LOOK_NO_BLEND := 16
+const LOOK_ANIMATED := 32
 const NO_LOOK: Array = []
 ## StatusEffectType.SLOWED.
 const SLOWED_EFFECT := 21
@@ -81,6 +82,7 @@ var _liquid_built := false
 ## tile id -> AtlasTexture, so the per-frame wall/tile passes skip rebuilding a
 ## string atlas key per cell. Populated once content is ready.
 var _tex_by_id := {}
+var _frames_by_id := {}
 var _top_face_by_id := {}
 ## The same memoization for the per-bullet/per-enemy passes, which otherwise
 ## rebuilt a string atlas key per projectile and per enemy every frame.
@@ -200,6 +202,8 @@ func tile_look(tile_id: int) -> Array:
 		flags |= LOOK_LIQUID
 	if int(data.get("noBlend", 0)) != 0:
 		flags |= LOOK_NO_BLEND
+	if not tile_frames(tile_id).is_empty() and not flags & (LOOK_WALL | LOOK_LIQUID):
+		flags |= LOOK_ANIMATED
 	look = [tile_texture(tile_id), tile_render_size(tile_id), tile_render_height(tile_id), flags]
 	if ready:
 		tile_looks[tile_id] = look
@@ -213,6 +217,33 @@ func tile_texture(tile_id: int) -> AtlasTexture:
 	if ready:
 		_tex_by_id[tile_id] = texture
 	return texture
+
+
+## The frames of a tile that moves on its own (a flame, a twinkling star): tiles.json
+## "animation" {"frames", "frameMs"}, drawn in the columns from its own. Empty for a
+## still tile.
+func tile_frames(tile_id: int) -> Array:
+	if _frames_by_id.has(tile_id):
+		return _frames_by_id[tile_id]
+	var definition: Dictionary = library.tiles.get(tile_id, {})
+	var animation: Variant = definition.get("animation")
+	var frames: Array = []
+	if animation is Dictionary and int(animation.get("frames", 0)) > 1:
+		for i in int(animation["frames"]):
+			var cell := definition.duplicate()
+			cell["col"] = int(definition.get("col", 0)) + i
+			frames.append(sprites.atlas_for(cell))
+		if frames.has(null):
+			frames = []
+	if ready:
+		_frames_by_id[tile_id] = frames
+	return frames
+
+
+## Seconds each of a moving tile's frames shows.
+func tile_frame_seconds(tile_id: int) -> float:
+	var animation: Dictionary = library.tiles.get(tile_id, {}).get("animation", {})
+	return maxf(float(animation.get("frameMs", 150)), 16.0) / 1000.0
 
 
 ## How tall to draw this tile, in world pixels. Wall art is 8x16: the upper
