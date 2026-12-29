@@ -158,7 +158,7 @@ func test_an_enemy_gets_a_bar_only_while_hurt_and_chips_the_moment_effects_arriv
 	assert_null(_tag("enemy", 3), "nothing over a whole enemy with no status")
 	assert_eq(overlay.bar_count(), 0, "the bar is the wound, not the creature")
 	state.entities.enemies[3]["health"] = 40
-	state.entities.enemies[3]["effects"] = [6]
+	state.entities.enemies[3]["effects"] = [21]
 	overlay.refresh()
 	assert_eq(overlay.bar_count(), 1)
 	assert_almost_eq(overlay._bars._filled[0], 0.4, 0.001)
@@ -170,9 +170,43 @@ func test_an_enemy_gets_a_bar_only_while_hurt_and_chips_the_moment_effects_arriv
 	assert_eq(overlay.chips, 1)
 
 
+func test_what_an_enemy_is_immune_to_is_a_row_of_icons_under_it_and_no_chip():
+	state.apply_packet("LoadPacket", {"enemies": [WireHelper.enemy(3, 1, Vector2.ZERO, 0, 100)]})
+	state.entities.enemies[3]["immune_effects"] = [2.0, 3.0]
+	overlay.refresh()
+	assert_eq(overlay.mark_count(), 2, "one icon a status")
+	assert_eq(overlay.chips, 0)
+	assert_null(_tag("enemy", 3), "no tag of its own")
+	var size := float(state.entities.enemies[3]["size"])
+	var row := Rect2(overlay._marks._at[0], Vector2(EnemyMarks.SIDE * 2 + EnemyMarks.GAP, EnemyMarks.SIDE))
+	assert_almost_eq(row.get_center().x, size * 0.5, 1.0, "centred")
+	assert_gte(row.position.y, size, "below the body")
+
+
+func test_an_invulnerable_enemy_shows_a_shield_alone():
+	state.apply_packet("LoadPacket", {"enemies": [WireHelper.enemy(3, 1, Vector2.ZERO, 0, 100)]})
+	state.entities.enemies[3]["immune_effects"] = [2, 3, 15]
+	state.entities.enemies[3]["effects"] = [-1, 6, 21]
+	overlay.refresh()
+	assert_eq(overlay._marks._icons, [EnemyMarks.texture_for(EnemyMarks.INVINCIBLE)])
+	assert_eq(overlay.chips, 1, "its other statuses keep their chips")
+	state.settings.set_on("show_status_chips", false)
+	overlay.refresh()
+	assert_eq(overlay.mark_count(), 0, "the setting hides the icons too")
+
+
+func test_every_immunity_icon_is_drawn_whole():
+	for mark in EnemyMarks.ART:
+		var rows: Array = EnemyMarks.ART[mark]
+		assert_eq(rows.size(), EnemyMarks.GRID)
+		for row: String in rows:
+			assert_eq(row.length(), EnemyMarks.GRID)
+	assert_eq(EnemyMarks.of([], [2, 77, 78, -1]), [2, EnemyMarks.OTHER], "one cross for any status without an icon")
+
+
 func test_a_tag_is_freed_with_its_entity():
 	state.apply_packet("LoadPacket", {"enemies": [WireHelper.enemy(3, 1, Vector2.ZERO, 0, 100)]})
-	state.entities.enemies[3]["effects"] = [6]
+	state.entities.enemies[3]["effects"] = [21]
 	overlay.refresh()
 	assert_eq(overlay.tag_count(), 1)
 	state.apply_packet("UnloadPacket", {"enemies": [3]})

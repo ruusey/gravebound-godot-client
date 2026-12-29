@@ -30,32 +30,13 @@ const DEFS := [
 	[50, "Silence", Color("6a7fd8")], [51, "Freeze", Color("8fdcff")],
 ]
 
-## The standout violet shared with the "X Immune" floating text (DamageText.IMMUNE_COLOUR).
-const IMMUNE_COLOUR := Color(0.80, 0.30, 1.0)
-
-## Persistent "immune" chips for the effects a boss cannot be hit with in its
-## current phase: [label, colour] pairs, one per id, all in the standout violet.
-## Label is the status' short name + " IMM" (ASCII only -- the game font has no
-## shield glyph), e.g. "Stun IMM", so a stun-immune boss reads at a glance.
-static func immune_chips(immune_effects: Array) -> Array:
-	var out: Array = []
-	for raw in immune_effects:
-		var id := int(raw)
-		if id < 0:
-			continue
-		var label := label_for(id)
-		if label.is_empty():
-			continue
-		out.append([TranslationServer.translate("%s IMM") % label, IMMUNE_COLOUR])
-	return out
-
-
-## The chips an entity earns, in table order: [label, colour] pairs.
-static func active(effects: Array, stacks: Array) -> Array:
+## The chips an entity earns, in table order: [label, colour] pairs. `hidden` is a status
+## shown some other way, which gets none.
+static func active(effects: Array, stacks: Array, hidden := -1) -> Array:
 	var out: Array = []
 	for entry in DEFS:
 		var index := _index_of(effects, entry[0])
-		if index < 0:
+		if index < 0 or entry[0] == hidden:
 			continue
 		var count := int(stacks[index]) if index < stacks.size() else 1
 		out.append([TranslationServer.translate(entry[1]) + (" x%d" % count if count > 1 else ""), entry[2]])

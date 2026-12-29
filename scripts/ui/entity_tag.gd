@@ -240,9 +240,10 @@ static func name_settings(colour: Color) -> LabelSettings:
 	return _name_styles[colour]
 
 
-## An enemy: a bar over it only while hurt, chips over that.
+## An enemy: a bar over it only while hurt, chips over that. Being invulnerable is an icon
+## under it (EnemyMarks), not a chip.
 func show_enemy(at: Vector2, width: float, health: int, max_health: int, effects: Array,
-		stacks: Array, immune: Array = []) -> void:
+		stacks: Array) -> void:
 	position = at
 	if not _drawn or width != _drawn_size or health != _drawn_health or max_health != _drawn_max_health:
 		_drawn = true
@@ -267,7 +268,7 @@ func show_enemy(at: Vector2, width: float, health: int, max_health: int, effects
 				fraction(health, max_health), ENEMY_BAR_HEIGHT)
 		_head.position = Vector2(width * 0.5, -ENEMY_CHIP_LIFT).round()
 	# The head stack self-gates on its own content, so it is forwarded every frame.
-	_head.show_stack(effects, stacks, {}, immune)
+	_head.show_stack(effects, stacks, {}, EnemyMarks.INVINCIBLE)
 
 
 func chip_count() -> int:

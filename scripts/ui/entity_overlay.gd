@@ -40,6 +40,7 @@ var _root: Control
 var _player_tags: ControlPool
 var _enemy_tags: ControlPool
 var _bars: EnemyBars
+var _marks: EnemyMarks
 var _labels: FloatingLabels
 var _loot: LootPreviews
 var _vignette: BlindVignette
@@ -96,6 +97,8 @@ func _ready() -> void:
 	# Under every tag, as each tag's own bar was under its name and chips.
 	_bars = EnemyBars.new()
 	_root.add_child(_bars)
+	_marks = EnemyMarks.new()
+	_root.add_child(_marks)
 	# The tags keep to their own layer, so one made later still draws under the numbers.
 	var tags := screen_layer()
 	_root.add_child(tags)
@@ -134,12 +137,14 @@ func refresh() -> void:
 	var view := world_view if project_3d else ViewRect.of(_root)
 	var grounded := state if melee_reticle else null
 	_bars.begin()
+	_marks.begin()
 	if state != null:
 		_show_players(view)
 		_show_enemies(to_screen, view)
 	_player_tags.sweep()
 	_enemy_tags.sweep()
 	_bars.finish()
+	_marks.finish()
 	_melee.place(grounded, content, to_screen, world_aim.call())
 	_labels.show_all(state, content, to_screen, view,
 		_place_text if project_3d else Callable(), _place_ground if project_3d else Callable(),
@@ -253,6 +258,11 @@ func bar_count() -> int:
 	return _bars.count()
 
 
+## Immunity icons under enemies drawn last frame.
+func mark_count() -> int:
+	return _marks.count()
+
+
 func _show_players(view: Rect2) -> void:
 	var local := state.local
 	var on: GameSettings = state.settings
@@ -306,6 +316,15 @@ func _show_players(view: Rect2) -> void:
 			bubbles += 1
 
 
+## Whether an enemy's statuses put any chip over it: empty slots and invulnerability don't.
+static func _has_chips(effects: Array) -> bool:
+	for raw in effects:
+		var id := int(raw)
+		if id >= 0 and id != EnemyMarks.INVINCIBLE:
+			return true
+	return false
+
+
 func _show_enemies(to_screen: Transform2D, view: Rect2) -> void:
 	var chips_on := state.settings.is_on("show_status_chips")
 	var blind := Blind.active(state)
@@ -317,10 +336,9 @@ func _show_enemies(to_screen: Transform2D, view: Rect2) -> void:
 		var maximum: int = maxi(enemy.get("max_health", 1), 1)
 		var health: int = enemy.get("health", maximum)
 		var effects: Array = enemy.get("effects", NO_EFFECTS) if chips_on else NO_EFFECTS
-		# Phase-scoped immunities draw as persistent pills (e.g. a boss stun-immune in
-		# this phase), so a full-health immune boss still gets a tag with no bar.
 		var immune: Array = enemy.get("immune_effects", NO_EFFECTS) if chips_on else NO_EFFECTS
-		if health >= maximum and effects.is_empty() and immune.is_empty():
+		var marks := EnemyMarks.of(effects, immune)
+		if health >= maximum and effects.is_empty() and marks.is_empty():
 			continue
 		var box: Variant = _box(to_screen, position, float(enemy.get("size", 16)))
 		if box == null:
@@ -330,8 +348,10 @@ func _show_enemies(to_screen: Transform2D, view: Rect2) -> void:
 		# The bar is the wound, not the creature: only a hurt enemy has one.
 		if health < maximum:
 			_bars.add(at, width, EntityTag.fraction(health, maximum))
+		if not marks.is_empty():
+			_marks.add(at, width, marks)
 		# A tag only for the chips; it draws no bar of its own (full health passed).
-		if not effects.is_empty() or not immune.is_empty():
+		if _has_chips(effects):
 			var tag: EntityTag = _enemy_tags.acquire(id)
-			tag.show_enemy(at, width, maximum, maximum, effects, enemy.get("effect_stacks", NO_EFFECTS), immune)
+			tag.show_enemy(at, width, maximum, maximum, effects, enemy.get("effect_stacks", NO_EFFECTS))
 			chips += tag.chip_count()
