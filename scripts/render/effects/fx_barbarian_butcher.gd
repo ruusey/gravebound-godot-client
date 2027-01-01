@@ -54,7 +54,7 @@ static func _crescent(canvas: CanvasItem, pivot: Vector2, tail: float, head: flo
 			inner.append(Fx.polar(pivot, angle, reach - width))
 	inner.reverse()
 	outer.append_array(inner)
-	canvas.draw_colored_polygon(outer, colour)
+	Fx.polygon(canvas, outer, colour)
 
 
 ## Four motion-smear wedges trailing the head of the swing, outside the arc.

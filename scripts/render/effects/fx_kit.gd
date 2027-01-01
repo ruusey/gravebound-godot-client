@@ -51,7 +51,7 @@ static func taper(canvas: CanvasItem, from: Vector2, to: Vector2, width_from: fl
 		to - across * width_to * 0.5, from - across * width_from * 0.5])
 	if width_to <= 0.01:
 		points = PackedVector2Array([from + across * width_from * 0.5, to, from - across * width_from * 0.5])
-	canvas.draw_colored_polygon(points, colour)
+	Fx.polygon(canvas, points, colour)
 
 
 ## A line with a soft halo: a wide faint stroke, a mid stroke in colour, a white core.

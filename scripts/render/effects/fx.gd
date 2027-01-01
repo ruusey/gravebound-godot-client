@@ -212,9 +212,23 @@ static func arc(canvas: CanvasItem, at: Vector2, start_angle: float, end_angle: 
 	canvas.draw_polyline(points, colour, width_px * S)
 
 
+## A filled polygon. Drawn from its own triangles: the canvas's triangulator
+## works in world coordinates, and far from the origin they are too coarse for
+## a shape a few pixels across, so it drew nothing and logged an error.
 static func polygon(canvas: CanvasItem, points: Array, colour: Color) -> void:
-	if colour.a > 0.001 and points.size() >= 3:
-		canvas.draw_colored_polygon(PackedVector2Array(points), colour)
+	if colour.a <= 0.001 or points.size() < 3:
+		return
+	var corners := PackedVector2Array(points)
+	var indices := triangles(corners)
+	if not indices.is_empty():
+		RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), indices, corners,
+			PackedColorArray([colour]))
+
+
+## The triangles that fill an outline, worked out from its own first corner so
+## that where it stands makes no difference. Empty when it cannot be filled.
+static func triangles(corners: PackedVector2Array) -> PackedInt32Array:
+	return Geometry2D.triangulate_polygon(Transform2D(0.0, -corners[0]) * corners)
 
 
 ## Where a wave that starts `delay` of the way in has got to, 0..1, or -1

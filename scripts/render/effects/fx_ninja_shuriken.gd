@@ -61,7 +61,7 @@ static func _stroke(canvas: CanvasItem, from: Vector2, span: Vector2, dir: Vecto
 	back.reverse()
 	outline.append_array(back)
 	Fx.polyline(canvas, wash, size * 1.25, Color(WASH, 0.3 * fade))
-	canvas.draw_colored_polygon(outline, Color(INK, 0.92 * fade))
+	Fx.polygon(canvas, outline, Color(INK, 0.92 * fade))
 	Fx.polyline(canvas, left, 2.0, Color(WASH, 0.55 * fade))
 	Fx.polyline(canvas, wash, 3.0, Color(CRIMSON, 0.9 * fade))
 	for s: float in [-1.0, 1.0]:
