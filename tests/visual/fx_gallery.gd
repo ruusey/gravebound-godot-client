@@ -27,6 +27,7 @@ const SHEET_PAGE_HEIGHT := 960.0
 const LABEL_WIDTH := 220.0
 const HEADER := 26.0
 const CHECK_STEPS := 50
+const CHECK_BATCH := 1000
 ## The idle beat between loops, so an effect's end reads as an end.
 const LOOP_GAP_MS := 350
 const BACKDROP := Color("101410")
@@ -323,12 +324,16 @@ func check_all() -> void:
 		for kind in types:
 			for step in CHECK_STEPS + 1:
 				cases.append([size, kind, float(step) / CHECK_STEPS])
+	var batch := []
 	canvas.draw.connect(func() -> void:
-		for case in cases:
+		for case in batch:
 			radius = case[0]
 			print("check %s r%d p%.2f" % [EffectType.NAMES[case[1]], int(radius), case[2]])
 			draw_effect(canvas, case[1], Vector2(256, 256), 512.0, case[2]))
-	canvas.queue_redraw()
-	await RenderingServer.frame_post_draw
+	# A few at a time: one frame can't hold them all.
+	for from in range(0, cases.size(), CHECK_BATCH):
+		batch = cases.slice(from, from + CHECK_BATCH)
+		canvas.queue_redraw()
+		await RenderingServer.frame_post_draw
 	print("checked %d cases" % cases.size())
 	viewport.free()
