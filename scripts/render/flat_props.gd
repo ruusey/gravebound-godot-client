@@ -7,7 +7,9 @@ extends RefCounted
 ## the ground. Art whose bottom pixel row is empty never reaches that edge, so
 ## standing it up leaves it floating: shells, algae, lily pads, grass tufts,
 ## flowers. Those are painted flat into the projected ground instead, exactly
-## as the flat view draws them. Walls are boxes, and a labelled tile (the forge,
+## as the flat view draws them. So is floor laid on this layer: pits, pools, ice and
+## garden beds are art that fills its cell and nothing you bump into, and would
+## stand as rows of cards. Walls are boxes, and a labelled tile (the forge,
 ## the stores, the market, any tile with a label) always stands so its caption
 ## shows; this is only for terrain.
 
@@ -24,7 +26,7 @@ static func lies_flat(content: GameData, tile_id: int) -> bool:
 	var flat := false
 	if not always_stands(content, tile_id):
 		var image: Variant = TileFeather.cell_image(content, tile_id)
-		flat = image != null and bottom_row_empty(image)
+		flat = image != null and (bottom_row_empty(image) or is_floor(content, tile_id, image))
 	_flat[tile_id] = flat
 	return flat
 
@@ -55,6 +57,11 @@ static func always_stands(content: GameData, tile_id: int) -> bool:
 		return true
 	var label: Variant = content.tiles.get(tile_id, {}).get("label")
 	return label != null and str(label) != ""
+
+
+## Floor drawn on the collision layer: it fills its whole cell and has no collision.
+static func is_floor(content: GameData, tile_id: int, image: Image) -> bool:
+	return not content.tile_has_collision(tile_id) and image.detect_alpha() == Image.ALPHA_NONE
 
 
 ## No pixel of the image's bottom row shows.

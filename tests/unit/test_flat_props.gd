@@ -46,6 +46,17 @@ func test_a_prop_whose_art_floats_lies_flat_and_one_on_the_ground_stands():
 	assert_true(FlatProps.lies_flat(content, ANVIL))
 
 
+func test_floor_on_the_collision_layer_lies_flat_unless_it_blocks():
+	var full := Image.create(8, 8, false, Image.FORMAT_RGBA8)
+	full.fill(Color.WHITE)
+	_draw_anvil_as(full)
+	content.library.tiles[ANVIL]["data"]["hasCollision"] = 1
+	assert_false(FlatProps.lies_flat(content, ANVIL), "a solid block you bump into stands")
+	FlatProps._content = null
+	content.library.tiles[ANVIL]["data"]["hasCollision"] = 0
+	assert_true(FlatProps.lies_flat(content, ANVIL), "a pit or a pool is floor")
+
+
 func test_walls_and_labelled_tiles_always_stand():
 	assert_false(FlatProps.lies_flat(content, WALL), "a wall is a box")
 	assert_false(FlatProps.lies_flat(content, FORGE), "the forge's caption has to be seen")

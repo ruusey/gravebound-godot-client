@@ -177,9 +177,14 @@ func _paint_flat_props(canvas: CanvasItem, cells: Dictionary, first: Vector2i, l
 			if tile_id <= VOID_TILE or not FlatProps.lies_flat(content, tile_id):
 				continue
 			var texture := content.tile_texture(tile_id)
-			if texture != null:
-				var rect := Rect2(tile_x * TILE_SIZE, tile_y * TILE_SIZE, TILE_SIZE, TILE_SIZE)
-				canvas.draw_texture_rect(texture, content.tile_render_rect(tile_id, rect), false)
+			if texture == null:
+				continue
+			var cell := Vector2i(tile_x, tile_y)
+			var rect := content.tile_render_rect(tile_id, Rect2(cell * TILE_SIZE, Vector2(TILE_SIZE, TILE_SIZE)))
+			if content.tile_look(tile_id)[GameData.LOOK_FLAGS] & GameData.LOOK_ANIMATED:
+				_draw_frames(canvas, content, tile_id, cell, rect)
+			else:
+				canvas.draw_texture_rect(texture, rect, false)
 
 
 ## A moving tile, recorded once as every frame in its own time slice: the engine then shows
