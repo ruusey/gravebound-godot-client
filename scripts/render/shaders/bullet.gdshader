@@ -7,6 +7,8 @@ render_mode unshaded;
 //                    The compatibility renderer packs custom data as half
 //                    floats, exact for whole pixels up to 2048 but not for UVs.
 //   COLOR.r          1 to outline the sprite, 0 not to
+//   COLOR.a          how solid to draw it: under 1 for a shot that passes through
+//                    the local player (Attunement)
 //   the transform    its scale is the quad's size in world units; an outlined
 //                    quad is one unit wider on every side than the sprite, so
 //                    the silhouette has room
@@ -19,6 +21,7 @@ const float OUTLINE_ALPHA = 0.85;
 
 varying vec4 region;
 varying float margin;
+varying float solidity;
 // A LINE_SEGMENT wall is ONE stretched quad instead of a row of tiles: the sprite
 // is repeated this many times along the quad's long (X) axis. 1 for everything else.
 varying float reps;
@@ -31,6 +34,7 @@ void vertex() {
 	region = INSTANCE_CUSTOM;
 	reps = max(COLOR.g, 1.0);
 	cell_turn = COLOR.b;
+	solidity = COLOR.a;
 	// The outline border is one unit in the sprite's own space. A wall is a stretched quad
 	// tiled into square cells, so a cell's size is the quad's short (Y) axis; every other
 	// shot is a square quad, so either axis gives its size.
@@ -82,5 +86,5 @@ void fragment() {
 	if (alpha <= 0.0) {
 		discard;
 	}
-	COLOR = vec4(sprite.rgb * sprite.a / alpha, alpha);
+	COLOR = vec4(sprite.rgb * sprite.a / alpha, alpha * solidity);
 }

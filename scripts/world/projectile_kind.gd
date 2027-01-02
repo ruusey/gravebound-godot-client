@@ -32,6 +32,9 @@ const SPEED_RAMP := 33
 const HOMING := 34
 ## Out, a stop at half its lifetime, then back to where it was fired.
 const BOOMERANG := 35
+## An enemy shot of this light passes through a player attuned to it (Attunement).
+const ROSE_LIGHT := 36
+const AZURE_LIGHT := 37
 const MELEE_SWING := 40
 const CRITICAL := 50
 

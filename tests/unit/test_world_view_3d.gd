@@ -42,7 +42,7 @@ func test_a_non_square_sprite_is_stretched_into_its_square_as_in_the_flat_view()
 	# The 8x16 region fills that square quad: the shader samples it across the whole quad.
 	# (A headless run keeps no instance data, so the region itself can't be read back.)
 	view._shots.begin()
-	view._shots.add_solid(sheet, Color(8, 0, 8, 16), Transform3D(basis, Vector3.ZERO), false)
+	view._shots.add_solid(sheet, Color(8, 0, 8, 16), Transform3D(basis, Vector3.ZERO), ShotBatches3D.PLAIN)
 	view._shots.finish()
 	var batch: ShotBatches3D.Batch = view._shots.solid_batch(sheet)
 	assert_eq(batch.multimesh.visible_instance_count, 1, "one instance in the sheet's batch")

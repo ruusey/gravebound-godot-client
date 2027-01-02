@@ -178,6 +178,7 @@ func slowing_hit_ms(position: Vector2, size: int, seq: int) -> int:
 	var centre := position + Vector2(size, size) * 0.5
 	var body := size * HIT_RADIUS_FACTOR
 	var longest := 0
+	var spared := Attunement.spared_bits(_player.effects)
 	var stale_ticks := 0.0
 	if _advanced_ms >= 0:
 		stale_ticks = clampf(float(int(_clock.call()) - _advanced_ms), 0.0, 100.0) \
@@ -187,6 +188,8 @@ func slowing_hit_ms(position: Vector2, size: int, seq: int) -> int:
 		if bullet == null:
 			_slowing.erase(id)
 			_slow_hits.erase(id)
+			continue
+		if spared & bullet.flag_bits:
 			continue
 		var reach := bullet.size * HIT_RADIUS_FACTOR + body
 		var half := bullet.size * 0.5

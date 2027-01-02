@@ -13,6 +13,8 @@ const SOLID_SHADER := preload("res://scripts/render/shaders/shot_3d.gdshader")
 const BLEND_SHADER := preload("res://scripts/render/shaders/shot_blend_3d.gdshader")
 const OUTLINED := Color(1.0, 1.0, 1.0, 1.0)
 const PLAIN := Color(0.0, 1.0, 1.0, 1.0)
+## A shot that passes through the local player.
+const GHOST := Color(0.0, 1.0, 1.0, Attunement.GHOST)
 ## A 3D transform, a colour and custom data, as MultiMesh.buffer lays an instance out.
 const FLOATS_PER_INSTANCE := 12 + 4 + 4
 
@@ -38,11 +40,11 @@ func begin() -> void:
 
 ## A shot: the unit quad (x right, y up, facing +z) placed by `transform`, showing
 ## `region` (pixels, as a Color: x, y, w, h) of `sheet`.
-func add_solid(sheet: Texture2D, region: Color, transform: Transform3D, outlined: bool) -> void:
+func add_solid(sheet: Texture2D, region: Color, transform: Transform3D, look: Color) -> void:
 	var batch := solid_batch(sheet)
 	var at := claim(batch)
 	batch.multimesh.set_instance_transform(at, transform)
-	batch.multimesh.set_instance_color(at, OUTLINED if outlined else PLAIN)
+	batch.multimesh.set_instance_color(at, look)
 	batch.multimesh.set_instance_custom_data(at, region)
 
 

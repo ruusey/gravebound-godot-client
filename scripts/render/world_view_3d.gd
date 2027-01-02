@@ -1182,6 +1182,7 @@ func _place_projectiles(centre: Vector2) -> void:
 	var outlined := SpriteOutline.enabled
 	var grow := 2.0 * SpriteOutline.OFFSET if outlined else 0.0
 	var outline_flag := ShotBatches3D.OUTLINED if outlined else ShotBatches3D.PLAIN
+	var spared := Attunement.spared_bits(state.local.effects)
 	var reach_sq := ENTITY_RANGE * ENTITY_RANGE
 	if _shot_art_content != content:
 		_shot_art_content = content
@@ -1225,7 +1226,9 @@ func _place_projectiles(centre: Vector2) -> void:
 		var angle := bullet.angle
 		var length := bullet.length
 		var light: Dictionary = art[SHOT_ART_LIGHT]
-		if not light.is_empty():
+		var ghost := (spared & bullet.flag_bits) != 0
+		var look := ShotBatches3D.GHOST if ghost else outline_flag
+		if not light.is_empty() and not ghost:
 			var distance_sq := mid.distance_squared_to(centre)
 			if distance_sq <= reach_sq:
 				_lit_keys.append((int(distance_sq) << 16) | _lit_shots.size())
@@ -1241,7 +1244,7 @@ func _place_projectiles(centre: Vector2) -> void:
 			var shape := Transform2D(-angle, Vector2.ZERO) 				* Transform2D(0.0, Vector2(cell, size), 0.0, Vector2.ZERO) * Transform2D(offset, Vector2.ZERO)
 			for i in tiles:
 				var point := mid + axis * ((float(i) + 0.5) * cell - length * 0.5)
-				_emit_projectile(sheet, region, point, shape, axis, outlined, grow)
+				_emit_projectile(sheet, region, point, shape, axis, look, grow)
 			continue
 		if mid.distance_squared_to(centre) > reach_sq:
 			continue
@@ -1265,7 +1268,7 @@ func _place_projectiles(centre: Vector2) -> void:
 		# the moving shots stand up: stood up it read as a sign, not a trap.
 		if _bullets_upright and not bullet.trap:
 			_emit_projectile(sheet, region, mid, Transform2D(rotation, Vector2(size, size), 0.0, Vector2.ZERO), heading,
-				outlined, grow)
+				look, grow)
 			continue
 		# Lying flat, _emit_projectile inlined: this runs for every shot on screen.
 		var quad := size + grow
@@ -1274,7 +1277,7 @@ func _place_projectiles(centre: Vector2) -> void:
 		var at := _shots.claim(batch)
 		batch.multimesh.set_instance_transform(at, Transform3D(Basis(Vector3(across.x, 0.0, across.y),
 			Vector3(across.y, 0.0, -across.x), Vector3.UP), Vector3(mid.x, BULLET_LIFT, mid.y)))
-		batch.multimesh.set_instance_color(at, outline_flag)
+		batch.multimesh.set_instance_color(at, look)
 		batch.multimesh.set_instance_custom_data(at, region)
 	_shots.finish()
 
@@ -1284,14 +1287,14 @@ func _place_projectiles(centre: Vector2) -> void:
 ## the ring has room and the art inside stays that size. A shadow shows only under an
 ## upright shot: a flat one lies on its own.
 func _emit_projectile(sheet: Texture2D, region: Color, xz: Vector2, shape: Transform2D, heading: Vector2,
-		outlined: bool, grow: float, lying := false) -> void:
+		look: Color, grow: float, lying := false) -> void:
 	var drawn := shape
 	if grow > 0.0:
 		drawn = Transform2D(shape.x * (1.0 + grow / shape.x.length()),
 			shape.y * (1.0 + grow / shape.y.length()), shape.origin)
 	var upright := _bullets_upright and not lying
 	var origin := _projectile_origin(xz, shape, BULLET_LIFT, upright)
-	_shots.add_solid(sheet, region, Transform3D(_projectile_basis(drawn, heading, origin, upright), origin), outlined)
+	_shots.add_solid(sheet, region, Transform3D(_projectile_basis(drawn, heading, origin, upright), origin), look)
 	if upright:
 		var width := shape.x.length()
 		_shots.add_blended(_shadow, SHOT_SHADOW_REGION, Transform3D(SHOT_SHADOW_BASIS.scaled_local(Vector3(width, width, 1.0)),

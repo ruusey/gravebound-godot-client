@@ -28,6 +28,7 @@ const DEFS := [
 	[44, "Sick", Color("8aa83a")], [45, "Guard", Color("f0d890")], [46, "Duel", Color("e04848")],
 	[47, "Half", Color("a07050")], [48, "Luck", Color("4cc85a")], [49, "Barrier", Color("f2e6a0")],
 	[50, "Silence", Color("6a7fd8")], [51, "Freeze", Color("8fdcff")],
+	[52, "Rose", Color("ff5fa8")], [53, "Azure", Color("3fd0ff")],
 ]
 
 ## The chips an entity earns, in table order: [label, colour] pairs. `hidden` is a status

@@ -53,6 +53,8 @@ const PRIORITY := [
 	[DAZED, Color(0.6, 0.53, 0.67)],
 	[CURSED, Color(0.6, 0.13, 0.33)],
 	[POISONED, Color(0.25, 0.8, 0.25)],
+	[Attunement.ROSE, Color(1.0, 0.55, 0.78)],
+	[Attunement.AZURE, Color(0.5, 0.85, 1.0)],
 ]
 
 

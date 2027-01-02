@@ -206,6 +206,8 @@ func _draw_instanced(sheet: Texture2D, sheet_groups: Array, outlines: bool) -> v
 			needed += 1 if bullet.length <= 0.0 else _sprites_in(bullet)
 	var mesh := _mesh_for(sheet, needed)
 	var outline_flag := Color(1.0 if outlines else 0.0, 1.0, 1.0, 1.0)
+	var ghost_flag := Color(outline_flag, Attunement.GHOST)
+	var spared := Attunement.spared_bits(state.local.effects)
 	var grow := 2.0 * SpriteOutline.OFFSET if outlines else 0.0
 	var at := 0
 	for i in range(0, sheet_groups.size(), 2):
@@ -245,7 +247,8 @@ func _draw_instanced(sheet: Texture2D, sheet_groups: Array, outlines: bool) -> v
 				# sprite by it within its cell so a diagonal (PI/4) wall sprite points
 				# right, while the quad itself stays flat along the wall axis. The spin
 				# `turn` is deliberately NOT passed -- it would whirl the whole wall.
-				mesh.set_instance_color(at, Color(1.0 if outlines else 0.0, float(tiles), offset, 1.0))
+				mesh.set_instance_color(at, Color(1.0 if outlines else 0.0, float(tiles), offset,
+					Attunement.GHOST if spared & bullet.flag_bits else 1.0))
 				mesh.set_instance_custom_data(at, region)
 				at += 1
 				continue
@@ -256,7 +259,7 @@ func _draw_instanced(sheet: Texture2D, sheet_groups: Array, outlines: bool) -> v
 			# An outlined quad is a unit wider each side, for the silhouette.
 			var quad := size + grow
 			mesh.set_instance_transform_2d(at, Transform2D(rotation, Vector2(quad, quad), 0.0, centre))
-			mesh.set_instance_color(at, outline_flag)
+			mesh.set_instance_color(at, ghost_flag if spared & bullet.flag_bits else outline_flag)
 			mesh.set_instance_custom_data(at, region)
 			at += 1
 	mesh.visible_instance_count = at

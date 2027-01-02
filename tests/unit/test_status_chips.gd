@@ -21,7 +21,9 @@ func test_the_labels_are_the_web_clients():
 	assert_eq(StatusChips.label_for(50), "Silence", "no abilities until it wears off")
 	assert_eq(StatusChips.label_for(51), "Freeze", "Frost Gem stacks")
 	assert_eq(StatusChips.label_for(99), "", "an id the table does not know")
-	assert_eq(StatusChips.DEFS.size(), 44)
+	assert_eq(StatusChips.label_for(52), "Rose", "attuned to rose light")
+	assert_eq(StatusChips.label_for(53), "Azure", "attuned to azure light")
+	assert_eq(StatusChips.DEFS.size(), 46)
 
 
 func test_chips_come_in_table_order_not_wire_order():
