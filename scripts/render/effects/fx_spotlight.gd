@@ -1,11 +1,12 @@
 class_name FxSpotlight
 extends RefCounted
 
-## SPOTLIGHT (128): a stage light thrown on the floor. A pool of light `radius` across
-## with a crisp rim and dust turning in it, under a cone of light from above. It irises
-## open, and over its last third the rim tightens and flickers: the cue is about to come.
+## SPOTLIGHT (128): a shaft of light falling on the floor from far above. A pool `radius`
+## across with a crisp rim, and dust turning in the shaft. It opens, and over its last third
+## the rim tightens and flickers: whatever it marks is about to come.
 
 const MOTES := 14
+const WARM := Color("ffe9a8")
 
 
 static func draw(canvas: CanvasItem, fx: Dictionary, progress: float, colour: Color, elapsed_ms: int) -> void:
@@ -18,7 +19,7 @@ static func standing_size(fx: Dictionary) -> Vector2:
 
 
 static func _tone(fx: Dictionary) -> Color:
-	return FxGeneric.colour_of(fx) if FxGeneric.custom(fx) else FxJubilee.WARM
+	return FxGeneric.colour_of(fx) if FxGeneric.custom(fx) else WARM
 
 
 static func _life(progress: float) -> float:

@@ -44,7 +44,7 @@ const LINE_RADIUS := {
 	EffectType.TRAP_THROW: 0.0, EffectType.CONE_WARNING: 30.0, EffectType.GROUND_CRACK: 0.0,
 	EffectType.ASSASSIN_THROWN_DAGGER: 24.0, EffectType.WIZARD_FIRE_BREATH: 40.0, EffectType.DUELIST_LUNGE: 64.0, EffectType.DUELIST_DUEL: 40.0, EffectType.TRAPPER_BOLAS: 28.0, EffectType.TRAPPER_BEAR_TRAP: 0.0, EffectType.TRAPPER_TAR_SHOT: 28.0, EffectType.TRAPPER_SHOOTDOWN: 32.0, EffectType.NECROMANCER_WRETCH: 28.0, EffectType.NINJA_SHURIKEN: 24.0, EffectType.NINJA_CALTROPS: 28.0, EffectType.DUELIST_DEFLECT: 16.0, EffectType.SUN_TETHER: 0.0,
 	EffectType.STORM_ARC: 0.0, EffectType.BLOOD_SIPHON: 0.0, EffectType.THORN_LASH: 0.0,
-	EffectType.PUPPET_STRINGS: 0.0, EffectType.PRISM_BEAM: 7.0,
+	EffectType.SPECTRAL_CHAIN: 0.0, EffectType.PRISM_BEAM: 7.0,
 }
 
 var types: Array = []
