@@ -196,6 +196,12 @@ func slow_mul(position: Vector2, entity_size: int, exposure: ExposureMeter = nul
 	return _content.tile_speed_mul(tile_id, exposure) if tile_id > 0 else 1.0
 
 
+## The moving floor under the feet, in tiles a second; zero where the ground stays put.
+func push_at(position: Vector2, entity_size: int) -> Vector2:
+	var tile_id := _feet_tile(position, entity_size)
+	return _content.tile_push(tile_id) if tile_id > 0 else Vector2.ZERO
+
+
 ## One movement tick of `exposure` for an entity standing at `position`.
 func step_exposure(exposure: ExposureMeter, position: Vector2, entity_size: int) -> void:
 	if _content != null:

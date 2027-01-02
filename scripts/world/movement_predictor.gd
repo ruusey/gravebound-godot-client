@@ -31,6 +31,8 @@ const VULNERABLE := 31
 const DOWNED := 43
 ## Negates three hits in four on the server, so a hit under it is not predicted.
 const DODGE := 40
+## A moving floor's tiles a second as pixels a tick.
+const PUSH_PX_PER_TICK := float(GameConstants.TILE_SIZE) / GameConstants.TICK_RATE
 const SPAN_FROM := 0
 const SPAN_TO := 1
 
@@ -98,14 +100,16 @@ func predict(delta: float, input: Vector2) -> Array:
 		input_seq += 1
 		var before := _player.position
 		var snapshot := _effect_snapshot()
-		_player.position = _replay_step(before, input, snapshot, input_seq, _exposure)
+		var carried := _tiles.push_at(before, GameConstants.PLAYER_SIZE) != Vector2.ZERO
+		var sent := _send_policy.should_send(input, carried)
+		_player.position = _replay_step(before, input, snapshot, input_seq, _exposure, sent)
 		_player.previous_position = before
 		_history.append({"seq": input_seq, "input": input, "position": _player.position,
-			"snapshot": snapshot})
+			"snapshot": snapshot, "sent": sent})
 		if _history.size() > MAX_INPUT_HISTORY:
 			_history.pop_front()
 		_probe_slow(input_seq)
-		if _send_policy.should_send(input):
+		if sent:
 			to_send.append({"seq": input_seq, "vx": input.x, "vy": input.y})
 
 	# What is left over is how far this frame sits into the next tick.
@@ -128,11 +132,11 @@ func is_slowed() -> bool:
 ## The movement math shared by the live step and reconciliation replay: clamp to
 ## a unit vector, then each axis tested from where the tick STARTED, sliding along
 ## a corner when only the diagonal is blocked.
-func _move(position: Vector2, input: Vector2, pace: float) -> Vector2:
+func _move(position: Vector2, input: Vector2, pace: float, push := Vector2.ZERO) -> Vector2:
 	var vector := input
 	if vector.length() > 1.0:
 		vector = vector.normalized()
-	var delta := vector * pace
+	var delta := vector * pace + push
 	var size := GameConstants.PLAYER_SIZE
 	var x_blocked := _tiles.blocks(position + Vector2(delta.x, 0.0), size)
 	var y_blocked := _tiles.blocks(position + Vector2(0.0, delta.y), size)
@@ -156,14 +160,21 @@ func _move(position: Vector2, input: Vector2, pace: float) -> Vector2:
 ## captured speeds rather than the current ones keeps a buff's arrival from rewriting
 ## every unacked input at once; SLOWED alone is re-read, because the spans are what
 ## learn, after the fact, which inputs the server really slowed.
+##
+## A moving floor carries the player whether they walk or not, but only on an input
+## the server was `sent`: it steps an idle player's unsent ticks by itself, and those
+## are already in the position it acks.
 func _replay_step(position: Vector2, input: Vector2, snap: Dictionary, seq: int,
-		exposure: ExposureMeter) -> Vector2:
+		exposure: ExposureMeter, sent := true) -> Vector2:
 	if snap.get("paralyzed", false):
 		return position
 	_tiles.step_exposure(exposure, position, GameConstants.PLAYER_SIZE)
-	if input.length_squared() <= 0.000001:
+	var push := Vector2.ZERO
+	if sent:
+		push = _tiles.push_at(position, GameConstants.PLAYER_SIZE) * PUSH_PX_PER_TICK
+	if input.length_squared() <= 0.000001 and push == Vector2.ZERO:
 		return position
-	return _move(position, input, _pace(position, snap, seq, exposure))
+	return _move(position, input, _pace(position, snap, seq, exposure), push)
 
 
 ## Pixels per tick from here, after the per-tile speed multiplier -- the server's
@@ -268,7 +279,8 @@ func apply_position_ack(data: Dictionary) -> void:
 	var replayed := server_position
 	var exposure := ExposureMeter.new(int(data.get("exposureTileId", 0)), int(data.get("exposureTicks", 0)))
 	for entry in _history:
-		replayed = _replay_step(replayed, entry["input"], entry.get("snapshot", {}), int(entry["seq"]), exposure)
+		replayed = _replay_step(replayed, entry["input"], entry.get("snapshot", {}), int(entry["seq"]), exposure,
+			entry.get("sent", true))
 		entry["position"] = replayed
 	_exposure = exposure
 

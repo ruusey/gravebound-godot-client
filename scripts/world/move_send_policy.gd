@@ -7,7 +7,8 @@ extends RefCounted
 ## standing still is ~12 kbit/s of pure noise -- the web client calls it out as
 ## such -- so idle input collapses to a keepalive. The skipped packets are all
 ## (0,0), which move nothing, so the server's view and the replay history
-## still agree.
+## still agree. On a moving floor an idle tick does move the player, so there
+## every one goes out.
 ##
 ## Separate from MovementPredictor because this is a bandwidth decision, not a
 ## physics one: nothing here may change where the player ends up.
@@ -19,12 +20,12 @@ var _last_sent_input := Vector2.ZERO
 var _idle_ticks := 0
 
 
-func should_send(input: Vector2) -> bool:
+func should_send(input: Vector2, carried := false) -> bool:
 	var moving := input.length_squared() > 0.0
 	var was_moving := _last_sent_input.length_squared() > 0.0
 	var send := false
 
-	if moving or was_moving:
+	if moving or was_moving or carried:
 		# The stop edge must always go out, or the server keeps walking us.
 		send = true
 	else:

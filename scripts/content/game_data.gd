@@ -488,6 +488,13 @@ func tile_speed_mul(tile_id: int, exposure: ExposureMeter = null) -> float:
 	return 1.0 - (2.0 / 3.0) * factor
 
 
+## How far a moving floor carries whoever stands on it, in tiles a second. Mirrors
+## TileManager.feetPush.
+func tile_push(tile_id: int) -> Vector2:
+	var data := tile_data(tile_id)
+	return Vector2(float(data.get("pushX", 0.0)), float(data.get("pushY", 0.0)))
+
+
 ## The exposure curve ("SLOW", "MEDIUM", "FAST") a speed tile builds its effect
 ## with, or "" for one that applies it at once (or doesn't change speed).
 func tile_exposure_curve(tile_id: int) -> String:
