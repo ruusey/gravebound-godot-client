@@ -188,12 +188,13 @@ func _paint_flat_props(canvas: CanvasItem, cells: Dictionary, first: Vector2i, l
 
 
 ## A moving tile, recorded once as every frame in its own time slice: the engine then shows
-## the one whose turn it is, so the chunk is never repainted. Copies start apart in the loop.
+## the one whose turn it is, so the chunk is never repainted. Copies start apart in the
+## loop, except belts, whose bands have to run on from one to the next.
 func _draw_frames(canvas: CanvasItem, content: GameData, tile_id: int, cell: Vector2i, rect: Rect2) -> void:
 	var frames := content.tile_frames(tile_id)
 	var held := content.tile_frame_seconds(tile_id)
 	var length := held * frames.size()
-	var offset := posmod(cell.x * 7 + cell.y * 13, frames.size() * 2) * held * 0.5
+	var offset := 0.0 if content.tile_push(tile_id) != Vector2.ZERO else posmod(cell.x * 7 + cell.y * 13, frames.size() * 2) * held * 0.5
 	for i in frames.size():
 		canvas.draw_animation_slice(length, i * held, (i + 1) * held, offset)
 		canvas.draw_texture_rect(frames[i], rect, false)
