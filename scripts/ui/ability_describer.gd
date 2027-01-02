@@ -64,7 +64,7 @@ static func ability_lines(abilities: AbilityCatalog, id: int, invested: int, sta
 	var definition := abilities.ability(id)
 	if definition.is_empty():
 		return []
-	var caster := {"mastery_levels": mastery_levels,
+	var caster := {"abilities": abilities, "mastery_levels": mastery_levels,
 		"debuff_bonus_ms": _passive_debuff_bonus_ms(abilities.passive(int(definition.get("classId", -1))), stats)}
 	var lines: Array = [[str(definition.get("name", "")), NAME_COLOUR]]
 	var tags := _tags_text(definition)
@@ -275,6 +275,10 @@ static func _effect_text(effect: Dictionary, definition: Dictionary, invested: i
 			var holds := str(effect.get("statusId", ""))
 			return TranslationServer.translate("Field %.1fs: enemies inside take %d damage per second%s") % [lasts, int(damage),
 				(TranslationServer.translate(" and get %s") % _status_name(holds)) if holds != "" else ""]
+		"BASIC_ATTACK_ABILITY":
+			var catalog: AbilityCatalog = caster.get("abilities")
+			var thrown := {} if catalog == null else catalog.ability(int(effect.get("abilityId", 0)))
+			return TranslationServer.translate("Basic attacks throw %s") % str(thrown.get("name", ""))
 		"ARC_SHIELD":
 			return TranslationServer.translate("Aimed arc (%s deg) blocks enemy shots from both sides") % _number(effect.get("arcDegrees", 0))
 		"COUNTER":

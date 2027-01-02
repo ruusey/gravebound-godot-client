@@ -496,17 +496,24 @@ func claim_shot_number() -> int:
 	return _shot_counter
 
 
+## The ability our basic attacks throw in place of the weapon's shot right now (Blade Fury), or 0.
+func thrown_ability() -> int:
+	return 0 if _content == null else _content.abilities.basic_attack_ability(_player.class_id, _player.effects)
+
+
 ## Fires a basic attack at a world point, spawning predicted bullets straight
 ## away -- except for a melee weapon, whose swing is an invisible server-side
 ## AoE with nothing travelling to predict: the wielder's swing animation is
 ## the whole of it, as in the web client. A weapon whose group is negative
 ## fires nothing itself -- its item script is the attack -- so it too predicts
-## nothing but still sends the shot. Returns the PlayerShootPacket payload,
+## nothing but still sends the shot. Under Blade Fury every weapon throws the
+## ability's own projectile instead. Returns the PlayerShootPacket payload,
 ## or {} when there is nothing to fire.
 func fire_basic_attack(target: Vector2) -> Dictionary:
 	if not _player.is_present() or _content == null:
 		return {}
-	var group_id := weapon_projectile_group()
+	var thrown := thrown_ability()
+	var group_id := weapon_projectile_group() if thrown == 0 else _content.abilities.projectile_group(thrown)
 	if group_id == 0:
 		return {}
 	var definitions := _content.projectiles_in_group(group_id)
@@ -523,6 +530,9 @@ func fire_basic_attack(target: Vector2) -> Dictionary:
 	var archetype := _content.archetype_for_item(int(weapon.get("itemId", -1)))
 	# Match the server's bullet count and speed: a gem can add bullets or hasten them.
 	var gem := GemCatalog.shot_effect(int(weapon.get("gemstoneType", 0)))
+	if thrown != 0:
+		archetype = {}
+		gem = {}
 	# A LINE_SEGMENT beam is a stationary, server-authoritative hazard, like an enemy
 	# beam -- never locally predicted. A predicted copy drew a SECOND beam along the
 	# client's aim angle, a quarter turn off the server's segment axis, and because a

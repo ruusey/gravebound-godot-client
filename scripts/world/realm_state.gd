@@ -89,6 +89,9 @@ func _init(content: GameData = null, clock: Callable = Callable()) -> void:
 	chat = ChatLog.new(clock)
 	bubbles = ChatBubbles.new(clock)
 	abilities = AbilityState.new(clock)
+	if content != null:
+		movement.toggle_speed = func() -> float:
+			return content.abilities.toggle_speed_mul(local.class_id, abilities.toggled)
 	store = ItemStore.new()
 	fame = FameStore.new()
 	forge = ForgeBench.new()

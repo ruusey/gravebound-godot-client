@@ -1,7 +1,7 @@
-class_name FxAssassinRapidStrikes
+class_name FxAssassinBladeFury
 extends RefCounted
 
-## ASSASSIN_RAPID_STRIKES (79): an afterimage flurry riding the Assassin.
+## ASSASSIN_BLADE_FURY (79): an afterimage flurry riding the Assassin.
 ## Three shadow doubles flicker out to stations round the body, each
 ## lunging back through it in turn; every pass leaves a thin pale cut with a
 ## violet edge, seven cuts in all crossing at odd angles, so the space

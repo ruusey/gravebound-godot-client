@@ -287,3 +287,19 @@ func test_a_bullet_from_nobody_is_ignored():
 	var entities := _with_entities()
 	system.apply_load({"bullets": [_wire_bullet(1, {"srcEntityId": 999})]})
 	assert_false(entities.players.has(999))
+
+
+func test_blade_fury_throws_the_abilitys_projectile_from_any_weapon():
+	var rage: Dictionary = content.abilities.ability(13002)
+	rage["effects"] = [{"type": "STATUS_APPLY", "target": "SELF", "statusId": "39"},
+		{"type": "BASIC_ATTACK_ABILITY", "abilityId": 13006}]
+	player.class_id = int(rage["classId"])
+	player.effects = [39]
+	var group := content.abilities.projectile_group(13006)
+	var shot := system.fire_basic_attack(Vector2(200, 100))
+	assert_eq(int(shot["projectileGroupId"]), group)
+	assert_eq(system.bullets.size(), content.projectiles_in_group(group).size(), "no weapon fan on top")
+	for bullet: Projectile in system.bullets.values():
+		assert_eq(bullet.group_id, group)
+	player.effects = []
+	assert_eq(int(system.fire_basic_attack(Vector2(200, 100))["projectileGroupId"]), 10, "the weapon again")

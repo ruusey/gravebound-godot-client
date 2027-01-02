@@ -90,3 +90,30 @@ func test_a_target_is_clamped_to_the_reach():
 func test_the_sheet_is_preloaded_with_the_rest():
 	assert_string_contains(content.summary(), "5 abilities")
 	assert_true("atlas.png" in content.library.sheet_keys())
+
+
+## Rage (a self status) as Blade Fury: while it lasts, basic attacks throw Fire Breath.
+func _make_rage_throw_fire_breath() -> Dictionary:
+	var rage: Dictionary = content.abilities.ability(13002)
+	rage["effects"] = [{"type": "STATUS_APPLY", "target": "SELF", "statusId": "39"},
+		{"type": "BASIC_ATTACK_ABILITY", "abilityId": 13006}]
+	return rage
+
+
+func test_basic_attacks_throw_an_ability_only_while_its_status_lasts():
+	var rage := _make_rage_throw_fire_breath()
+	var class_id := int(rage["classId"])
+	assert_eq(content.abilities.basic_attack_ability(class_id, [39]), 13006)
+	assert_eq(content.abilities.basic_attack_ability(class_id, []), 0)
+	assert_eq(content.abilities.basic_attack_ability(class_id, [19]), 0, "another status is not enough")
+	assert_eq(content.abilities.basic_attack_ability(2, [39]), 0, "nor is the status on another class")
+
+
+func test_a_switched_on_toggle_changes_movement_speed():
+	var rage: Dictionary = content.abilities.ability(13002)
+	rage["toggleMoveSpeedMul"] = 0.85
+	var class_id := int(rage["classId"])
+	var toggled := [false, false, false, false]
+	assert_eq(content.abilities.toggle_speed_mul(class_id, toggled), 1.0)
+	toggled[content.abilities.hotbar(class_id).find(13002)] = true
+	assert_almost_eq(content.abilities.toggle_speed_mul(class_id, toggled), 0.85, 0.0001)

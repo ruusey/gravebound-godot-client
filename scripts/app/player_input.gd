@@ -103,11 +103,15 @@ func _fire(_delta: float) -> void:
 	if AttackRate.blocked(state.local.effects) or clock.call() < _next_shot_ms:
 		return
 
+	var thrown: int = state.projectiles.thrown_ability()
 	var shot: Dictionary = state.projectiles.fire_basic_attack(target)
 	if shot.is_empty():
 		return
 	_next_shot_ms = clock.call() + int(interval() * 1000.0)
 	client.send("PlayerShootPacket", shot)
+	if thrown != 0:
+		Sfx.ability(content.abilities.ability(thrown))
+		return
 	_show_own_swing(target)
 	_play_attack_sound()
 

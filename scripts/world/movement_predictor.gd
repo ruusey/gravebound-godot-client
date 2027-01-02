@@ -47,6 +47,8 @@ var pace_px := 0.0
 ## there slows them, in ms, or 0. RealmState points it at the projectile system;
 ## unset, a slow is only learned from the server's state packet.
 var slow_probe: Callable
+## What the player's switched-on toggle abilities multiply their speed by (Stealth).
+var toggle_speed: Callable
 
 var _player: LocalPlayer
 var _tiles: TileMapState
@@ -149,7 +151,7 @@ func _move(position: Vector2, input: Vector2, pace: float) -> Vector2:
 ## effects, the slow-tile divisor, then _move. A paralysed player does not move at
 ## all, and their exposure holds, as on the server.
 ##
-## Input `seq`, live or replayed: SPD, SPEEDY and PARALYZED as they were
+## Input `seq`, live or replayed: SPD, SPEEDY, PARALYZED and the toggles as they were
 ## when the input was made (its snapshot), SLOWED from the spans. Replaying at the
 ## captured speeds rather than the current ones keeps a buff's arrival from rewriting
 ## every unacked input at once; SLOWED alone is re-read, because the spans are what
@@ -173,6 +175,7 @@ func _pace(position: Vector2, snap: Dictionary, seq: int, exposure: ExposureMete
 		tiles_per_second *= 1.5
 	if _slowed_at(seq):
 		tiles_per_second *= 0.5
+	tiles_per_second *= float(snap.get("toggle_speed", 1.0))
 	var pace := tiles_per_second * float(GameConstants.TILE_SIZE) / GameConstants.TICK_RATE
 	return pace * _tiles.slow_mul(position, GameConstants.PLAYER_SIZE, exposure)
 
@@ -224,9 +227,11 @@ func _effect_snapshot() -> Dictionary:
 	var speedy := _player.effects.has(LocalPlayer.SPEEDY)
 	var paralyzed := _player.effects.has(LocalPlayer.PARALYZED)
 	var spd := float(_player.stats.get("spd", 15))
+	var toggle: float = toggle_speed.call() if toggle_speed.is_valid() else 1.0
 	if _snapshot_cache.is_empty() or _snapshot_cache["speedy"] != speedy \
-			or _snapshot_cache["paralyzed"] != paralyzed or _snapshot_cache["spd"] != spd:
-		_snapshot_cache = {"speedy": speedy, "paralyzed": paralyzed, "spd": spd}
+			or _snapshot_cache["paralyzed"] != paralyzed or _snapshot_cache["spd"] != spd \
+			or _snapshot_cache["toggle_speed"] != toggle:
+		_snapshot_cache = {"speedy": speedy, "paralyzed": paralyzed, "spd": spd, "toggle_speed": toggle}
 	return _snapshot_cache
 
 

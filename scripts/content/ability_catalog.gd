@@ -117,6 +117,38 @@ func projectile_group(ability_id: int) -> int:
 	return 0
 
 
+## The ability each basic attack throws in place of the weapon's shot while a status
+## in `effects` lasts (BASIC_ATTACK_ABILITY: Blade Fury throws Thrown Daggers), or 0.
+## Mirrors the server's BasicAttackAbility.
+func basic_attack_ability(class_id: int, effects: Array) -> int:
+	if effects.is_empty():
+		return 0
+	for id in hotbar(class_id):
+		var thrown := 0
+		var held := false
+		for effect in ability(int(id)).get("effects", []):
+			match str(effect.get("type", "")).to_upper():
+				"BASIC_ATTACK_ABILITY":
+					thrown = int(effect.get("abilityId", 0))
+				"STATUS_APPLY":
+					if str(effect.get("target", "")).to_upper() == "SELF" and int(str(effect.get("statusId", "-1"))) in effects:
+						held = true
+		if thrown != 0 and held:
+			return thrown
+	return 0
+
+
+## What the switched-on toggles multiply movement speed by (Stealth slows you), 1 with none.
+func toggle_speed_mul(class_id: int, toggled: Array) -> float:
+	if not toggled.has(true):
+		return 1.0
+	var mul := 1.0
+	for slot in toggled.size():
+		if toggled[slot]:
+			mul *= float(ability(hotbar_id(class_id, slot)).get("toggleMoveSpeedMul", 1.0))
+	return mul
+
+
 ## An ARC_SHIELD toggle's arc, {"arc": degrees, "thickness": px, "range": px,
 ## "follow": followMs}, or empty for an ability without one. The server's default
 ## range is 160.

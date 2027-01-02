@@ -4,8 +4,7 @@ extends RefCounted
 ## POISON_CLOUD (22): a sickly venom burst. A deep-green pool under a toxic
 ## one, rimmed dark over pale with a faint inner ring, nine bubbles
 ## drifting and swelling on their own beats with bright hearts, fumes
-## curling off the top, and a sickly flash as it takes -- the Assassin's
-## Imbue Poison igniting on the cast.
+## curling off the top, and a sickly flash as it takes.
 
 const TOXIC := Color("60c020")
 const GLOW := Color("aaff80")

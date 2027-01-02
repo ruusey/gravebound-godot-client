@@ -115,8 +115,8 @@ static func _resolve_type(kind: int) -> Callable:
 		EffectType.BARBARIAN_GROUND_POUND: return FxBarbarianGroundPound.draw
 		EffectType.BARBARIAN_RAGE: return FxBarbarianRage.draw
 		EffectType.ASSASSIN_THROWN_DAGGER: return FxAssassinThrownDagger.draw
-		EffectType.ASSASSIN_RAPID_STRIKES: return FxAssassinRapidStrikes.draw
-		EffectType.ASSASSIN_IMBUE_POISON: return FxAssassinImbuePoison.draw
+		EffectType.ASSASSIN_BLADE_FURY: return FxAssassinBladeFury.draw
+		EffectType.ASSASSIN_STEALTH: return FxAssassinStealth.draw
 		EffectType.WIZARD_FIRE_BREATH: return FxWizardFireBreath.draw
 		EffectType.WIZARD_FROST_SPIKE: return FxWizardFrostSpike.draw
 		EffectType.WIZARD_SUPERNOVA: return FxWizardSupernova.draw

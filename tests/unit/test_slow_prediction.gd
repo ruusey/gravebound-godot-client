@@ -99,3 +99,10 @@ func test_vulnerable_doubles_the_predicted_slow():
 	assert_true(movement.is_slowed(), "still inside twice the shot's duration")
 	_step()
 	assert_false(movement.is_slowed())
+
+
+func test_a_slowing_toggle_slows_the_inputs_made_while_it_is_on():
+	movement.toggle_speed = func() -> float: return 0.85
+	assert_almost_eq(_step(), _step_px() * 0.85, 0.0001)
+	movement.toggle_speed = func() -> float: return 1.0
+	assert_almost_eq(_step(), _step_px(), 0.0001)
