@@ -48,6 +48,8 @@ IDENTIFIER = re.compile(
     r"|^[a-z0-9]+(?:-[a-z0-9]+)+$"   # kebab-case ids and flags
     r"|^[/-]"                        # URL paths and command-line flags
     r"|^(res|user|https?)://")
+# A row of pixel art drawn as text ("K#W#ooooK").
+PIXEL_ROW = re.compile(r"^(?=\S*(?:\w#|([A-Za-z])\1\1))[\w#.]+$")
 PLACEHOLDER = re.compile(r"%[-0-9.]*[sdf]")
 # A key built from values (Item_%d, canopy:%s:%d, guest_%s@...), a file name or an address.
 MACHINE_KEY = re.compile(r"^\S*(?:[_@]|://|:.|\.[a-z]{2,4}$)\S*$")
@@ -65,7 +67,7 @@ def unescape(raw):
 
 
 def is_text(text):
-    if not re.search(r"[A-Za-z]{2}", text) or IDENTIFIER.match(text) or COMMAND.match(text):
+    if not re.search(r"[A-Za-z]{2}", text) or IDENTIFIER.match(text) or COMMAND.match(text) or PIXEL_ROW.match(text):
         return False
     if MACHINE_KEY.match(PLACEHOLDER.sub("0", text)):
         return False
