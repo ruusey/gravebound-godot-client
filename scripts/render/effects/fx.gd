@@ -163,6 +163,14 @@ static func _resolve_type(kind: int) -> Callable:
 		EffectType.STORM_ARC: return FxStormArc.draw
 		EffectType.BLOOD_SIPHON: return FxBloodSiphon.draw
 		EffectType.THORN_LASH: return FxThornLash.draw
+		EffectType.CONFETTI_BURST: return FxConfettiBurst.draw
+		EffectType.SPOTLIGHT: return FxSpotlight.draw
+		EffectType.FIREWORK: return FxFirework.draw
+		EffectType.PUPPET_STRINGS: return FxPuppetStrings.draw
+		EffectType.PRISM_BEAM: return FxPrismBeam.draw
+		EffectType.PRISM_SHATTER: return FxPrismShatter.draw
+		EffectType.ATTUNE_PULSE: return FxAttunePulse.draw
+		EffectType.KALEIDOSCOPE: return FxKaleidoscope.draw
 	return Callable()
 
 
